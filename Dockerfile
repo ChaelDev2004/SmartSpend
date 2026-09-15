@@ -29,6 +29,8 @@ RUN apt-get update && apt-get install -y \
     libicu-dev \
     libonig-dev \
     libcurl4-openssl-dev \
+    libmagickwand-dev \
+    imagemagick \
     unzip \
     git \
     curl \
@@ -46,6 +48,10 @@ RUN docker-php-ext-install -j$(nproc) \
     bcmath \
     intl \
     curl
+
+# Install Imagick
+RUN pecl install imagick \
+    && docker-php-ext-enable imagick
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -74,6 +80,8 @@ RUN apt-get update && apt-get install -y \
     libicu-dev \
     libonig-dev \
     libcurl4-openssl-dev \
+    libmagickwand-dev \
+    imagemagick \
     unzip \
     git \
     curl \
@@ -91,6 +99,10 @@ RUN docker-php-ext-install -j$(nproc) \
     bcmath \
     intl \
     curl
+
+# Install Imagick for BaconQrCode / SimpleQRCode
+RUN pecl install imagick \
+    && docker-php-ext-enable imagick
 
 COPY --from=composer /app/vendor ./vendor
 
