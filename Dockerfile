@@ -15,11 +15,39 @@ RUN npm run build
 
 
 # ============================================
-# Stage 2: Install Composer dependencies
+# Stage 2: PHP + Composer dependencies
 # ============================================
-FROM composer:2 AS composer
+FROM php:8.3-cli-bookworm AS composer
 
 WORKDIR /app
+
+RUN apt-get update && apt-get install -y \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libfreetype6-dev \
+    libzip-dev \
+    libicu-dev \
+    libonig-dev \
+    libcurl4-openssl-dev \
+    unzip \
+    git \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN docker-php-ext-configure gd \
+    --with-freetype \
+    --with-jpeg
+
+RUN docker-php-ext-install -j$(nproc) \
+    pdo_mysql \
+    mbstring \
+    zip \
+    gd \
+    bcmath \
+    intl \
+    curl
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY composer.json composer.lock ./
 
