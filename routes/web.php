@@ -149,10 +149,6 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth'])->prefix('superadmin')->group(function () {
     Route::get('/pending-users', [SuperAdminController::class, 'pendingUsers'])
         ->name('superadmin.pending-users');
-        Route::get('/users/create', [SuperAdminController::class, 'createUser'])->name('superadmin.add-user');
-
-// Store new user
-Route::post('/users', [SuperAdminController::class, 'storeUser'])->name('superadmin.store-user');
 });
 
 Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(function () {
@@ -323,17 +319,8 @@ Route::delete('/instructor/profile/avatar',         [InstructorProfileController
     });
 
 Route::middleware(['auth'])->prefix('instructor')->name('instructor.')->group(function () {
-    // Your existing routes...
-
-    // Notification routes
     Route::get('/notifications', [App\Http\Controllers\NotificationController::class, 'index'])
         ->name('notifications.index');
-
-    Route::post('/notifications/mark-all-read', [App\Http\Controllers\NotificationController::class, 'markAllRead'])
-        ->name('notifications.markAllRead');
-
-    Route::post('/notifications/{id}/mark-read', [App\Http\Controllers\NotificationController::class, 'markRead'])
-        ->name('notifications.markRead');
 
     Route::delete('/notifications/{id}', [App\Http\Controllers\NotificationController::class, 'destroy'])
         ->name('notifications.destroy');
@@ -341,7 +328,6 @@ Route::middleware(['auth'])->prefix('instructor')->name('instructor.')->group(fu
     Route::delete('/notifications/clear/all', [App\Http\Controllers\NotificationController::class, 'clearAll'])
         ->name('notifications.clearAll');
 
-    // API-like routes for AJAX
     Route::get('/notifications/unread-count', [App\Http\Controllers\NotificationController::class, 'unreadCount'])
         ->name('notifications.unreadCount');
 
@@ -368,9 +354,6 @@ Route::post('/student/join-class',
 Route::get('/instructor/class/create',
     [InstructorDashboardController::class, 'showCreateClassForm']
 )->name('instructor.class.create.form');
-
-    Route::get('/class/{classId}/students', [InstructorDashboardController::class, 'students'])
-        ->name('instructor.class.students');
 
 Route::put('/instructor/class/{class}',
     [InstructorDashboardController::class, 'updateClass']
@@ -405,11 +388,7 @@ Route::middleware(['auth', 'role:cbma_student'])
     ->name('student.')
     ->group(function () {
 
-        Route::get('/classes',
-            [StudentDashboardController::class, 'myClasses']
-        )->name('class.list');
-
-               Route::get('/classes', [StudentClassController::class, 'list'])
+        Route::get('/classes', [StudentClassController::class, 'list'])
             ->name('class.list');
         Route::get('/class/{classId}/classmates',
             [StudentClassController::class, 'classmates']
@@ -452,25 +431,12 @@ Route::middleware(['auth', 'role:cbma_student'])
 
 // Super Admin Routes
 Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
-    // User management
-    Route::get('/users', [SuperAdminController::class, 'allUsers'])->name('all-users');
     Route::get('/users/search', [SuperAdminController::class, 'search'])->name('users.search');
     Route::get('/users/filter', [SuperAdminController::class, 'filterByRole'])->name('users.filter');
-    Route::get('/users/{user}', [SuperAdminController::class, 'showUser'])->name('user.show');
-    Route::get('/users/{user}/edit', [SuperAdminController::class, 'editUser'])->name('user.edit');
-    Route::put('/users/{user}/update', [SuperAdminController::class, 'updateUser'])->name('user.update');
-    Route::delete('/users/{user}/delete', [SuperAdminController::class, 'destroy'])->name('user.destroy');
-
-    // Profile image management
     Route::delete('/users/{user}/remove-image', [SuperAdminController::class, 'removeUserImage'])->name('user.remove-image');
-
-    // Password management
     Route::get('/users/{user}/change-password', [SuperAdminController::class, 'showChangePasswordForm'])->name('user.change-password');
     Route::put('/users/{user}/change-password', [SuperAdminController::class, 'changePassword'])->name('user.update-password');
-
-    // Role management
-    Route::get('/pending-users', [SuperAdminController::class, 'pendingUsers'])->name('pending-users');
-    Route::get('/users/{user}/assign-role', [SuperAdminController::class, 'showAssignRole'])->name('assign-role');
+    Route::get('/users/{user}/assign-role', [SuperAdminController::class, 'showAssignRole'])->name('assign-role.form');
     Route::post('/users/{user}/assign-role', [SuperAdminController::class, 'assignRole'])->name('assign-role.update');
 
     Route::get('/notifications', [SuperAdminController::class, 'notifications'])->name('notifications.index');
@@ -480,8 +446,7 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('sup
     Route::post('/notifications/mark-all-read', [SuperAdminController::class, 'markAllNotificationsAsRead'])->name('notifications.mark-all-read');
     Route::delete('/notifications/{notification}', [SuperAdminController::class, 'deleteNotification'])->name('notifications.delete');
     Route::delete('/notifications', [SuperAdminController::class, 'clearAllNotifications'])->name('notifications.clear-all');
-
-    });
+});
 
 // Student class QR join (camera scan opens this URL)
 Route::middleware(['auth'])->group(function () {
@@ -500,12 +465,7 @@ Route::middleware(['auth'])->group(function () {
 // Instructor
 Route::middleware(['auth', 'role:instructor_admin', 'class.exists'])->group(function () {
     Route::get('/instructor/class/{class}/activities',
-        [ActivityController::class, 'index'])->name('instructor.activities.index');
-
-Route::post('/instructor/activities', [ActivityController::class, 'store'])
-    ->name('instructor.activities.store');
-
-
+        [ActivityController::class, 'index'])->name('instructor.class.activities.index');
 });
 
 // Notification / bookmark links often point here. Send each role to the right page.
@@ -1064,24 +1024,7 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
 
     Route::get('/franchise/export', [SubAdminController::class, 'exportFranchiseApplications'])
         ->name('franchise.export');
-            Route::delete('/franchise/{application}', [SubAdminController::class, 'deleteFranchiseApplication'])->name('franchise.delete');
-});
-// Subadmin Franchise Routes
-Route::prefix('subadmin')->name('subadmin.')->middleware(['auth', 'role:sub_admin'])->group(function () {
-    // Franchise applications
-    Route::get('/franchise/applications', [SubAdminController::class, 'franchiseApplications'])->name('franchise.applications');
-    Route::get('/franchise/{application}', [SubAdminController::class, 'showFranchiseApplication'])->name('franchise.show');
-    Route::post('/franchise/{application}/start-review', [SubAdminController::class, 'startReview'])->name('franchise.start-review');
-    Route::post('/franchise/{application}/approve', [SubAdminController::class, 'approveApplication'])->name('franchise.approve');
-    Route::post('/franchise/{application}/reject', [SubAdminController::class, 'rejectApplication'])->name('franchise.reject');
-    Route::post('/franchise/{application}/request-more-info', [SubAdminController::class, 'requestMoreInfo'])->name('franchise.request-more-info');
     Route::delete('/franchise/{application}', [SubAdminController::class, 'deleteFranchiseApplication'])->name('franchise.delete');
-    Route::post('/franchise/bulk-actions', [SubAdminController::class, 'bulkFranchiseActions'])->name('franchise.bulk-actions');
-    Route::get('/franchise/export', [SubAdminController::class, 'exportFranchiseApplications'])->name('franchise.export');
-
-    // Document handling
-    Route::get('/franchise/{application}/document/{type}/view', [SubAdminController::class, 'viewDocument'])->name('franchise.view-document');
-    Route::get('/franchise/{application}/document/{type}/download', [SubAdminController::class, 'downloadDocument'])->name('franchise.download-document');
 });
 
 
@@ -1290,10 +1233,6 @@ Route::get('/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
 
 
     Route::middleware(['auth', 'role:instructor_admin'])->prefix('instructor')->name('instructor.')->group(function () {
-
-
-
-       Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
         Route::get('/chat', [ChatController::class, 'InstructorIndex'])->name('chat');
 
         Route::prefix('chat')->name('chat.')->group(function () {

@@ -32,7 +32,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 
 
 Route::middleware(['auth:sanctum'])->group(function () {
-    Route::prefix('instructor')->name('instructor.')->group(function () {
+    Route::prefix('instructor')->name('api.instructor.')->group(function () {
         // Dashboard
         Route::get('dashboard', [InstructorDashboardController::class, 'index'])->name('dashboard');
 
@@ -91,13 +91,13 @@ Route::post('notifications/mark-all-read',     [ActivityController::class, 'mark
 Route::post('notifications/{id}/mark-read',    [ActivityController::class, 'markNotificationRead'])  ->name('notifications.markRead');
 
 
-    Route::get('/profile', [ProfileController::class, 'show']);
-    Route::put('/profile', [ProfileController::class, 'update']);
-    Route::put('/profile/instructor-info', [ProfileController::class, 'updateInstructorInfo']);
-    Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
-    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar']);
-    Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar']);
-    Route::get('/profile/statistics', [ProfileController::class, 'statistics']);
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/instructor-info', [ProfileController::class, 'updateInstructorInfo'])->name('profile.instructor-info');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar.update');
+    Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar'])->name('profile.avatar.remove');
+    Route::get('/profile/statistics', [ProfileController::class, 'statistics'])->name('profile.statistics');
 });
 
 

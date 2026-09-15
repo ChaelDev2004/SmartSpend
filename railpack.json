@@ -1,0 +1,13 @@
+{
+    "$schema": "https://schema.railpack.com",
+    "packages": {
+        "php": "8.2",
+        "node": "20"
+    },
+    "deploy": {
+        "variables": {
+            "TZ": "UTC",
+            "LANG": "en_US.UTF-8"
+        }
+    }
+}
