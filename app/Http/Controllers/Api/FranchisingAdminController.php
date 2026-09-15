@@ -1,0 +1,589 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Content;
+use App\Models\Event;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+
+class FranchisingAdminController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware(['auth:sanctum', 'role:franchising_admin']);
+    }
+
+    /**
+     * Dashboard with Statistics
+     */
+    public function dashboard()
+    {
+        // Content Statistics
+        $pendingContent = Content::where('status', 'pending')->count();
+        $approvedContent = Content::where('status', 'approved')->count();
+        $rejectedContent = Content::where('status', 'rejected')->count();
+        $totalContent = Content::count();
+
+        // Event Statistics
+        $totalEvents = Event::count();
+        $upcomingEvents = Event::where('event_date', '>=', now())->count();
+        $pastEvents = Event::where('event_date', '<', now())->count();
+
+        // Recent Pending Content
+        $recentPendingContent = Content::with('user')
+            ->where('status', 'pending')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        // Recent Events
+        $recentEvents = Event::with('creator')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        // Weekly Activity
+        $weeklyActivity = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $date = now()->subDays($i)->format('Y-m-d');
+            $contentCount = Content::whereDate('created_at', $date)->count();
+            $eventCount = Event::whereDate('created_at', $date)->count();
+            $weeklyActivity[$date] = [
+                'content' => $contentCount,
+                'events' => $eventCount,
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'content_stats' => [
+                    'pending' => $pendingContent,
+                    'approved' => $approvedContent,
+                    'rejected' => $rejectedContent,
+                    'total' => $totalContent,
+                ],
+                'event_stats' => [
+                    'total' => $totalEvents,
+                    'upcoming' => $upcomingEvents,
+                    'past' => $pastEvents,
+                ],
+                'recent_pending_content' => $recentPendingContent,
+                'recent_events' => $recentEvents,
+                'weekly_activity' => $weeklyActivity,
+            ]
+        ]);
+    }
+
+    /**
+     * Content Management - Index
+     */
+    public function contentIndex(Request $request)
+    {
+        $query = Content::with('user', 'approver', 'rejector')->latest();
+
+        // Search functionality
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('description', 'like', "%{$search}%")
+                  ->orWhere('type', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter by status
+        if ($request->has('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        $perPage = $request->get('per_page', 15);
+        $contents = $query->paginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => $contents
+        ]);
+    }
+
+    /**
+     * Show single content
+     */
+    public function showContent(Content $content)
+    {
+        $content->load('user', 'approver', 'rejector');
+
+        return response()->json([
+            'success' => true,
+            'data' => $content
+        ]);
+    }
+
+    /**
+     * Approve content
+     */
+    public function approveContent(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'remarks' => 'nullable|string|max:500'
+        ]);
+
+        $content->update([
+            'status' => 'approved',
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
+            'remarks' => $validated['remarks'] ?? null
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Content approved successfully.',
+            'data' => $content
+        ]);
+    }
+
+    /**
+     * Reject content
+     */
+    public function rejectContent(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'rejection_reason' => 'required|string|max:500'
+        ]);
+
+        $content->update([
+            'status' => 'rejected',
+            'rejected_by' => Auth::id(),
+            'rejected_at' => now(),
+            'rejection_reason' => $validated['rejection_reason']
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Content rejected successfully.',
+            'data' => $content
+        ]);
+    }
+
+    /**
+     * Event Management - Index
+     */
+    public function eventsIndex(Request $request)
+    {
+        $query = Event::with('creator')->latest();
+
+        // Search functionality
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('description', 'like', "%{$search}%")
+                  ->orWhere('location', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter by status
+        if ($request->has('status')) {
+            if ($request->status === 'upcoming') {
+                $query->where('event_date', '>=', now());
+            } elseif ($request->status === 'past') {
+                $query->where('event_date', '<', now());
+            }
+        }
+
+        $perPage = $request->get('per_page', 15);
+        $events = $query->paginate($perPage);
+
+        // Event statistics
+        $totalEvents = Event::count();
+        $upcomingEvents = Event::where('event_date', '>=', now())->count();
+        $pastEvents = Event::where('event_date', '<', now())->count();
+
+        return response()->json([
+            'success' => true,
+            'data' => $events,
+            'stats' => [
+                'total' => $totalEvents,
+                'upcoming' => $upcomingEvents,
+                'past' => $pastEvents,
+            ]
+        ]);
+    }
+
+    /**
+     * Show single event
+     */
+    public function showEvent(Event $event)
+    {
+        $event->load('creator');
+
+        return response()->json([
+            'success' => true,
+            'data' => $event
+        ]);
+    }
+
+    /**
+     * Store new event
+     */
+    public function storeEvent(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'event_date' => 'required|date|after_or_equal:today',
+            'location' => 'nullable|string|max:255',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'status' => 'nullable|in:pending,approved'
+        ]);
+
+        $eventData = $validated;
+        $eventData['created_by'] = Auth::id();
+        $eventData['status'] = $eventData['status'] ?? 'pending';
+
+        // Handle image upload
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('events', 'public');
+            $eventData['image'] = $imagePath;
+        }
+
+        $event = Event::create($eventData);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Event created successfully.',
+            'data' => $event
+        ], 201);
+    }
+
+    /**
+     * Update event
+     */
+    public function updateEvent(Request $request, Event $event)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'event_date' => 'required|date',
+            'location' => 'nullable|string|max:255',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'status' => 'required|in:pending,approved',
+            'remove_image' => 'nullable|boolean'
+        ]);
+
+        $eventData = $validated;
+
+        // Handle image removal
+        if (isset($validated['remove_image']) && $validated['remove_image']) {
+            if ($event->image) {
+                Storage::disk('public')->delete($event->image);
+            }
+            $eventData['image'] = null;
+        }
+
+        // Handle new image upload
+        if ($request->hasFile('image')) {
+            if ($event->image) {
+                Storage::disk('public')->delete($event->image);
+            }
+            $imagePath = $request->file('image')->store('events', 'public');
+            $eventData['image'] = $imagePath;
+        }
+
+        $event->update($eventData);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Event updated successfully.',
+            'data' => $event
+        ]);
+    }
+
+    /**
+     * Delete event
+     */
+    public function deleteEvent(Event $event)
+    {
+        if ($event->image) {
+            Storage::disk('public')->delete($event->image);
+        }
+
+        $event->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Event deleted successfully.'
+        ]);
+    }
+
+    /**
+     * Approve event
+     */
+    public function approveEvent(Request $request, Event $event)
+    {
+        $validated = $request->validate([
+            'approval_remarks' => 'nullable|string|max:500'
+        ]);
+
+        $event->update([
+            'status' => 'approved',
+            'approved_by' => auth()->id(),
+            'approved_at' => now(),
+            'approval_remarks' => $validated['approval_remarks'] ?? null
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Event approved successfully.',
+            'data' => $event
+        ]);
+    }
+
+    /**
+     * Cancel event
+     */
+    public function cancelEvent(Request $request, Event $event)
+    {
+        $validated = $request->validate([
+            'cancellation_reason' => 'required|string|max:500'
+        ]);
+
+        $event->update([
+            'status' => 'cancelled',
+            'cancellation_reason' => $validated['cancellation_reason'],
+            'cancelled_by' => Auth::id(),
+            'cancelled_at' => now()
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Event cancelled successfully.',
+            'data' => $event
+        ]);
+    }
+
+    /**
+     * Bulk content approval
+     */
+    public function bulkApproveContent(Request $request)
+    {
+        $validated = $request->validate([
+            'content_ids' => 'required|array',
+            'content_ids.*' => 'exists:contents,id'
+        ]);
+
+        $updated = Content::whereIn('id', $validated['content_ids'])->update([
+            'status' => 'approved',
+            'approved_by' => Auth::id(),
+            'approved_at' => now()
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $updated . ' content items approved successfully.'
+        ]);
+    }
+
+    /**
+     * Bulk content rejection
+     */
+    public function bulkRejectContent(Request $request)
+    {
+        $validated = $request->validate([
+            'content_ids' => 'required|array',
+            'content_ids.*' => 'exists:contents,id',
+            'rejection_reason' => 'required|string|max:500'
+        ]);
+
+        $updated = Content::whereIn('id', $validated['content_ids'])->update([
+            'status' => 'rejected',
+            'rejected_by' => Auth::id(),
+            'rejected_at' => now(),
+            'rejection_reason' => $validated['rejection_reason']
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $updated . ' content items rejected successfully.'
+        ]);
+    }
+
+    /**
+     * Pending content
+     */
+    public function pendingContent(Request $request)
+    {
+        $perPage = $request->get('per_page', 15);
+
+        $contents = Content::with('user')
+            ->where('status', 'pending')
+            ->latest()
+            ->paginate($perPage);
+
+        $pendingCount = Content::where('status', 'pending')->count();
+
+        return response()->json([
+            'success' => true,
+            'data' => $contents,
+            'pending_count' => $pendingCount
+        ]);
+    }
+
+    /**
+     * Reports and Analytics
+     */
+    public function reports()
+    {
+        // Content reports
+        $contentStats = [
+            'total' => Content::count(),
+            'pending' => Content::where('status', 'pending')->count(),
+            'approved' => Content::where('status', 'approved')->count(),
+            'rejected' => Content::where('status', 'rejected')->count(),
+        ];
+
+        // Event reports
+        $eventStats = [
+            'total' => Event::count(),
+            'upcoming' => Event::where('event_date', '>=', now())->count(),
+            'past' => Event::where('event_date', '<', now())->count(),
+            'published' => Event::where('status', 'published')->count(),
+            'cancelled' => Event::where('status', 'cancelled')->count(),
+        ];
+
+        // Monthly content creation
+        $monthlyContent = Content::selectRaw('MONTH(created_at) as month, COUNT(*) as count')
+            ->whereYear('created_at', date('Y'))
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get()
+            ->keyBy('month');
+
+        // Monthly event creation
+        $monthlyEvents = Event::selectRaw('MONTH(created_at) as month, COUNT(*) as count')
+            ->whereYear('created_at', date('Y'))
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get()
+            ->keyBy('month');
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'content_stats' => $contentStats,
+                'event_stats' => $eventStats,
+                'monthly_content' => $monthlyContent,
+                'monthly_events' => $monthlyEvents,
+            ]
+        ]);
+    }
+
+    /**
+     * Export content to CSV
+     */
+    public function exportContent()
+    {
+        $contents = Content::with('user', 'approver', 'rejector')->latest()->get();
+
+        $csvData = [];
+        $csvData[] = [
+            'ID', 'Title', 'Type', 'Status', 'Submitted By',
+            'Submitted At', 'Approved By', 'Approved At',
+            'Rejected By', 'Rejected At'
+        ];
+
+        foreach ($contents as $content) {
+            $csvData[] = [
+                $content->id,
+                $content->title,
+                $content->type,
+                $content->status,
+                $content->user->name ?? 'N/A',
+                $content->created_at,
+                $content->approver->name ?? 'N/A',
+                $content->approved_at,
+                $content->rejector->name ?? 'N/A',
+                $content->rejected_at
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $csvData,
+            'filename' => 'contents_' . date('Y-m-d') . '.csv'
+        ]);
+    }
+
+    /**
+     * Export events to CSV
+     */
+    public function exportEvents()
+    {
+        $events = Event::with('creator')->latest()->get();
+
+        $csvData = [];
+        $csvData[] = [
+            'ID', 'Title', 'Date', 'Location', 'Status',
+            'Created By', 'Created At', 'Approved By', 'Approved At'
+        ];
+
+        foreach ($events as $event) {
+            $csvData[] = [
+                $event->id,
+                $event->title,
+                $event->event_date,
+                $event->location,
+                $event->status,
+                $event->creator->name ?? 'N/A',
+                $event->created_at,
+                $event->approver->name ?? 'N/A',
+                $event->approved_at
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $csvData,
+            'filename' => 'events_' . date('Y-m-d') . '.csv'
+        ]);
+    }
+
+    // Helper methods that might be needed for form data
+    public function createEvent()
+    {
+        return response()->json([
+            'success' => true,
+            'message' => 'Event creation form data',
+            'data' => [
+                'status_options' => ['pending', 'approved'],
+                'allowed_image_types' => ['jpeg', 'png', 'jpg', 'gif'],
+                'max_image_size' => 2048 // KB
+            ]
+        ]);
+    }
+
+    public function editEvent(Event $event)
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $event,
+            'message' => 'Event edit form data',
+            'status_options' => ['pending', 'approved']
+        ]);
+    }
+
+    public function eventAttendance(Event $event)
+    {
+        $event->load('creator');
+
+        return response()->json([
+            'success' => true,
+            'data' => $event,
+            'message' => 'Attendance management endpoint - implement as needed'
+        ]);
+    }
+}

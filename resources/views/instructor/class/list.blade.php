@@ -1,0 +1,677 @@
+@extends('layouts.instructor')
+
+@section('title', 'My Classes')
+@section('subtitle', 'Manage classes, join codes, and student QR access.')
+
+@section('content')
+@php
+    $totalClasses = $classes->count();
+    $totalStudents = $classes->sum('students_count');
+    $avgSize = $totalClasses > 0 ? (int) round($totalStudents / $totalClasses) : 0;
+@endphp
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+.cl {
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --surface: #ffffff;
+    --accent: #0e7c6b;
+    --accent-2: #0b5f52;
+    --accent-soft: rgba(14,124,107,.12);
+    --ok: #059669;
+    --ok-soft: rgba(5,150,105,.1);
+    font-family: 'Manrope', sans-serif;
+    color: var(--ink);
+    max-width: 1120px;
+    margin: 0 auto;
+    animation: clRise .45s ease both;
+}
+
+@keyframes clRise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+.cl * { box-sizing: border-box; }
+
+.cl-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+
+.cl-kicker {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+}
+
+.cl-head h1 {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(1.7rem, 2.6vw, 2.2rem);
+    letter-spacing: -.02em;
+    margin: 0 0 6px;
+}
+
+.cl-head p {
+    margin: 0;
+    color: var(--muted);
+    max-width: 46ch;
+    line-height: 1.5;
+}
+
+.cl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 12px;
+    padding: 12px 18px;
+    font-size: .9rem;
+    font-weight: 800;
+    text-decoration: none;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: transform .15s, background .15s, box-shadow .15s;
+}
+
+.cl-btn:hover { transform: translateY(-1px); }
+
+.cl-btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(14,124,107,.22);
+}
+
+.cl-btn-primary:hover { background: var(--accent-2); color: #fff; }
+
+.cl-btn-ghost {
+    background: #fff;
+    border-color: var(--line);
+    color: var(--ink);
+}
+
+.cl-btn-ghost:hover { border-color: #cbd5e1; color: var(--ink); }
+
+.cl-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.cl-kpi {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px 18px;
+    box-shadow: 0 8px 24px rgba(15,23,42,.04);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+}
+
+.cl-kpi::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    background: var(--accent);
+    opacity: .85;
+}
+
+.cl-kpi:nth-child(2)::after { background: var(--ok); }
+.cl-kpi:nth-child(3)::after { background: #0ea5e9; }
+
+.cl-kpi-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 1.05rem;
+    flex-shrink: 0;
+}
+
+.cl-kpi:nth-child(2) .cl-kpi-icon {
+    background: var(--ok-soft);
+    color: var(--ok);
+}
+
+.cl-kpi:nth-child(3) .cl-kpi-icon {
+    background: rgba(14,165,233,.12);
+    color: #0284c7;
+}
+
+.cl-kpi-val {
+    font-family: 'Fraunces', serif;
+    font-size: 1.7rem;
+    line-height: 1;
+    margin-bottom: 4px;
+}
+
+.cl-kpi-lbl {
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.cl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.cl-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(15,23,42,.05);
+    display: flex;
+    flex-direction: column;
+    transition: transform .18s ease, box-shadow .18s ease;
+    animation: clRise .45s ease both;
+}
+
+.cl-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 34px rgba(15,23,42,.08);
+}
+
+.cl-card-top {
+    padding: 20px 20px 16px;
+    background:
+        radial-gradient(420px 160px at 0% 0%, rgba(14,124,107,.14), transparent 55%),
+        linear-gradient(180deg, #fff, #f8fafc);
+    border-bottom: 1px solid var(--line);
+}
+
+.cl-card-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.cl-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: .72rem;
+    font-weight: 800;
+    background: var(--ok-soft);
+    color: var(--ok);
+}
+
+.cl-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.cl-card-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 8px 16px rgba(14,124,107,.25);
+}
+
+.cl-card h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 1.2rem;
+    margin: 0;
+    letter-spacing: -.01em;
+    line-height: 1.25;
+}
+
+.cl-card-body {
+    padding: 18px 20px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cl-code {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--accent-soft);
+    border-radius: 14px;
+    padding: 12px 14px;
+}
+
+.cl-code-lbl {
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 2px;
+}
+
+.cl-code-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    color: var(--accent-2);
+}
+
+.cl-icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1.5px solid transparent;
+    background: #fff;
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+
+.cl-icon-btn:hover { background: var(--accent); color: #fff; }
+.cl-icon-btn.is-copied { background: var(--ok); color: #fff; }
+
+.cl-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.cl-stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--ok-soft);
+    color: var(--ok);
+    display: grid;
+    place-items: center;
+}
+
+.cl-stat strong {
+    display: block;
+    font-size: 1.35rem;
+    font-family: 'Fraunces', serif;
+    line-height: 1;
+}
+
+.cl-stat span {
+    font-size: .75rem;
+    color: var(--muted);
+    font-weight: 700;
+}
+
+.cl-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: auto;
+}
+
+.cl-actions .cl-btn { flex: 1; padding: 11px 12px; font-size: .84rem; }
+.cl-actions .cl-btn-qr { flex: 0 0 auto; width: 46px; padding: 0; }
+
+.cl-card-foot {
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+    background: #f8fafc;
+    font-size: .78rem;
+    color: var(--muted);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cl-empty {
+    background: var(--surface);
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 22px;
+    padding: 56px 24px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(15,23,42,.04);
+}
+
+.cl-empty-icon {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 16px;
+    border-radius: 20px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    font-size: 1.7rem;
+}
+
+.cl-empty h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 1.5rem;
+    margin: 0 0 8px;
+}
+
+.cl-empty p {
+    color: var(--muted);
+    max-width: 38ch;
+    margin: 0 auto 20px;
+    line-height: 1.55;
+}
+
+.cl-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 80;
+    padding: 16px;
+    backdrop-filter: blur(3px);
+}
+
+.cl-modal.is-open { display: flex; }
+
+.cl-modal-card {
+    background: #fff;
+    border-radius: 22px;
+    width: min(420px, 100%);
+    padding: 22px;
+    box-shadow: 0 24px 60px rgba(15,23,42,.25);
+    animation: clRise .25s ease both;
+}
+
+.cl-modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.cl-modal-head h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 1.25rem;
+    margin: 0;
+}
+
+.cl-modal-qr {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 16px;
+    padding: 18px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 14px;
+}
+
+.cl-modal-qr img {
+    width: min(240px, 100%);
+    height: auto;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.cl-modal-note {
+    text-align: center;
+    color: var(--muted);
+    font-size: .85rem;
+    margin: 0 0 14px;
+    line-height: 1.45;
+}
+
+@media (max-width: 980px) {
+    .cl-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 720px) {
+    .cl-kpis { grid-template-columns: 1fr; }
+    .cl-grid { grid-template-columns: 1fr; }
+}
+</style>
+
+<div class="cl">
+    <div class="cl-head">
+        <div>
+            <div class="cl-kicker">Instructor · Classes</div>
+            <h1>My Classes</h1>
+            <p>Share join codes or QR codes, track enrollment, and open each class roster.</p>
+        </div>
+        <a href="{{ route('instructor.class.create.form') }}" class="cl-btn cl-btn-primary">
+            <i class="fas fa-plus"></i> Create class
+        </a>
+    </div>
+
+    @if($totalClasses)
+        <div class="cl-kpis">
+            <div class="cl-kpi">
+                <div class="cl-kpi-icon"><i class="fas fa-chalkboard"></i></div>
+                <div>
+                    <div class="cl-kpi-val">{{ $totalClasses }}</div>
+                    <div class="cl-kpi-lbl">Total classes</div>
+                </div>
+            </div>
+            <div class="cl-kpi">
+                <div class="cl-kpi-icon"><i class="fas fa-user-graduate"></i></div>
+                <div>
+                    <div class="cl-kpi-val">{{ $totalStudents }}</div>
+                    <div class="cl-kpi-lbl">Total students</div>
+                </div>
+            </div>
+            <div class="cl-kpi">
+                <div class="cl-kpi-icon"><i class="fas fa-chart-simple"></i></div>
+                <div>
+                    <div class="cl-kpi-val">{{ $avgSize }}</div>
+                    <div class="cl-kpi-lbl">Avg. class size</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="cl-grid">
+            @foreach($classes as $index => $class)
+                @php
+                    $hasQr = $class->qr_code_path && file_exists(public_path($class->qr_code_path));
+                    $qrUrl = $hasQr
+                        ? asset($class->qr_code_path) . '?v=' . optional($class->updated_at)->timestamp
+                        : '';
+                    $cover = $class->imageUrl();
+                @endphp
+                <article class="cl-card" style="animation-delay: {{ min($index * 0.04, 0.28) }}s">
+                    <div class="cl-card-top" @if($cover) style="background:none; padding:0; min-height:120px; position:relative;" @endif>
+                        @if($cover)
+                            <img src="{{ $cover }}" alt="{{ $class->name }}" style="width:100%; height:120px; object-fit:cover; display:block;">
+                            <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(15,23,42,.05), rgba(15,23,42,.45));"></div>
+                            <div style="position:absolute; left:16px; right:16px; bottom:14px; display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
+                                <h3 style="color:#fff; margin:0; text-shadow:0 2px 8px rgba(0,0,0,.35);">{{ $class->name }}</h3>
+                                <span class="cl-badge">Active</span>
+                            </div>
+                        @else
+                            <div class="cl-card-top-row">
+                                <div class="cl-card-icon"><i class="fas fa-book-open"></i></div>
+                                <span class="cl-badge">Active</span>
+                            </div>
+                            <h3>{{ $class->name }}</h3>
+                            @if($class->subject || $class->schedule)
+                                <p style="margin:8px 0 0; color:var(--muted); font-size:.82rem; font-weight:600;">
+                                    {{ collect([$class->subject, $class->schedule])->filter()->implode(' · ') }}
+                                </p>
+                            @endif
+                        @endif
+                    </div>
+
+                    <div class="cl-card-body">
+                        <div class="cl-code">
+                            <div>
+                                <div class="cl-code-lbl">Join code</div>
+                                <div class="cl-code-val">{{ $class->join_code }}</div>
+                            </div>
+                            <button type="button"
+                                    class="cl-icon-btn"
+                                    title="Copy join code"
+                                    onclick="copyJoinCode('{{ $class->join_code }}', this)">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+
+                        <div class="cl-stat">
+                            <div class="cl-stat-icon"><i class="fas fa-users"></i></div>
+                            <div>
+                                <strong>{{ $class->students_count }}</strong>
+                                <span>Enrolled students</span>
+                            </div>
+                        </div>
+
+                        <div class="cl-actions">
+                            <a href="{{ route('instructor.class.students', $class->id) }}" class="cl-btn cl-btn-primary">
+                                <i class="fas fa-eye"></i> View students
+                            </a>
+
+                            @if($hasQr)
+                                <button type="button"
+                                        class="cl-btn cl-btn-ghost cl-btn-qr"
+                                        title="Show QR code"
+                                        onclick="showQRModal('{{ $qrUrl }}', '{{ addslashes($class->name) }}', '{{ $class->join_code }}')">
+                                    <i class="fas fa-qrcode"></i>
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="cl-card-foot">
+                        <i class="far fa-clock"></i>
+                        Created {{ $class->created_at->diffForHumans() }}
+                    </div>
+                </article>
+            @endforeach
+        </div>
+    @else
+        <div class="cl-empty">
+            <div class="cl-empty-icon"><i class="fas fa-chalkboard-user"></i></div>
+            <h3>No classes yet</h3>
+            <p>Create your first class to generate a join QR, invite students, and manage your roster.</p>
+            <a href="{{ route('instructor.class.create.form') }}" class="cl-btn cl-btn-primary">
+                <i class="fas fa-plus"></i> Create your first class
+            </a>
+        </div>
+    @endif
+</div>
+
+<div id="qrModal" class="cl-modal" aria-hidden="true">
+    <div class="cl-modal-card" role="dialog" aria-modal="true" aria-labelledby="modalClassName">
+        <div class="cl-modal-head">
+            <div>
+                <div class="cl-kicker">Class QR</div>
+                <h3 id="modalClassName"></h3>
+            </div>
+            <button type="button" class="cl-icon-btn" onclick="closeQRModal()" aria-label="Close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <div class="cl-modal-qr">
+            <img id="modalQRImage" src="" alt="Class QR code">
+        </div>
+
+        <p class="cl-modal-note">
+            Students scan this code to join.<br>
+            Code: <strong id="modalJoinCode" style="color:var(--accent-2); letter-spacing:.06em;"></strong>
+        </p>
+
+        <div style="display:flex; gap:8px;">
+            <a id="modalDownload" href="#" download class="cl-btn cl-btn-primary" style="flex:1;">
+                <i class="fas fa-download"></i> Download
+            </a>
+            <button type="button" class="cl-btn cl-btn-ghost" style="flex:1;" onclick="closeQRModal()">
+                Close
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyJoinCode(code, button) {
+    const runFeedback = () => {
+        if (!button) return;
+        const original = button.innerHTML;
+        button.classList.add('is-copied');
+        button.innerHTML = '<i class="fas fa-check"></i>';
+        setTimeout(() => {
+            button.classList.remove('is-copied');
+            button.innerHTML = original;
+        }, 1600);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(runFeedback).catch(() => {
+            fallbackCopy(code);
+            runFeedback();
+        });
+    } else {
+        fallbackCopy(code);
+        runFeedback();
+    }
+}
+
+function fallbackCopy(code) {
+    const input = document.createElement('input');
+    input.value = code;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    document.body.removeChild(input);
+}
+
+function showQRModal(qrPath, className, joinCode) {
+    document.getElementById('modalQRImage').src = qrPath;
+    document.getElementById('modalClassName').textContent = className;
+    document.getElementById('modalJoinCode').textContent = joinCode || '';
+    const download = document.getElementById('modalDownload');
+    download.href = qrPath;
+    download.download = (joinCode || 'class') + '-qr.png';
+
+    const modal = document.getElementById('qrModal');
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+}
+
+function closeQRModal() {
+    const modal = document.getElementById('qrModal');
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') closeQRModal();
+});
+
+document.getElementById('qrModal').addEventListener('click', function (event) {
+    if (event.target === this) closeQRModal();
+});
+</script>
+@endsection

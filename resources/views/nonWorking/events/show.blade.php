@@ -1,0 +1,137 @@
+@extends('layouts.nonworking')
+
+@section('title', $event->title)
+@section('page-title', 'Event Details')
+
+@section('page-actions')
+    <a href="{{ route('nonWorking.events.index') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Back to Events
+    </a>
+@endsection
+
+@section('content')
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <!-- Event Header -->
+            <div class="card-header bg-primary text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h4 class="mb-0">{{ $event->title }}</h4>
+                        @php
+                            $isUpcoming = $event->event_date > now();
+                        @endphp
+                        <span class="badge bg-{{ $isUpcoming ? 'success' : 'secondary' }} mt-2">
+                            @if($isUpcoming)
+                                <i class="fas fa-clock me-1"></i> Upcoming Event
+                            @else
+                                <i class="fas fa-history me-1"></i> Past Event
+                            @endif
+                        </span>
+                    </div>
+                    <div class="text-end text-white-50">
+                        <div class="fw-bold">{{ $event->event_date->format('F d, Y') }}</div>
+                        <div>{{ $event->event_date->format('h:i A') }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Event Image -->
+            @if($event->image)
+                <img src="{{ asset('storage/' . $event->image) }}"
+                     class="card-img-top"
+                     alt="{{ $event->title }}"
+                     style="max-height: 400px; object-fit: cover;">
+            @endif
+
+            <div class="card-body">
+                <!-- Event Details -->
+                <div class="row mb-4">
+                    @if($event->location)
+                        <div class="col-md-6 mb-3">
+                            <h6 class="text-muted mb-2">
+                                <i class="fas fa-map-marker-alt me-1"></i> Location
+                            </h6>
+                            <div class="p-3 bg-light rounded">
+                                <strong>{{ $event->location }}</strong>
+                            </div>
+                        </div>
+                    @endif
+
+                    <div class="col-md-6 mb-3">
+                        <h6 class="text-muted mb-2">
+                            <i class="fas fa-calendar-alt me-1"></i> Date & Time
+                        </h6>
+                        <div class="p-3 bg-light rounded">
+                            <div class="fw-bold">{{ $event->event_date->format('F d, Y') }}</div>
+                            <div class="text-muted">{{ $event->event_date->format('h:i A') }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Event Description -->
+                <div class="mb-4">
+                    <h5 class="text-muted mb-3">Description</h5>
+                    <div class="p-3 bg-light rounded">
+                        {!! nl2br(e($event->description)) !!}
+                    </div>
+                </div>
+
+                <hr>
+
+                <!-- Event Metadata -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-muted mb-3">Created By</h6>
+                        <div class="d-flex align-items-center">
+                            <div class="bg-primary bg-opacity-10 rounded-circle p-2 me-3">
+                                <i class="fas fa-user text-primary"></i>
+                            </div>
+                            <div>
+                                <strong>{{ $event->creator->name ?? 'Unknown' }}</strong>
+                                <div class="text-muted small">
+                                    Created: {{ $event->created_at->format('F d, Y') }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <h6 class="text-muted mb-3">Approval Details</h6>
+                        <div class="d-flex align-items-center">
+                            <div class="bg-success bg-opacity-10 rounded-circle p-2 me-3">
+                                <i class="fas fa-user-check text-success"></i>
+                            </div>
+                            <div>
+                                <strong>{{ $event->approver->name ?? 'N/A' }}</strong>
+                                <div class="text-muted small">
+                                    Approved: {{ $event->approved_at ? $event->approved_at->format('F d, Y') : 'N/A' }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-footer">
+                <div class="d-flex justify-content-between">
+                    <a href="{{ route('nonWorking.events.index') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-arrow-left me-1"></i> Back to Events
+                    </a>
+                    @if($isUpcoming)
+                        <span class="text-success">
+                            <i class="fas fa-info-circle me-1"></i>
+                            This event is scheduled for {{ $event->event_date->diffForHumans() }}
+                        </span>
+                    @else
+                        <span class="text-muted">
+                            <i class="fas fa-info-circle me-1"></i>
+                            This event ended {{ $event->event_date->diffForHumans() }}
+                        </span>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

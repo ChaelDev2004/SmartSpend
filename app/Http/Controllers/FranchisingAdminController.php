@@ -1,0 +1,1105 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Content;
+use App\Models\Event;
+use App\Models\User;
+use App\Models\Notification;
+use App\Services\NotificationService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Schema;
+
+class FranchisingAdminController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware(['auth', 'role:franchising_admin']);
+    }
+
+    /**
+     * Dashboard with Statistics
+     */
+    public function index(Request $request)
+    {
+        return $this->contentIndex($request);
+    }
+
+    public function dashboard()
+    {
+        // Content Statistics
+        $pendingContent = Content::where('status', 'pending')->count();
+        $approvedContent = Content::where('status', 'approved')->count();
+        $rejectedContent = Content::where('status', 'rejected')->count();
+        $totalContent = Content::count();
+
+        // Event Statistics
+        $totalEvents = Event::count();
+        $upcomingEvents = Event::where('event_date', '>=', now())->count();
+        $pastEvents = Event::where('event_date', '<', now())->count();
+
+        // Recent Pending Content
+        $recentPendingContent = Content::with('user')
+            ->where('status', 'pending')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        // Recent Events
+        $recentEvents = Event::with('creator')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        // Weekly Activity
+        $weeklyActivity = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $date = now()->subDays($i)->format('Y-m-d');
+            $contentCount = Content::whereDate('created_at', $date)->count();
+            $eventCount = Event::whereDate('created_at', $date)->count();
+            $weeklyActivity[$date] = [
+                'content' => $contentCount,
+                'events' => $eventCount,
+            ];
+        }
+
+        // Get unread notifications count for the current admin
+        $unreadNotificationsCount = NotificationService::getUnreadCount(Auth::id());
+
+        return view('franchisingAdmin.dashboard', compact(
+            'pendingContent',
+            'approvedContent',
+            'rejectedContent',
+            'totalContent',
+            'totalEvents',
+            'upcomingEvents',
+            'pastEvents',
+            'recentPendingContent',
+            'recentEvents',
+            'weeklyActivity',
+            'unreadNotificationsCount'
+        ));
+    }
+
+    /**
+     * Content Management
+     */
+    public function contentIndex(Request $request)
+    {
+        $query = Content::with('user')->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('body', 'like', "%{$search}%")
+                  ->orWhere('type', 'like', "%{$search}%")
+                  ->orWhere('category', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter by status
+        if ($request->has('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        $contents = $query->paginate(15)->withQueryString();
+
+        return view('franchisingAdmin.content.index', compact('contents'));
+    }
+
+    /**
+     * Show single content with approval options
+     */
+    public function showContent(Content $content)
+    {
+        $content->load('user');
+        return view('franchisingAdmin.content.show', compact('content'));
+    }
+
+    /**
+     * Approve content with remarks
+     */
+    public function approveContent(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'remarks' => 'nullable|string|max:500'
+        ]);
+
+        $updateData = [
+            'status' => 'approved',
+        ];
+
+        // Only update these fields if they exist in the table
+        if (Schema::hasColumn('contents', 'approved_by')) {
+            $updateData['approved_by'] = Auth::id();
+        }
+        if (Schema::hasColumn('contents', 'approved_at')) {
+            $updateData['approved_at'] = now();
+        }
+        if (Schema::hasColumn('contents', 'remarks')) {
+            $updateData['remarks'] = $validated['remarks'] ?? null;
+        }
+
+        $content->update($updateData);
+
+        // Send notification to content creator
+        if ($content->user) {
+            NotificationService::notifyContentApproved($content, $content->user);
+
+            // Also notify other admins about the approval
+            NotificationService::notifyAdmins('content_approved', [
+                'title' => 'Content Approved',
+                'message' => "Content \"{$content->title}\" was approved by " . Auth::user()->name,
+                'content_id' => $content->id,
+                'content_title' => $content->title,
+                'approved_by' => Auth::user()->name,
+                'action_url' => fn (User $recipient) => NotificationService::contentShowUrl($content, $recipient),
+                'metadata' => [
+                    'action' => 'content_approved',
+                    'content_type' => $content->type
+                ]
+            ]);
+        }
+
+        return redirect()->route('franchisingAdmin.content.index')
+            ->with('success', 'Content approved successfully.');
+    }
+
+    /**
+     * Reject content with reason
+     */
+    public function rejectContent(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'rejection_reason' => 'required|string|max:500'
+        ]);
+
+        $updateData = [
+            'status' => 'rejected',
+        ];
+
+        // Only update these fields if they exist in the table
+        if (Schema::hasColumn('contents', 'rejected_by')) {
+            $updateData['rejected_by'] = Auth::id();
+        }
+        if (Schema::hasColumn('contents', 'rejected_at')) {
+            $updateData['rejected_at'] = now();
+        }
+        if (Schema::hasColumn('contents', 'rejection_reason')) {
+            $updateData['rejection_reason'] = $validated['rejection_reason'];
+        }
+
+        $content->update($updateData);
+
+        // Send rejection notification to content creator
+        if ($content->user) {
+            NotificationService::notifyContentRejected($content, $content->user, $validated['rejection_reason']);
+
+            // Notify other admins about the rejection
+            NotificationService::notifyAdmins('content_rejected', [
+                'title' => 'Content Rejected',
+                'message' => "Content \"{$content->title}\" was rejected by " . Auth::user()->name . ". Reason: {$validated['rejection_reason']}",
+                'content_id' => $content->id,
+                'content_title' => $content->title,
+                'rejected_by' => Auth::user()->name,
+                'reason' => $validated['rejection_reason'],
+                'action_url' => fn (User $recipient) => NotificationService::contentShowUrl($content, $recipient),
+                'metadata' => [
+                    'action' => 'content_rejected',
+                    'content_type' => $content->type
+                ]
+            ]);
+        }
+
+        return redirect()->route('franchisingAdmin.content.index')
+            ->with('success', 'Content rejected successfully.');
+    }
+
+    /**
+     * Event Management
+     */
+    public function eventsIndex(Request $request)
+    {
+        $query = Event::with('creator')->latest();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('description', 'like', "%{$search}%")
+                  ->orWhere('location', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter by status
+        if ($request->has('status')) {
+            if ($request->status === 'upcoming') {
+                $query->where('event_date', '>=', now());
+            } elseif ($request->status === 'past') {
+                $query->where('event_date', '<', now());
+            } elseif ($request->status === 'cancelled') {
+                $query->where('status', 'cancelled');
+            }
+        }
+
+        $events = $query->paginate(15)->withQueryString();
+
+        // Event statistics
+        $totalEvents = Event::count();
+        $upcomingEvents = Event::where('event_date', '>=', now())->count();
+        $pastEvents = Event::where('event_date', '<', now())->count();
+        $cancelledEvents = Event::where('status', 'cancelled')->count();
+
+        return view('franchisingAdmin.events.index', compact(
+            'events',
+            'totalEvents',
+            'upcomingEvents',
+            'pastEvents',
+            'cancelledEvents'
+        ));
+    }
+
+    /**
+     * Show single event
+     */
+    public function showEvent(Event $event)
+    {
+        $event->load('creator', 'attendees');
+        return view('franchisingAdmin.events.show', compact('event'));
+    }
+
+    /**
+     * Create event
+     */
+    public function createEvent()
+    {
+        return view('franchisingAdmin.events.create');
+    }
+
+    /**
+     * Store new event
+     */
+    public function storeEvent(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'event_date' => 'required|date|after_or_equal:today',
+            'location' => 'nullable|string|max:255',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'status' => 'nullable|in:pending,approved'
+        ]);
+
+        $eventData = $validated;
+        $eventData['created_by'] = Auth::id();
+        $eventData['status'] = $eventData['status'] ?? 'pending';
+
+        // Handle image upload
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('events', 'public');
+            $eventData['image'] = $imagePath;
+        }
+
+        $event = Event::create($eventData);
+
+        // Send notification about new event creation to all admins
+        NotificationService::notifyEventCreated($event, Auth::user());
+
+        return redirect()->route('franchisingAdmin.events.index')
+            ->with('success', 'Event created successfully.');
+    }
+
+    /**
+     * Edit event
+     */
+    public function editEvent(Event $event)
+    {
+        return view('franchisingAdmin.events.edit', compact('event'));
+    }
+
+    /**
+     * Update event
+     */
+    public function updateEvent(Request $request, Event $event)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'event_date' => 'required|date',
+            'location' => 'nullable|string|max:255',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'status' => 'required|in:pending,approved,cancelled',
+            'remove_image' => 'nullable|boolean'
+        ]);
+
+        $eventData = $validated;
+
+        // Handle image removal
+        if (isset($validated['remove_image']) && $validated['remove_image']) {
+            if ($event->image) {
+                Storage::disk('public')->delete($event->image);
+            }
+            $eventData['image'] = null;
+        }
+
+        // Handle new image upload
+        if ($request->hasFile('image')) {
+            // Delete old image if exists
+            if ($event->image) {
+                Storage::disk('public')->delete($event->image);
+            }
+            $imagePath = $request->file('image')->store('events', 'public');
+            $eventData['image'] = $imagePath;
+        }
+
+        $event->update($eventData);
+
+        // Notify admins about event update
+        NotificationService::notifyAdmins('system_notification', [
+            'title' => 'Event Updated',
+            'message' => "Event \"{$event->title}\" has been updated by " . Auth::user()->name,
+            'event_id' => $event->id,
+            'event_title' => $event->title,
+            'action_url' => fn (User $recipient) => NotificationService::eventShowUrl($event, $recipient),
+            'metadata' => [
+                'action' => 'event_updated',
+                'updated_by' => Auth::id()
+            ]
+        ]);
+
+        return redirect()->route('franchisingAdmin.events.index')
+            ->with('success', 'Event updated successfully.');
+    }
+
+    /**
+     * Delete event
+     */
+    public function deleteEvent(Event $event)
+    {
+        // Delete associated image if exists
+        if ($event->image) {
+            Storage::disk('public')->delete($event->image);
+        }
+
+        $eventTitle = $event->title;
+        $event->delete();
+
+        // Notify admins about event deletion
+        NotificationService::notifyAdmins('system_notification', [
+            'title' => 'Event Deleted',
+            'message' => "Event \"{$eventTitle}\" has been deleted by " . Auth::user()->name,
+            'metadata' => [
+                'action' => 'event_deleted',
+                'deleted_by' => Auth::id(),
+                'event_title' => $eventTitle
+            ]
+        ]);
+
+        return redirect()->route('franchisingAdmin.events.index')
+            ->with('success', 'Event deleted successfully.');
+    }
+
+    /**
+     * Approve event
+     */
+    public function approveEvent(Request $request, Event $event)
+    {
+        $updateData = [
+            'status' => 'approved',
+        ];
+
+        if (Schema::hasColumn('events', 'approved_by')) {
+            $updateData['approved_by'] = auth()->id();
+        }
+        if (Schema::hasColumn('events', 'approved_at')) {
+            $updateData['approved_at'] = now();
+        }
+        if (Schema::hasColumn('events', 'approval_remarks')) {
+            $updateData['approval_remarks'] = $request->approval_remarks;
+        }
+
+        $event->update($updateData);
+
+        // Send notification about event approval
+        NotificationService::notifyAdmins('event_created', [
+            'title' => 'Event Approved',
+            'message' => "Event \"{$event->title}\" has been approved by " . Auth::user()->name,
+            'event_id' => $event->id,
+            'event_title' => $event->title,
+            'event_date' => $event->event_date,
+            'event_location' => $event->location,
+            'approved_by' => Auth::user()->name,
+            'action_url' => fn (User $recipient) => NotificationService::eventShowUrl($event, $recipient),
+            'metadata' => [
+                'action' => 'event_approved',
+                'approved_by' => Auth::id()
+            ]
+        ]);
+
+        // If event has a creator, notify them specifically
+        if ($event->created_by) {
+            $creator = User::find($event->created_by);
+            if ($creator) {
+                NotificationService::send($creator, 'system_notification', [
+                    'title' => 'Your Event Has Been Approved',
+                    'message' => "Your event \"{$event->title}\" has been approved and is now published.",
+                    'event_id' => $event->id,
+                    'event_title' => $event->title,
+                    'action_url' => fn (User $recipient) => NotificationService::eventShowUrl($event, $recipient),
+                    'icon' => 'check-circle',
+                    'color' => 'success'
+                ]);
+            }
+        }
+
+        return redirect()->route('franchisingAdmin.events.show', $event->id)
+            ->with('success', 'Event approved successfully.');
+    }
+
+    /**
+     * Cancel event
+     */
+    public function cancelEvent(Request $request, Event $event)
+    {
+        $validated = $request->validate([
+            'cancel_reason' => 'required|string|max:500'
+        ]);
+
+        $updateData = [
+            'status' => 'cancelled',
+            'cancel_reason' => $validated['cancel_reason'],
+        ];
+
+        if (Schema::hasColumn('events', 'cancelled_by')) {
+            $updateData['cancelled_by'] = Auth::id();
+        }
+        if (Schema::hasColumn('events', 'cancelled_at')) {
+            $updateData['cancelled_at'] = now();
+        }
+
+        $event->update($updateData);
+
+        // Send cancellation notifications
+        NotificationService::notifyEventCancelled($event, $validated['cancel_reason']);
+
+        return back()->with('success', 'Event cancelled successfully.');
+    }
+
+    /**
+     * Event Attendance Management
+     */
+    public function eventAttendance(Event $event)
+    {
+        $event->load('creator', 'attendees');
+        return view('franchisingAdmin.events.attendance', compact('event'));
+    }
+
+    /**
+     * Bulk content approval
+     */
+    public function bulkApproveContent(Request $request)
+    {
+        $validated = $request->validate([
+            'content_ids' => 'required|array',
+            'content_ids.*' => 'exists:contents,id'
+        ]);
+
+        $contents = Content::whereIn('id', $validated['content_ids'])->get();
+
+        foreach ($contents as $content) {
+            $updateData = ['status' => 'approved'];
+
+            if (Schema::hasColumn('contents', 'approved_by')) {
+                $updateData['approved_by'] = Auth::id();
+            }
+            if (Schema::hasColumn('contents', 'approved_at')) {
+                $updateData['approved_at'] = now();
+            }
+
+            $content->update($updateData);
+
+            // Send notification to each content creator
+            if ($content->user) {
+                NotificationService::notifyContentApproved($content, $content->user);
+            }
+        }
+
+        // Notify admins about bulk approval
+        NotificationService::notifyAdmins('system_notification', [
+            'title' => 'Bulk Content Approval',
+            'message' => count($validated['content_ids']) . " content items were approved by " . Auth::user()->name,
+            'metadata' => [
+                'action' => 'bulk_content_approval',
+                'count' => count($validated['content_ids']),
+                'approved_by' => Auth::id()
+            ]
+        ]);
+
+        return back()->with('success', count($validated['content_ids']) . ' content items approved successfully.');
+    }
+
+    /**
+     * Bulk content rejection
+     */
+    public function bulkRejectContent(Request $request)
+    {
+        $validated = $request->validate([
+            'content_ids' => 'required|array',
+            'content_ids.*' => 'exists:contents,id',
+            'rejection_reason' => 'required|string|max:500'
+        ]);
+
+        $contents = Content::whereIn('id', $validated['content_ids'])->get();
+
+        foreach ($contents as $content) {
+            $updateData = [
+                'status' => 'rejected',
+            ];
+
+            if (Schema::hasColumn('contents', 'rejected_by')) {
+                $updateData['rejected_by'] = Auth::id();
+            }
+            if (Schema::hasColumn('contents', 'rejected_at')) {
+                $updateData['rejected_at'] = now();
+            }
+            if (Schema::hasColumn('contents', 'rejection_reason')) {
+                $updateData['rejection_reason'] = $validated['rejection_reason'];
+            }
+
+            $content->update($updateData);
+
+            // Send rejection notification to each content creator
+            if ($content->user) {
+                NotificationService::notifyContentRejected($content, $content->user, $validated['rejection_reason']);
+            }
+        }
+
+        // Notify admins about bulk rejection
+        NotificationService::notifyAdmins('system_notification', [
+            'title' => 'Bulk Content Rejection',
+            'message' => count($validated['content_ids']) . " content items were rejected by " . Auth::user()->name,
+            'reason' => $validated['rejection_reason'],
+            'metadata' => [
+                'action' => 'bulk_content_rejection',
+                'count' => count($validated['content_ids']),
+                'rejected_by' => Auth::id(),
+                'rejection_reason' => $validated['rejection_reason']
+            ]
+        ]);
+
+        return back()->with('success', count($validated['content_ids']) . ' content items rejected successfully.');
+    }
+
+    /**
+     * Pending content for approval
+     */
+    public function pendingContent()
+    {
+        $contents = Content::with('user')
+            ->where('status', 'pending')
+            ->latest()
+            ->paginate(15);
+
+        $pendingCount = Content::where('status', 'pending')->count();
+
+        return view('franchisingAdmin.content.pending', compact('contents', 'pendingCount'));
+    }
+
+    /**
+     * Reports and Analytics
+     */
+    public function reports()
+    {
+        // Content reports
+        $contentStats = [
+            'total' => Content::count(),
+            'pending' => Content::where('status', 'pending')->count(),
+            'approved' => Content::where('status', 'approved')->count(),
+            'rejected' => Content::where('status', 'rejected')->count(),
+        ];
+
+        // Event reports
+        $eventStats = [
+            'total' => Event::count(),
+            'upcoming' => Event::where('event_date', '>=', now())->count(),
+            'past' => Event::where('event_date', '<', now())->count(),
+            'published' => Event::where('status', 'approved')->count(),
+            'cancelled' => Event::where('status', 'cancelled')->count(),
+        ];
+
+        // Monthly content creation
+        $monthlyContent = Content::selectRaw('MONTH(created_at) as month, COUNT(*) as count')
+            ->whereYear('created_at', date('Y'))
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get()
+            ->keyBy('month');
+
+        // Monthly event creation
+        $monthlyEvents = Event::selectRaw('MONTH(created_at) as month, COUNT(*) as count')
+            ->whereYear('created_at', date('Y'))
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get()
+            ->keyBy('month');
+
+        return view('franchisingAdmin.reports.index', compact(
+            'contentStats',
+            'eventStats',
+            'monthlyContent',
+            'monthlyEvents'
+        ));
+    }
+
+    /**
+     * Export content to CSV
+     */
+    public function exportContent()
+    {
+        $contents = Content::with('user')->latest()->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename=contents_' . date('Y-m-d') . '.csv',
+        ];
+
+        $callback = function() use ($contents) {
+            $file = fopen('php://output', 'w');
+
+            // Add CSV headers
+            fputcsv($file, [
+                'ID',
+                'Title',
+                'Type',
+                'Status',
+                'Submitted By',
+                'Submitted At',
+            ]);
+
+            // Add data rows
+            foreach ($contents as $content) {
+                fputcsv($file, [
+                    $content->id,
+                    $content->title,
+                    $content->type,
+                    $content->status,
+                    $content->user->name ?? 'N/A',
+                    $content->created_at,
+                ]);
+            }
+
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Export events to CSV
+     */
+    public function exportEvents()
+    {
+        $events = Event::with('creator')->latest()->get();
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename=events_' . date('Y-m-d') . '.csv',
+        ];
+
+        $callback = function() use ($events) {
+            $file = fopen('php://output', 'w');
+
+            // Add CSV headers
+            fputcsv($file, [
+                'ID',
+                'Title',
+                'Date',
+                'Location',
+                'Status',
+                'Created By',
+                'Created At',
+            ]);
+
+            // Add data rows
+            foreach ($events as $event) {
+                fputcsv($file, [
+                    $event->id,
+                    $event->title,
+                    $event->event_date,
+                    $event->location,
+                    $event->status,
+                    $event->creator->name ?? 'N/A',
+                    $event->created_at,
+                ]);
+            }
+
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Notification Methods for Franchising Admin
+     */
+
+    /**
+     * Get all notifications for the current admin
+     */
+    public function notifications()
+    {
+        $notifications = NotificationService::getRecent(Auth::id(), 50);
+        $unreadCount = NotificationService::getUnreadCount(Auth::id());
+
+        return view('franchisingAdmin.notifications.index', compact('notifications', 'unreadCount'));
+    }
+
+    /**
+     * Mark a specific notification as read
+     */
+    public function markNotificationAsRead($notificationId)
+    {
+        $success = NotificationService::markAsRead($notificationId, Auth::id());
+
+        if ($success) {
+            return response()->json(['success' => true]);
+        }
+
+        return response()->json(['success' => false], 404);
+    }
+
+    /**
+     * Mark all notifications as read
+     */
+    public function markAllNotificationsAsRead()
+    {
+        $count = NotificationService::markAllAsRead(Auth::id());
+
+        if (request()->ajax()) {
+            return response()->json(['success' => true, 'count' => $count]);
+        }
+
+        return redirect()->back()->with('success', "{$count} notifications marked as read.");
+    }
+
+    /**
+     * Delete a notification
+     */
+    public function deleteNotification($notificationId)
+    {
+        $success = NotificationService::delete($notificationId, Auth::id());
+
+        if ($success) {
+            return response()->json(['success' => true]);
+        }
+
+        return response()->json(['success' => false], 404);
+    }
+
+    /**
+     * Get unread notifications count (for AJAX polling)
+     */
+    public function getUnreadCount()
+    {
+        $count = NotificationService::getUnreadCount(Auth::id());
+
+        return response()->json(['count' => $count]);
+    }
+
+    /**
+     * Get recent notifications (for AJAX)
+     */
+    public function getRecentNotifications()
+    {
+        $notifications = NotificationService::getRecent(Auth::id(), 10);
+
+        return response()->json(['notifications' => $notifications]);
+    }
+
+    /**
+     * Profile Methods
+     */
+   /**
+ * Show profile page
+ */
+public function profile()
+{
+    $user = Auth::user();
+
+    // Get user statistics - Fixed for your actual schema
+    $stats = [
+        'total_content_created' => Content::where('created_by', $user->id)->count(),
+        'total_content_approved' => Content::where('created_by', $user->id)
+            ->where('status', 'approved')
+            ->count(),
+        'total_content_pending' => Content::where('created_by', $user->id)
+            ->where('status', 'pending')
+            ->count(),
+        'total_content_rejected' => Content::where('created_by', $user->id)
+            ->where('status', 'rejected')
+            ->count(),
+        'total_events_created' => Event::where('created_by', $user->id)->count(),
+        // Fix for notifications - check which column exists
+        'total_notifications' => $this->getUserNotificationCount($user->id),
+        'unread_notifications' => $this->getUserUnreadNotificationCount($user->id),
+    ];
+
+    // Get recent activity
+    $recentActivity = collect()
+        // Get content created by this user
+        ->merge(Content::where('created_by', $user->id)
+            ->latest()
+            ->take(5)
+            ->get()
+            ->map(function($item) {
+                $statusColor = match($item->status) {
+                    'approved' => 'green',
+                    'rejected' => 'red',
+                    default => 'yellow'
+                };
+                $statusIcon = match($item->status) {
+                    'approved' => 'check-circle',
+                    'rejected' => 'times-circle',
+                    default => 'clock'
+                };
+
+                return [
+                    'type' => 'content_' . $item->status,
+                    'title' => $item->title,
+                    'action' => 'Content ' . ucfirst($item->status),
+                    'status' => $item->status,
+                    'created_at' => $item->updated_at ?? $item->created_at,
+                    'icon' => $statusIcon,
+                    'color' => $statusColor
+                ];
+            }))
+        // Get events created by this user
+        ->merge(Event::where('created_by', $user->id)
+            ->latest()
+            ->take(5)
+            ->get()
+            ->map(function($item) {
+                return [
+                    'type' => 'event_created',
+                    'title' => $item->title,
+                    'action' => 'Created event',
+                    'created_at' => $item->created_at,
+                    'icon' => 'calendar-alt',
+                    'color' => 'blue'
+                ];
+            }))
+        ->sortByDesc('created_at')
+        ->take(10);
+
+    return view('franchisingAdmin.profile.index', compact('user', 'stats', 'recentActivity'));
+}
+
+    /**
+     * Get user notification count based on available column
+     */
+    private function getUserNotificationCount($userId)
+    {
+        return Notification::where('notifiable_type', User::class)
+            ->where('notifiable_id', $userId)
+            ->count();
+    }
+
+    /**
+     * Get user unread notification count based on available column
+     */
+    private function getUserUnreadNotificationCount($userId)
+    {
+        return Notification::where('notifiable_type', User::class)
+            ->where('notifiable_id', $userId)
+            ->whereNull('read_at')
+            ->count();
+    }
+
+    /**
+     * Show edit profile form
+     */
+    public function editProfile()
+    {
+        $user = Auth::user();
+        return view('franchisingAdmin.profile.edit', compact('user'));
+    }
+
+    /**
+     * Update profile information
+     */
+    public function updateProfile(Request $request)
+{
+    $user = Auth::user();
+
+    $validator = Validator::make($request->all(), [
+        'name' => 'required|string|max:255',
+        'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+        'phone' => 'nullable|string|max:20',
+        'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+    ]);
+
+    if ($validator->fails()) {
+        return redirect()->back()
+            ->withErrors($validator)
+            ->withInput();
+    }
+
+    // Update user data
+    $user->name = $request->name;
+    $user->email = $request->email;
+    $user->phone = $request->phone;
+
+    // Handle profile image upload
+    if ($request->hasFile('profile_image')) {
+        if ($user->profile_image && Storage::disk('public')->exists($user->profile_image)) {
+            Storage::disk('public')->delete($user->profile_image);
+        }
+
+        $imagePath = $request->file('profile_image')->store('profile_images', 'public');
+        $user->profile_image = $imagePath;
+    }
+
+    $user->save();
+
+    // Send notification about profile update - FIXED ROUTE NAME
+    NotificationService::send($user, 'system_notification', [
+        'title' => 'Profile Updated',
+        'message' => 'Your profile information has been successfully updated.',
+        'icon' => 'user-edit',
+        'color' => 'success',
+        'action_url' => route('franchising.profile.index'), // Changed from 'franchisingAdmin.profile'
+        'action_text' => 'View Profile'
+    ]);
+
+    return redirect()->route('franchising.profile.index') // Changed from 'franchisingAdmin.profile'
+        ->with('success', 'Profile updated successfully!');
+}
+
+    /**
+     * Change password
+     */
+    public function changePassword(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput();
+        }
+
+        $user = Auth::user();
+
+        // Check current password
+        if (!Hash::check($request->current_password, $user->password)) {
+            return redirect()->back()
+                ->withErrors(['current_password' => 'Current password is incorrect'])
+                ->withInput();
+        }
+
+        // Update password
+        $user->password = Hash::make($request->password);
+        $user->save();
+
+        // Send notification about password change
+        NotificationService::send($user, 'system_notification', [
+            'title' => 'Password Changed',
+            'message' => 'Your password has been successfully changed.',
+            'icon' => 'lock',
+            'color' => 'warning',
+            'action_url' => route('franchisingAdmin.profile'),
+            'action_text' => 'View Profile'
+        ]);
+
+        return redirect()->route('franchisingAdmin.profile')
+            ->with('success', 'Password changed successfully!');
+    }
+
+    /**
+     * Upload profile image via AJAX
+     */
+    public function uploadProfileImage(Request $request)
+    {
+        $request->validate([
+            'profile_image' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048'
+        ]);
+
+        $user = Auth::user();
+
+        // Delete old profile image
+        if ($user->profile_image && Storage::disk('public')->exists($user->profile_image)) {
+            Storage::disk('public')->delete($user->profile_image);
+        }
+
+        // Upload new profile image
+        $imagePath = $request->file('profile_image')->store('profile_images', 'public');
+        $user->profile_image = $imagePath;
+        $user->save();
+
+        return response()->json([
+            'success' => true,
+            'profile_image_url' => Storage::url($imagePath),
+            'message' => 'Profile image updated successfully'
+        ]);
+    }
+
+    /**
+     * Remove profile image
+     */
+    public function removeProfileImage()
+    {
+        $user = Auth::user();
+
+        if ($user->profile_image && Storage::disk('public')->exists($user->profile_image)) {
+            Storage::disk('public')->delete($user->profile_image);
+            $user->profile_image = null;
+            $user->save();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Profile image removed successfully'
+        ]);
+    }
+
+    /**
+     * Account settings
+     */
+    public function accountSettings()
+    {
+        $user = Auth::user();
+        return view('franchisingAdmin.profile.settings', compact('user'));
+    }
+
+    /**
+     * Update account status
+     */
+    public function updateAccountStatus(Request $request)
+    {
+        $user = Auth::user();
+
+        $request->validate([
+            'status' => 'required|in:active,inactive'
+        ]);
+
+        $user->status = $request->status;
+        $user->is_active = $request->status === 'active' ? 1 : 0;
+        $user->save();
+
+        if ($request->status === 'inactive') {
+            Auth::logout();
+            return redirect()->route('login')->with('success', 'Your account has been deactivated.');
+        }
+
+        return redirect()->route('franchisingAdmin.profile')
+            ->with('success', 'Account status updated successfully!');
+    }
+}

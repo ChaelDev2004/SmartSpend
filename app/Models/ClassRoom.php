@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\File;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
+
+class ClassRoom extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'instructor_id',
+        'name',
+        'description',
+        'subject',
+        'schedule',
+        'room',
+        'image_path',
+        'join_code',
+        'qr_code_path',
+    ];
+
+    public function instructor()
+    {
+        return $this->belongsTo(User::class, 'instructor_id');
+    }
+
+    public function students()
+    {
+        $columns = ['users.id', 'users.name', 'users.email'];
+
+        if (\Schema::hasColumn('users', 'profile_image')) {
+            $columns[] = 'users.profile_image';
+        }
+        if (\Schema::hasColumn('users', 'student_id')) {
+            $columns[] = 'users.student_id';
+        }
+
+        return $this->belongsToMany(
+            User::class,
+            'class_student',
+            'class_room_id',
+            'student_id'
+        )
+        ->withTimestamps()
+        ->select($columns);
+    }
+
+    /**
+     * Reliable enrollment check (avoids belongsToMany select/contains quirks).
+     */
+    public function hasStudent(int|string $userId): bool
+    {
+        return $this->students()
+            ->where('users.id', $userId)
+            ->exists();
+    }
+
+    public function imageUrl(): ?string
+    {
+        if (!$this->image_path) {
+            return null;
+        }
+
+        if (str_starts_with($this->image_path, 'http')) {
+            return $this->image_path;
+        }
+
+        return asset('storage/' . ltrim($this->image_path, '/'));
+    }
+
+    public function activities()
+    {
+        return $this->hasMany(Activity::class, 'class_id');
+    }
+
+    /**
+     * Absolute URL students open when scanning the class QR.
+     */
+    public function joinUrl(): string
+    {
+        return url('/student/join/qr/' . strtoupper($this->join_code));
+    }
+
+    /**
+     * Generate (or regenerate) the class join QR PNG under public/qr/classes.
+     */
+    public function generateJoinQr(bool $replaceExisting = true): self
+    {
+        $qrDirectory = public_path('qr/classes');
+        if (!File::exists($qrDirectory)) {
+            File::makeDirectory($qrDirectory, 0755, true);
+        }
+
+        if ($replaceExisting && $this->qr_code_path && File::exists(public_path($this->qr_code_path))) {
+            File::delete(public_path($this->qr_code_path));
+        }
+
+        $qrFileName = 'qr/classes/class_' . $this->id . '.png';
+        $qrFilePath = public_path($qrFileName);
+
+        QrCode::format('png')
+            ->size(400)
+            ->margin(2)
+            ->generate($this->joinUrl(), $qrFilePath);
+
+        $this->qr_code_path = $qrFileName;
+        $this->save();
+
+        return $this;
+    }
+}

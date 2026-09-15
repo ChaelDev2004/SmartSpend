@@ -1,0 +1,1412 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+use App\Http\Livewire\Auth\ForgotPassword;
+use App\Http\Livewire\Auth\ResetPassword;
+use App\Http\Livewire\Auth\Register;
+use App\Http\Livewire\Auth\Login;
+use App\Http\Livewire\Dashboard;
+use App\Http\Livewire\Billing;
+use App\Http\Livewire\Profile;
+use App\Http\Livewire\Tables;
+use App\Http\Livewire\StaticSignIn;
+use App\Http\Livewire\StaticSignUp;
+use App\Http\Livewire\Rtl;
+
+use App\Http\Livewire\LaravelExamples\UserProfile;
+use App\Http\Livewire\LaravelExamples\UserManagement;
+use App\Http\Livewire\VirtualReality;
+use Illuminate\Http\Request;
+use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\Instructor\InstructorDashboardController;
+use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\student\StudentDashboardController;
+use App\Http\Controllers\student\StudentClassController;
+use App\Http\Controllers\Instructor\ActivityController;
+use App\Http\Controllers\student\StudentActivityController;
+use App\Http\Controllers\SubAdminController;
+use App\Http\Controllers\SubAdminContentController;
+use App\Http\Controllers\FranchisingAdminController;
+use App\Http\Controllers\WorkingController;
+use App\Http\Controllers\ContentEngagementController;
+use App\Http\Controllers\UserAnnouncementController;
+use App\Http\Controllers\NonWorkingController;
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\StudentGradesController;
+use App\Http\Controllers\Instructor\ProfileController as InstructorProfileController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\GuestController;
+/*
+|--------------------------------------------------------------------------
+| Web Routes
+|--------------------------------------------------------------------------
+|
+| Here is where you can register web routes for your application. These
+| routes are loaded by the RouteServiceProvider within a group which
+| contains the "web" middleware group. Now create something great!
+|
+*/
+
+Route::get('/', function () {
+    return redirect('/welcome');
+});
+
+Route::get('/welcome', function () {
+    $upcomingEvents = \App\Models\Event::where('status', 'approved')
+        ->latest('event_date')
+        ->take(5)
+        ->get();
+
+    $recentAds = \App\Models\Content::where('status', 'approved')
+        ->with('creator')
+        ->latest()
+        ->take(6)
+        ->get();
+
+    return view('welcome', compact('upcomingEvents', 'recentAds'));
+})->name('welcome');
+
+// Public Android APK download (sideload only — not listed on Play Store)
+Route::get('/download/android', App\Http\Controllers\AppDownloadController::class)
+    ->name('app.download');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/register', Register::class)->name('register');
+    Route::get('/login', Login::class)->name('login');
+    // Remove this line if you added it:
+    // Route::post('/login', [App\Http\Controllers\Auth\LoginController::class, 'login'])->name('login.post');
+
+    Route::get('/login/forgot-password', ForgotPassword::class)->name('forgot-password');
+    Route::get('/reset-password/{id}', ResetPassword::class)->name('reset-password')->middleware('signed');
+});
+
+Route::middleware(['auth', 'role:super_admin'])->group(function () {
+
+    Route::get('/dashboard', Dashboard::class)->name('dashboard');
+    Route::get('/billing', Billing::class)->name('billing');
+    Route::get('/profile', Profile::class)->name('profile');
+    Route::get('/tables', Tables::class)->name('tables');
+    Route::get('/rtl', Rtl::class)->name('rtl');
+    Route::get('/virtual-reality', VirtualReality::class)->name('virtual-reality');
+    Route::get('/user-profile', UserProfile::class)->name('user-profile');
+    Route::get('/user-management', UserManagement::class)->name('user-management');
+
+
+    //chat Message Receives Super Admin hhaaha
+    // Route::get('/chat', [ChatController::class, 'chatIndex'])->name('superadmin.chat.index');
+
+
+});
+Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
+     // ================= CHAT ROUTES =================
+    Route::prefix('chat')->name('chat.')->group(function () {
+
+        // Main chat interface - THIS IS THE IMPORTANT ROUTE
+        Route::get('/', [SuperAdminController::class, 'chatIndex'])->name('index'); // This creates superadmin.chat.index
+
+        // API endpoints for chat functionality
+        Route::get('/contacts', [SuperAdminController::class, 'getChatContacts'])->name('contacts');
+        Route::get('/users/available', [SuperAdminController::class, 'getAvailableUsers'])->name('users.available');
+        Route::get('/users/search', [SuperAdminController::class, 'searchUsers'])->name('users.search');
+
+        // Private messages
+        Route::get('/messages/{userId}', [SuperAdminController::class, 'getMessages'])->name('messages');
+        Route::post('/send', [SuperAdminController::class, 'sendMessage'])->name('send');
+        Route::delete('/messages/{messageId}', [SuperAdminController::class, 'deleteMessage'])->name('delete');
+        Route::post('/messages/mark-read', [SuperAdminController::class, 'markMessagesAsRead'])->name('mark-read');
+
+        // Group messages
+        Route::get('/groups/{groupId}/messages', [SuperAdminController::class, 'getGroupMessages'])->name('groups.messages');
+        Route::post('/groups/create', [SuperAdminController::class, 'createChatGroup'])->name('groups.create');
+
+        // Unread count
+        Route::get('/unread-count', [SuperAdminController::class, 'getUnreadMessageCount'])->name('unread-count');
+
+        // Block user
+        Route::post('/block', [SuperAdminController::class, 'blockUser'])->name('block');
+
+        // Clear chat
+        Route::post('/clear', [SuperAdminController::class, 'clearChat'])->name('clear');
+    });
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/super-admin/dashboard', [SuperAdminController::class, 'dashboard'])->name('super-admin.dashboard')->middleware('role:super_admin');
+    Route::get('/admin/dashboard', [SuperAdminController::class, 'dashboard'])->name('admin.dashboard')->middleware('role:admin');
+
+    Route::prefix('account')->name('account.')->group(function () {
+        Route::get('/profile', [ProfileController::class, 'settings'])->name('profile');
+        Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::put('/password', [ProfileController::class, 'changePassword'])->name('password.update');
+        Route::delete('/avatar', [ProfileController::class, 'removeImage'])->name('avatar.remove');
+    });
+});
+Route::middleware(['auth'])->prefix('superadmin')->group(function () {
+    Route::get('/pending-users', [SuperAdminController::class, 'pendingUsers'])
+        ->name('superadmin.pending-users');
+        Route::get('/users/create', [SuperAdminController::class, 'createUser'])->name('superadmin.add-user');
+
+// Store new user
+Route::post('/users', [SuperAdminController::class, 'storeUser'])->name('superadmin.store-user');
+});
+
+Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(function () {
+
+    // View all users
+
+    Route::get('/users', [SuperAdminController::class, 'allUsers'])->name('superadmin.all-users');
+
+    // Add user (optional form/page or modal)
+    Route::get('/users/create', [SuperAdminController::class, 'createUser'])->name('superadmin.add-user');
+    Route::post('/users', [SuperAdminController::class, 'storeUser'])->name('superadmin.store-user');
+
+    // Edit user role
+     Route::get('/users/{user}/edit-role', [SuperAdminController::class, 'editRole'])->name('superadmin.edit-role');
+    Route::post('/users/{user}/assign-role', [SuperAdminController::class, 'assignRole'])->name('superadmin.assign-role');
+
+    // Archive users
+    Route::get('/users-archive', [SuperAdminController::class, 'archivedUsers'])->name('superadmin.users.archive');
+    Route::post('/users-archive/settings', [SuperAdminController::class, 'updateArchiveSettings'])->name('superadmin.users.archive.settings');
+    Route::post('/users/{user}/restore-archive', [SuperAdminController::class, 'restoreArchivedUser'])->name('superadmin.users.restore');
+    Route::delete('/users/{user}/permanent', [SuperAdminController::class, 'permanentlyDeleteArchivedUser'])->name('superadmin.users.permanent-delete');
+
+    // Archive user (replaces delete)
+    Route::delete('/users/{user}', [SuperAdminController::class, 'deleteUser'])->name('superadmin.delete-user');
+    Route::delete('/users/{user}/archive', [SuperAdminController::class, 'archiveUser'])->name('superadmin.user.destroy');
+
+       Route::get('/users/{user}/edit', [SuperAdminController::class, 'editUser'])->name('superadmin.user.edit');
+
+    // Update user
+    Route::put('/users/{user}', [SuperAdminController::class, 'updateUser'])->name('superadmin.user.update');
+
+
+        Route::get('/user/{user}/profile', [SuperAdminController::class, 'showUserProfile'])->name('superadmin.user.profile');
+            Route::get('/users/{user}', [SuperAdminController::class, 'showUser'])->name('superadmin.users.show');
+    Route::get('/user/{user}/profile/edit', [SuperAdminController::class, 'editUserProfile'])->name('superadmin.user.profile.edit');
+    Route::put('/user/{user}/profile/update', [SuperAdminController::class, 'updateUserProfile'])->name('superadmin.user.profile.update');
+    Route::post('/user/{user}/toggle-status', [SuperAdminController::class, 'toggleUserStatus'])->name('superadmin.user.toggle-status');
+    Route::post('/user/{user}/send-reset-password', [SuperAdminController::class, 'sendPasswordReset'])->name('superadmin.user.send-reset');
+
+       Route::get('/users/{user}/delete', [SuperAdminController::class, 'showDeleteConfirmation'])->name('user-management.delete.confirm');
+
+    // Archive user with POST
+    Route::post('/users/{user}/delete', [SuperAdminController::class, 'destroy'])->name('user-management.destroy.post');
+
+    // Archive user with DELETE method (RESTful)
+    Route::delete('/users/{user}', [SuperAdminController::class, 'destroy'])->name('user-management.destroy');
+
+    Route::get('/search', [SuperAdminController::class, 'globalSearch'])->name('superadmin.search');
+    Route::get('/android-app', [SuperAdminController::class, 'androidApp'])->name('superadmin.android-app');
+    Route::post('/android-app', [SuperAdminController::class, 'publishAndroidApp'])->name('superadmin.android-app.publish');
+    Route::post('/android-app/from-path', [SuperAdminController::class, 'publishAndroidAppFromPath'])->name('superadmin.android-app.from-path');
+    Route::delete('/android-app', [SuperAdminController::class, 'removeAndroidApp'])->name('superadmin.android-app.remove');
+});
+
+
+Route::middleware('auth')->group(function () {
+    Route::get('/users', [UserController::class, 'index']);
+});
+
+Route::post('/logout', function () {
+    Auth::logout();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
+    return redirect('/login');
+})->name('logout');
+
+Route::middleware(['auth', 'role:instructor_admin'])
+    ->get('/instructor/dashboard', [InstructorDashboardController::class, 'index'])
+    ->name('instructor.dashboard');
+
+Route::middleware(['auth', 'role:instructor_admin'])->group(function () {
+    Route::post('/instructor/dashboard/notify-missing', [InstructorDashboardController::class, 'notifyAllMissingSubmissions'])
+        ->name('instructor.dashboard.notify-missing-all');
+    Route::post('/instructor/activities/{activity}/notify-missing', [InstructorDashboardController::class, 'notifyMissingSubmissions'])
+        ->name('instructor.activities.notify-missing');
+});
+
+
+
+Route::middleware(['auth', 'role:super_admin,sub_admin'])->group(function () {
+    Route::get('attendance/scanner', [AttendanceController::class, 'scannerPage'])
+        ->name('attendance.scanner');
+
+    // Handle QR code detection (AJAX POST)
+    Route::post('attendance/scan-qr', [AttendanceController::class, 'scanQr'])
+        ->name('attendance.scan');
+});
+
+Route::middleware(['auth', 'role:super_admin,sub_admin,instructor_admin'])
+    ->get('/attendance/logs', [AttendanceController::class, 'logs'])
+    ->name('attendance.logs');
+
+// Sub-admin aliases (same scanner under /subadmin)
+Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmin.')->group(function () {
+    Route::get('/attendance/scanner', [AttendanceController::class, 'scannerPage'])
+        ->name('attendance.scanner');
+    Route::post('/attendance/scan-qr', [AttendanceController::class, 'scanQr'])
+        ->name('attendance.scan');
+    Route::get('/attendance/logs', [AttendanceController::class, 'logs'])
+        ->name('attendance.logs');
+});
+
+//instructor activity routes
+
+Route::middleware(['auth', 'role:instructor_admin'])
+    ->prefix('instructor')
+    ->group(function () {
+        Route::get('/instructorQr', [InstructorDashboardController::class, 'qrCode'])
+            ->name('instructor.qr');
+
+                Route::get('/announcements', [UserAnnouncementController::class, 'index'])
+        ->name('user.announcements.index');
+
+    Route::get('/announcements/{announcement}', [UserAnnouncementController::class, 'show'])
+        ->name('user.announcements.show');
+        Route::get('/activities/{activity}',
+                    [ActivityController::class, 'show']
+                )->name('instructor.activities.show');
+
+        Route::put('/activities/{activity}',
+    [ActivityController::class, 'update']
+)->name('instructor.activities.update');
+    Route::get('/activities/{activity}/download-attachment/{attachment}',
+            [ActivityController::class, 'downloadAttachment']
+        )->name('instructor.activities.download.attachment');
+
+             Route::get(
+            '/activities/{activity}/submissions',
+            [ActivityController::class, 'submissions']
+        )->name('instructor.activities.submissions');
+
+    Route::get('/instructor/activities/{activity}/submissions/{submission}/download-attachment/{attachmentId}',
+    [App\Http\Controllers\Instructor\ActivityController::class, 'downloadSubmissionAttachment'])
+    ->name('instructor.activities.download-submission-attachment');
+
+        //notification haha
+            Route::post('/activities/{activity}/notify', [App\Http\Controllers\Instructor\ActivityController::class, 'sendBulkNotification'])
+        ->name('activities.notify');
+
+    // Notification settings
+Route::get('/instructor/notifications', [ActivityController::class, 'notificationSettings'])
+    ->name('instructor.notifications.settings');
+
+    Route::post('/instructor/notifications/mark-all-read', [ActivityController::class, 'markAllNotificationsRead'])
+    ->name('instructor.notifications.markAllRead');
+
+Route::post('/instructor/notifications/{id}/read', [ActivityController::class, 'markNotificationRead'])
+    ->name('instructor.notifications.markRead');
+
+
+        //ATTENDANCES HAHA
+
+        Route::get('/instructor/my-attendance', [AttendanceController::class, 'myAttendance'])->name('instructor.attendance.mine');
+Route::get('/instructor/attendance/today', [AttendanceController::class, 'todayStatus'])->name('instructor.attendance.today');
+
+
+
+//profile
+
+
+
+Route::get   ('/instructor/profile',                [InstructorProfileController::class, 'show'])               ->name('instructor.profile');
+Route::patch ('/instructor/profile',                [InstructorProfileController::class, 'update'])              ->name('instructor.profile.update');
+Route::patch ('/instructor/profile/instructor',     [InstructorProfileController::class, 'updateInstructorInfo'])->name('instructor.profile.instructor');
+Route::patch ('/instructor/profile/password',       [InstructorProfileController::class, 'updatePassword'])      ->name('instructor.profile.password');
+Route::patch ('/instructor/profile/avatar',         [InstructorProfileController::class, 'updateAvatar'])        ->name('instructor.profile.avatar');
+Route::delete('/instructor/profile/avatar',         [InstructorProfileController::class, 'removeAvatar'])        ->name('instructor.profile.avatar.remove');
+    });
+
+Route::middleware(['auth'])->prefix('instructor')->name('instructor.')->group(function () {
+    // Your existing routes...
+
+    // Notification routes
+    Route::get('/notifications', [App\Http\Controllers\NotificationController::class, 'index'])
+        ->name('notifications.index');
+
+    Route::post('/notifications/mark-all-read', [App\Http\Controllers\NotificationController::class, 'markAllRead'])
+        ->name('notifications.markAllRead');
+
+    Route::post('/notifications/{id}/mark-read', [App\Http\Controllers\NotificationController::class, 'markRead'])
+        ->name('notifications.markRead');
+
+    Route::delete('/notifications/{id}', [App\Http\Controllers\NotificationController::class, 'destroy'])
+        ->name('notifications.destroy');
+
+    Route::delete('/notifications/clear/all', [App\Http\Controllers\NotificationController::class, 'clearAll'])
+        ->name('notifications.clearAll');
+
+    // API-like routes for AJAX
+    Route::get('/notifications/unread-count', [App\Http\Controllers\NotificationController::class, 'unreadCount'])
+        ->name('notifications.unreadCount');
+
+    Route::get('/notifications/recent', [App\Http\Controllers\NotificationController::class, 'recent'])
+        ->name('notifications.recent');
+});
+
+
+Route::middleware(['auth', 'role:cbma_student'])
+    ->prefix('student')
+    ->group(function () {
+        Route::get('/dashboard', [StudentDashboardController::class, 'index'])
+            ->name('student.dashboard');
+    });
+
+    Route::post('/instructor/class/create',
+    [InstructorDashboardController::class, 'createClass']
+)->name('instructor.class.create');
+
+Route::post('/student/join-class',
+    [StudentClassController::class, 'join']
+)->name('student.join.class');
+
+Route::get('/instructor/class/create',
+    [InstructorDashboardController::class, 'showCreateClassForm']
+)->name('instructor.class.create.form');
+
+    Route::get('/class/{classId}/students', [InstructorDashboardController::class, 'students'])
+        ->name('instructor.class.students');
+
+Route::put('/instructor/class/{class}',
+    [InstructorDashboardController::class, 'updateClass']
+)->name('instructor.class.update');
+
+Route::post('/instructor/class/{class}/regenerate-qr',
+    [InstructorDashboardController::class, 'regenerateClassQr']
+)->name('instructor.class.regenerate-qr');
+
+Route::delete('/instructor/class/{class}/student/{student}',
+    [InstructorDashboardController::class, 'removeStudent']
+)->name('instructor.class.student.remove');
+
+Route::middleware(['auth', 'role:instructor_admin'])
+    ->prefix('instructor')
+    ->name('instructor.')
+    ->group(function () {
+
+        Route::get('/classes',
+            [InstructorDashboardController::class, 'classList']
+        )->name('class.list');
+
+        Route::get('/class/{classId}/students',
+            [InstructorDashboardController::class, 'students']
+        )->name('class.students');
+});
+
+
+
+Route::middleware(['auth', 'role:cbma_student'])
+    ->prefix('student')
+    ->name('student.')
+    ->group(function () {
+
+        Route::get('/classes',
+            [StudentDashboardController::class, 'myClasses']
+        )->name('class.list');
+
+               Route::get('/classes', [StudentClassController::class, 'list'])
+            ->name('class.list');
+        Route::get('/class/{classId}/classmates',
+            [StudentClassController::class, 'classmates']
+        )->name('class.classmates');
+
+        Route::get('/grades', [StudentGradesController::class, 'index'])
+            ->name('grades.index');
+
+
+        Route::get('/schedule', [App\Http\Controllers\Student\ActivityController::class, 'calendar'])
+        ->name('schedule');
+
+    // AJAX route for calendar events
+        Route::get('/schedule/events', [App\Http\Controllers\Student\ActivityController::class, 'getActivitiesByDateRange'])
+        ->name('schedule.events');
+
+
+            Route::get('/notifications', [App\Http\Controllers\Student\ActivityController::class, 'getNotifications'])
+        ->name('notifications.index');
+    Route::post('/notifications/{notification}/read', [App\Http\Controllers\Student\ActivityController::class, 'markNotificationAsRead'])
+        ->name('notifications.mark-read');
+    Route::post('/notifications/mark-all-read', [App\Http\Controllers\Student\ActivityController::class, 'markAllNotificationsAsRead'])
+        ->name('notifications.mark-all-read');
+    Route::get('/notifications/unread-count', [App\Http\Controllers\Student\ActivityController::class, 'getUnreadNotificationsCount'])
+        ->name('notifications.unread-count');
+
+    // Forced pop-up alerts (new activities / approaching deadlines)
+    Route::get('/alerts/pending', [App\Http\Controllers\Student\ActivityController::class, 'pendingAlerts'])
+        ->name('alerts.pending');
+
+        Route::get('/activities', [App\Http\Controllers\Student\ActivityController::class, 'index'])
+            ->name('activities.index');
+
+        Route::get('/classes/{class}/activities/{activity}', [App\Http\Controllers\Student\ActivityController::class, 'show'])
+            ->name('activities.show');
+    });
+
+
+//for admin
+
+// Super Admin Routes
+Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
+    // User management
+    Route::get('/users', [SuperAdminController::class, 'allUsers'])->name('all-users');
+    Route::get('/users/search', [SuperAdminController::class, 'search'])->name('users.search');
+    Route::get('/users/filter', [SuperAdminController::class, 'filterByRole'])->name('users.filter');
+    Route::get('/users/{user}', [SuperAdminController::class, 'showUser'])->name('user.show');
+    Route::get('/users/{user}/edit', [SuperAdminController::class, 'editUser'])->name('user.edit');
+    Route::put('/users/{user}/update', [SuperAdminController::class, 'updateUser'])->name('user.update');
+    Route::delete('/users/{user}/delete', [SuperAdminController::class, 'destroy'])->name('user.destroy');
+
+    // Profile image management
+    Route::delete('/users/{user}/remove-image', [SuperAdminController::class, 'removeUserImage'])->name('user.remove-image');
+
+    // Password management
+    Route::get('/users/{user}/change-password', [SuperAdminController::class, 'showChangePasswordForm'])->name('user.change-password');
+    Route::put('/users/{user}/change-password', [SuperAdminController::class, 'changePassword'])->name('user.update-password');
+
+    // Role management
+    Route::get('/pending-users', [SuperAdminController::class, 'pendingUsers'])->name('pending-users');
+    Route::get('/users/{user}/assign-role', [SuperAdminController::class, 'showAssignRole'])->name('assign-role');
+    Route::post('/users/{user}/assign-role', [SuperAdminController::class, 'assignRole'])->name('assign-role.update');
+
+    Route::get('/notifications', [SuperAdminController::class, 'notifications'])->name('notifications.index');
+    Route::get('/notifications/counts', [SuperAdminController::class, 'getNotificationCounts'])->name('notifications.counts');
+    Route::get('/notifications/recent', [SuperAdminController::class, 'getRecentNotifications'])->name('notifications.recent');
+    Route::post('/notifications/{notification}/read', [SuperAdminController::class, 'markNotificationAsRead'])->name('notifications.mark-read');
+    Route::post('/notifications/mark-all-read', [SuperAdminController::class, 'markAllNotificationsAsRead'])->name('notifications.mark-all-read');
+    Route::delete('/notifications/{notification}', [SuperAdminController::class, 'deleteNotification'])->name('notifications.delete');
+    Route::delete('/notifications', [SuperAdminController::class, 'clearAllNotifications'])->name('notifications.clear-all');
+
+    });
+
+// Student class QR join (camera scan opens this URL)
+Route::middleware(['auth'])->group(function () {
+    Route::get('/student/scan-qr', [StudentClassController::class, 'showScanner'])
+        ->name('student.scan-qr')
+        ->middleware('role:cbma_student');
+
+    Route::post('/student/join-qr', [StudentClassController::class, 'joinViaQr'])
+        ->name('student.join.qr.submit')
+        ->middleware('role:cbma_student');
+
+    Route::get('/student/join/qr/{join_code}', [StudentClassController::class, 'joinFromQr'])
+        ->name('student.join.qr');
+});
+
+// Instructor
+Route::middleware(['auth', 'role:instructor_admin', 'class.exists'])->group(function () {
+    Route::get('/instructor/class/{class}/activities',
+        [ActivityController::class, 'index'])->name('instructor.activities.index');
+
+Route::post('/instructor/activities', [ActivityController::class, 'store'])
+    ->name('instructor.activities.store');
+
+
+});
+
+// Notification / bookmark links often point here. Send each role to the right page.
+Route::middleware('auth')->get('/classes/{class}/activities/{activity}', function ($class, $activity) {
+    $role = \App\Services\ChatService::canonicalRole(auth()->user()->role ?? '');
+
+    if ($role === 'instructor_admin') {
+        return redirect()->route('instructor.activities.show', $activity);
+    }
+
+    if ($role === 'cbma_student') {
+        return redirect()->route('student.activities.show', [
+            'class' => $class,
+            'activity' => $activity,
+        ]);
+    }
+
+    abort(403);
+})->whereNumber('class')->whereNumber('activity');
+
+// Student Routes
+Route::middleware(['auth', 'role:cbma_student'])->group(function () {
+    // Activities listing
+    Route::get('/activities', [App\Http\Controllers\Student\ActivityController::class, 'index']);
+
+    Route::get(
+        '/classes/{class}/activities/{activity}/my-submission',
+        [App\Http\Controllers\Student\ActivityController::class, 'show']
+    )->name('student.activities.submission.view');
+
+    Route::get('/classes/{class}/activities/{activity}/submit', [StudentActivityController::class, 'createSubmission'])
+        ->name('student.activities.submit')
+        ->whereNumber('activity');
+
+    Route::post('/classes/{class}/activities/{activity}/submit',
+        [App\Http\Controllers\Student\StudentActivityController::class, 'storeSubmission']
+    )->name('student.activities.submit.store');
+
+    Route::get('/activities/{activity}/draft/delete',
+        [App\Http\Controllers\Student\ActivityController::class, 'deleteDraft']
+    )->name('student.activities.delete-draft');
+
+    // Download activity attachments
+    Route::get('/activities/{activity}/attachments/{attachmentId}/download',
+        [App\Http\Controllers\Student\ActivityController::class, 'downloadActivityAttachment'])
+        ->name('student.activities.download-attachment');
+
+    // Download submission attachments
+    Route::get('/submissions/{submission}/attachments/{attachmentId}/download',
+        [App\Http\Controllers\Student\ActivityController::class, 'downloadSubmissionAttachment'])
+        ->name('student.activities.download-submission-attachment');
+
+    // Remove submission attachments
+    Route::delete('/submissions/{submission}/attachments/{attachmentId}/remove',
+        [App\Http\Controllers\Student\ActivityController::class, 'removeSubmissionAttachment'])
+        ->name('student.submissions.remove-attachment');
+});
+
+Route::middleware(['auth','role:instructor_admin'])->group(function () {
+    Route::get('/instructor/activities',
+        [ActivityController::class, 'index']
+    )->name('instructor.activities.index');
+
+    Route::post('/instructor/activities',
+        [ActivityController::class, 'store']
+    )->name('instructor.activities.store');
+
+    Route::delete('/instructor/activities/{activity}',
+        [ActivityController::class, 'destroy']
+    )->name('instructor.activities.destroy');
+
+
+
+
+
+// View a specific submission
+Route::get('instructor/activities/{activity}/submissions/{submission}', [ActivityController::class, 'viewSubmission'])
+    ->name('instructor.activities.view-submission');
+
+
+
+// Download a student's submitted file
+Route::get('instructor/submissions/{submission}/download', [ActivityController::class, 'downloadSubmission'])
+    ->name('instructor.activities.download-submission');
+
+
+    Route::get('instructor/activities/{activity}/submissions/{submission}/grade',
+        [ActivityController::class, 'showGradeForm'])
+        ->name('instructor.activities.grade-submission');
+
+    Route::patch('instructor/activities/{activity}/submissions/{submission}/grade',
+        [ActivityController::class, 'gradeSubmission'])
+        ->name('instructor.activities.grade-submission.store');
+
+
+});
+
+// routes/web.php
+// Student
+Route::middleware(['auth','role:cbma_student'])->group(function () {
+        Route::get('/assignments', [StudentActivityController::class, 'dashboard'])
+            ->name('student.assignments.dashboard');
+
+        // Class-specific assignments
+        Route::get('/classes/{class}/assignments', [StudentActivityController::class, 'index'])
+            ->name('student.assignments.index');
+
+        // Keep existing activity routes
+
+        // ... other routes
+    });
+
+
+// Student activity submission routes
+Route::prefix('auth')->middleware(['auth', 'role:cbma_student'])->group(function () {
+
+
+    Route::get('/submissions/{submission}', [\App\Http\Controllers\Student\SubmissionController::class, 'show'])
+        ->name('student.submissions.show');
+
+    Route::get('/submissions/{submission}/download', [\App\Http\Controllers\Student\SubmissionController::class, 'downloadFile'])
+        ->name('student.submissions.download');
+
+    Route::get('/submissions/{submission}/download-attachment/{index}', [\App\Http\Controllers\Student\SubmissionController::class, 'downloadAttachment'])
+        ->name('student.submissions.download.attachment');
+});
+Route::get('/search', function (Request $request) {
+    $query = $request->get('q');
+
+    $results = [];
+
+    // Search users
+    $users = \App\Models\User::where('name', 'like', "%{$query}%")
+        ->orWhere('email', 'like', "%{$query}%")
+        ->limit(5)
+        ->get()
+        ->map(function ($user) {
+            return [
+                'type' => 'user',
+                'title' => $user->name,
+                'description' => $user->email . ' • ' . ucfirst($user->role),
+                'url' => route('superadmin.user.show', $user)
+            ];
+        });
+
+    $results = array_merge($results, $users->toArray());
+
+    return response()->json(['results' => $results]);
+})->middleware('auth');
+
+
+
+Route::middleware(['auth', 'role:sub_admin'])
+    ->prefix('subadmin')
+    ->name('subadmin.')
+    ->group(function () {
+
+        // Dashboard
+        Route::get('/dashboard', [SubAdminController::class, 'dashboard'])
+            ->name('dashboard');
+
+        // Content approval
+        Route::prefix('content')->name('content.')->group(function () {
+            Route::get('/pending', [SubAdminController::class, 'pendingContent'])->name('pending');
+            Route::post('/{content}/approve', [SubAdminController::class, 'approveContent'])->name('approve');
+            Route::post('/{content}/reject', [SubAdminController::class, 'rejectContent'])->name('reject');
+                Route::get('/{content}/show-content', [SubAdminController::class, 'showContent'])->name('show');
+
+            // Additional content view routes
+            Route::get('/{content}/preview', [SubAdminController::class, 'previewContent'])->name('preview');
+            Route::get('/{content}/history', [SubAdminController::class, 'contentHistory'])->name('history');
+
+                   Route::get('/{content}/edit', [SubAdminController::class, 'editContent'])->name('edit');
+            Route::put('/{content}', [SubAdminController::class, 'updateContent'])->name('update');
+
+                  // Delete route
+            Route::delete('/{content}', [SubAdminController::class, 'deleteContent'])->name('delete');
+        });
+
+
+
+        // Events
+        Route::prefix('events')->name('events.')->group(function () {
+            Route::get('/', [SubAdminController::class, 'events'])->name('index');
+            Route::get('/create', [SubAdminController::class, 'createEvent'])->name('create');
+             Route::get('/Edit/{event}', [SubAdminController::class, 'editEvent'])->name('edit');
+                Route::put('/{event}', [SubAdminController::class, 'updateEvent'])->name('update');
+    Route::delete('/{event}', [SubAdminController::class, 'deleteEvent'])->name('delete');
+             Route::post('/', [SubAdminController::class, 'storeEvent'])->name('store');
+            Route::get('/{event}', [SubAdminController::class, 'showEvent'])->name('show');
+            Route::post('/{event}/cancel', [SubAdminController::class, 'cancelEvent'])->name('cancel');
+
+            });
+
+        // Documents ✅
+        Route::prefix('documents')->name('documents.')->group(function () {
+
+            Route::get('/', [SubAdminController::class, 'documentManagement'])->name('index');
+            Route::get('/create', [SubAdminController::class, 'createDocument'])->name('create');
+            Route::post('/', [SubAdminController::class, 'storeDocument'])->name('store');
+
+            Route::get('/{document}', [SubAdminController::class, 'showDocument'])->name('show');
+            Route::get('/{document}/edit', [SubAdminController::class, 'editDocument'])->name('edit');
+            Route::put('/{document}', [SubAdminController::class, 'updateDocument'])->name('update');
+            Route::delete('/{document}', [SubAdminController::class, 'deleteDocument'])->name('delete');
+
+            Route::get('/{document}/download', [SubAdminController::class, 'downloadDocument'])->name('download');
+            Route::get('/{document}/view', [SubAdminController::class, 'viewDocuments'])->name('view');
+
+            Route::post('/{document}/toggle-status', [SubAdminController::class, 'toggleDocumentStatus'])->name('toggle-status');
+            Route::post('/{document}/toggle-featured', [SubAdminController::class, 'toggleDocumentFeatured'])->name('toggle-featured');
+
+            Route::post('/bulk-actions', [SubAdminController::class, 'bulkDocumentActions'])->name('bulk-actions');
+            Route::get('/statistics', [SubAdminController::class, 'documentStatistics'])->name('statistics');
+        });
+    });
+
+
+Route::middleware(['auth', 'role:sub_admin'])->group(function () {
+
+      Route::get('/content', [SubAdminContentController::class, 'index'])
+        ->name('subadmin.content.index');
+
+    Route::get('/subadmin/content/create', [SubAdminContentController::class, 'create'])
+        ->name('subadmin.content.create');
+
+    Route::post('/subadmin/content', [SubAdminContentController::class, 'store'])
+        ->name('subadmin.content.store');
+
+         Route::post('/save-draft', [SubAdminContentController::class, 'saveDraft'])->name('subadmin.content.save-draft');
+Route::post('/Delete', [SubAdminContentController::class, 'destroy'])->name('subadmin.content.destroy');
+
+    Route::get('/SubAdmin/content/Events', [SubAdminController::class, 'events'])->name('subadmin.events');
+      Route::post('/SubAdmin/content/Create-Events', [SubAdminController::class, 'createEvent'])->name('subadmin.events.create');
+       Route::post('/SubAdmin/content/Create-Events', [SubAdminController::class,
+       'storeEvent'])->name('store');
+
+
+      // Content Approval
+    Route::get('/approval', [SubAdminController::class, 'contentApproval'])->name('subadmin.content.approval');
+        Route::post('/{content}/approve', [SubAdminController::class, 'approveContent'])->name('approve');
+        Route::post('/{content}/reject', [SubAdminController::class, 'rejectContent'])->name('reject');
+
+           // User Management
+
+        Route::get('/Subadmin/User-Management', [SubAdminController::class, 'userManagement'])->name('subadmin.users.index');
+        Route::get('/Subadmin/create-user', [SubAdminController::class, 'createUser'])->name('subadmin.users.create');
+        Route::get('/Subadmin/users-archive', [SubAdminController::class, 'archivedUsers'])->name('subadmin.users.archive');
+        Route::post('/Subadmin/users-archive/settings', [SubAdminController::class, 'updateArchiveSettings'])->name('subadmin.users.archive.settings');
+        Route::post('/Subadmin/users-archive/{user}/restore', [SubAdminController::class, 'restoreArchivedUser'])->name('subadmin.users.restore');
+        Route::delete('/Subadmin/users-archive/{user}/permanent', [SubAdminController::class, 'permanentlyDeleteArchivedUser'])->name('subadmin.users.permanent-delete');
+        Route::post('/', [SubAdminController::class, 'storeUser'])->name('subadmin.users.store');
+        Route::get('/export', [SubAdminController::class, 'exportUsers'])->name('subadmin.users.export');
+        Route::post('/bulk-actions', [SubAdminController::class, 'bulkUserActions'])->name('subadmin.users.bulk-actions');
+          Route::post('/bulk-actions', [SubAdminController::class, 'bulkUserActions'])->name('subadmin.users.bulk-actions');
+        // Single user routes
+        // These sit at the site root (this group has no prefix), so they must be
+        // constrained to numeric ids or they swallow every single-segment URL.
+        Route::get('/{user}', [SubAdminController::class, 'showUser'])->whereNumber('user')->name('subadmin.users.show');
+        Route::get('/{user}/edit', [SubAdminController::class, 'editUser'])->whereNumber('user')->name('subadmin.users.edit');
+        Route::put('/{user}', [SubAdminController::class, 'updateUser'])->whereNumber('user')->name('subadmin.users.update');
+        Route::get('/{user}/change-password', [SubAdminController::class, 'showChangePasswordForm'])->name('subadmin.users.change-password');
+        Route::post('/{user}/change-password', [SubAdminController::class, 'changePassword'])->name('subadmin.users.update-password');
+        Route::post('/{user}/remove-image', [SubAdminController::class, 'removeUserImage'])->name('subadmin.users.remove-image');
+
+        Route::post('/{user}/send-reset', [SubAdminController::class, 'sendPasswordReset'])->name('subadmin.users.send-reset');
+        Route::get('/{user}/activity', [SubAdminController::class, 'userActivity'])->name('activity');
+        Route::delete('/{user}', [SubAdminController::class, 'deleteUser'])->whereNumber('user')->name('subadmin.users.delete');
+         Route::post(
+            '/users/change-password',
+            [SubAdminController::class, 'changePassword']
+        )->name('subadmin.users.change-password.post');
+
+});
+
+Route::middleware(['auth', 'role:sub_admin'])
+->prefix('subadmin/users')
+->group(function () {
+
+    Route::post('/{user}/toggle-status', [SubAdminController::class, 'toggleUserStatus'])
+        ->name('subadmin.users.toggle-status');
+});
+Route::middleware(['auth', 'role:franchising_admin'])
+    ->prefix('franchising-admin')
+    ->name('franchisingAdmin.')
+    ->group(function () {
+
+        Route::get('/dashboard', [FranchisingAdminController::class, 'dashboard'])->name('dashboard');
+
+            Route::get('/contents', [FranchisingAdminController::class, 'index'])
+    ->name('content.index');
+
+        Route::get('/contents/{content}', [FranchisingAdminController::class, 'show'])
+            ->name('contents.show');
+
+        Route::post('/contents/{content}/approve', [FranchisingAdminController::class, 'approve'])
+            ->name('contents.approve');
+
+        Route::post('/contents/{content}/reject', [FranchisingAdminController::class, 'reject'])
+            ->name('contents.reject');
+
+
+            Route::get('/pending', [FranchisingAdminController::class, 'pendingContent'])->name('pending');
+
+
+     Route::prefix('events')->name('events.')->group(function () {
+        Route::get('/', [FranchisingAdminController::class, 'eventsIndex'])->name('index');
+        Route::get('/create', [FranchisingAdminController::class, 'createEvent'])->name('create');
+        Route::post('/', [FranchisingAdminController::class, 'storeEvent'])->name('store');
+        Route::get('/{event}', [FranchisingAdminController::class, 'showEvent'])->name('show');
+        Route::get('/{event}/edit', [FranchisingAdminController::class, 'editEvent'])->name('edit');
+        Route::put('/{event}', [FranchisingAdminController::class, 'updateEvent'])->name('update');
+        Route::delete('/{event}', [FranchisingAdminController::class, 'deleteEvent'])->name('destroy');
+        Route::post('/{event}/approve', [FranchisingAdminController::class, 'approveEvent'])->name('approve');
+        Route::post('/{event}/cancel', [FranchisingAdminController::class, 'cancelEvent'])->name('cancel');
+        Route::get('/{event}/attendance', [FranchisingAdminController::class, 'eventAttendance'])->name('attendance');
+        Route::get('/export', [FranchisingAdminController::class, 'exportEvents'])->name('export');
+
+
+        });
+        // Reports Routes
+Route::get('/reports', [FranchisingAdminController::class, 'reports'])->name('reports');
+Route::get('/export/content', [FranchisingAdminController::class, 'exportContent'])->name('export.content');
+Route::get('/export/events', [FranchisingAdminController::class, 'exportEvents'])->name('export.events');
+
+        });
+
+
+// Notification routes for franchising admin hahaha
+Route::middleware(['auth', 'role:franchising_admin'])->prefix('franchising')->name('franchising.')->group(function () {
+    Route::get('/notifications', [FranchisingAdminController::class, 'notifications'])->name('notifications.index');
+    Route::post('/notifications/{notificationId}/mark-read', [FranchisingAdminController::class, 'markNotificationAsRead'])->name('notifications.mark-read');
+    Route::post('/notifications/mark-all-read', [FranchisingAdminController::class, 'markAllNotificationsAsRead'])->name('notifications.mark-all-read');
+    Route::delete('/notifications/{notificationId}', [FranchisingAdminController::class, 'deleteNotification'])->name('notifications.delete');
+    Route::get('/notifications/unread-count', [FranchisingAdminController::class, 'getUnreadCount'])->name('notifications.unread-count');
+    Route::get('/notifications/recent', [FranchisingAdminController::class, 'getRecentNotifications'])->name('notifications.recent');
+});
+
+Route::middleware(['auth', 'role:franchising_admin'])
+    ->prefix('franchising')
+    ->name('franchising.')
+    ->group(function () {
+
+        Route::get('/content', [FranchisingAdminController::class, 'contentIndex'])
+            ->name('content.index');
+
+        Route::get('/content/pending', [FranchisingAdminController::class, 'pendingContent'])
+            ->name('content.pending');
+
+        // ✅ SHOW CONTENT (FIX)
+        Route::get('/content/{content}', [FranchisingAdminController::class, 'showContent'])
+            ->name('content.show');
+
+        Route::post('/content/{content}/approve', [FranchisingAdminController::class, 'approveContent'])
+            ->name('content.approve');
+
+        Route::post('/content/{content}/reject', [FranchisingAdminController::class, 'rejectContent'])
+            ->name('content.reject');
+
+        Route::post('/content/bulk-approve', [FranchisingAdminController::class, 'bulkApproveContent'])
+            ->name('content.bulk.approve');
+
+        Route::post('/content/bulk-reject', [FranchisingAdminController::class, 'bulkRejectContent'])
+            ->name('content.bulk.reject');
+
+// Profile Routes
+Route::prefix('profile')->name('profile.')->group(function () {
+    Route::get('/', [FranchisingAdminController::class, 'profile'])->name('index');
+    Route::get('/edit', [FranchisingAdminController::class, 'editProfile'])->name('edit');
+    Route::put('/update', [FranchisingAdminController::class, 'updateProfile'])->name('update');
+    Route::post('/change-password', [FranchisingAdminController::class, 'changePassword'])->name('change-password');
+    Route::post('/upload-image', [FranchisingAdminController::class, 'uploadProfileImage'])->name('upload-image');
+    Route::delete('/remove-image', [FranchisingAdminController::class, 'removeProfileImage'])->name('remove-image');
+    Route::get('/settings', [FranchisingAdminController::class, 'accountSettings'])->name('settings');
+    Route::put('/update-status', [FranchisingAdminController::class, 'updateAccountStatus'])->name('update-status');
+});
+    });
+
+        // Working Role Routes
+Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')->group(function () {
+    // Landing
+    Route::redirect('/', '/working/dashboard')->name('home');
+
+    // Dashboard
+    Route::get('/dashboard', [WorkingController::class, 'dashboard'])->name('dashboard');
+
+    // Ads/Content
+    Route::get('/ads', [WorkingController::class, 'adsIndex'])->name('ads.index');
+    Route::get('/ads/search', [WorkingController::class, 'searchAds'])->name('ads.search');
+    Route::get('/ads/category/{categoryId}', [WorkingController::class, 'adsByCategory'])->name('ads.category');
+    Route::get('/ads/{ad}', [WorkingController::class, 'showAd'])->name('ads.show');
+    Route::post('/ads/{ad}/save', [WorkingController::class, 'toggleSaveAd'])->name('ads.save');
+    Route::post('/ads/{ad}/contact', [WorkingController::class, 'contactAdPoster'])->name('ads.contact');
+    Route::get('/ads/{ad}/download', [WorkingController::class, 'downloadAdDetails'])->name('ads.download');
+
+    // Saved Ads
+    Route::get('/saved-ads', [WorkingController::class, 'savedAds'])->name('ads.saved');
+
+    // Events
+    Route::get('/events', [WorkingController::class, 'eventsIndex'])->name('events.index');
+    Route::get('/events/{event}', [WorkingController::class, 'showEvent'])->name('events.show');
+    Route::post('/events/{event}/register', [WorkingController::class, 'registerEvent'])->name('events.register');
+    Route::get('/my-events', [WorkingController::class, 'myEvents'])->name('events.my-events');
+
+    // Profile
+    Route::get('/profile', [WorkingController::class, 'profile'])->name('profile');
+    Route::put('/profile', [WorkingController::class, 'updateProfile'])->name('profile.update');
+
+    Route::post('/ads/{ad}/report', [WorkingController::class, 'reportAd'])
+        ->name('ads.report');
+
+    Route::post('/ads/{ad}/toggle-save', [WorkingController::class, 'toggleSaveAd'])
+        ->name('ads.toggle-save');
+
+    Route::post('/ads/{content}/like', [ContentEngagementController::class, 'toggleLike'])->name('ads.like');
+    Route::post('/ads/{content}/comments', [ContentEngagementController::class, 'storeComment'])->name('ads.comments.store');
+    Route::delete('/ads/comments/{comment}', [ContentEngagementController::class, 'destroyComment'])->name('ads.comments.destroy');
+
+    Route::get('/Pages/Index', [WorkingController::class, 'index'])->name('pages.index');
+
+    // Notifications
+    Route::get('/notifications', [WorkingController::class, 'notifications'])
+        ->name('notifications');
+
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])
+        ->name('notifications.unread-count');
+
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])
+        ->name('notifications.read');
+
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])
+        ->name('notifications.mark-all-read');
+
+    Route::delete('/notifications/clear-all', [NotificationController::class, 'clearAll'])
+        ->name('notifications.clear-all');
+
+});
+
+
+
+//FAQ ROUTESSS ZZZZZ
+
+
+// FAQ Management Routes (Sub Admin)
+Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmin.')->group(function () {
+    // ... existing routes ...
+
+    // FAQ Routes
+    Route::get('/faqs', [SubAdminController::class, 'faqManagement'])->name('faqs.index');
+    Route::get('/faqs/create', [SubAdminController::class, 'createFaq'])->name('faqs.create');
+    Route::post('/faqs', [SubAdminController::class, 'storeFaq'])->name('faqs.store');
+    Route::get('/faqs/{faq}', [SubAdminController::class, 'showFaq'])->name('faqs.show');
+    Route::get('/faqs/{faq}/edit', [SubAdminController::class, 'editFaq'])->name('faqs.edit');
+    Route::put('/faqs/{faq}', [SubAdminController::class, 'updateFaq'])->name('faqs.update');
+    Route::patch('/faqs/{faq}/toggle', [SubAdminController::class, 'toggleFaqStatus'])->name('faqs.toggle');
+    Route::delete('/faqs/{faq}', [SubAdminController::class, 'deleteFaq'])->name('faqs.delete');
+    Route::post('/faqs/reorder', [SubAdminController::class, 'reorderFaqs'])->name('faqs.reorder');
+    Route::post('/faqs/bulk-actions', [SubAdminController::class, 'bulkFaqActions'])->name('faqs.bulk-actions');
+
+
+    });
+
+Route::middleware(['auth', 'role:sub_admin'])
+    ->prefix('subadmin')
+    ->name('subadmin.')
+    ->group(function () {
+
+        Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
+        Route::get('/reports/export', [ReportsController::class, 'export'])->name('reports.export');
+
+        Route::get('/settings/android-app', [SubAdminController::class, 'androidApp'])->name('settings.android-app');
+        Route::post('/settings/android-app', [SubAdminController::class, 'publishAndroidApp'])->name('settings.android-app.publish');
+        Route::post('/settings/android-app/from-path', [SubAdminController::class, 'publishAndroidAppFromPath'])->name('settings.android-app.from-path');
+        Route::delete('/settings/android-app', [SubAdminController::class, 'removeAndroidApp'])->name('settings.android-app.remove');
+
+});
+Route::middleware(['auth', 'role:sub_admin'])
+    ->prefix('subadmin/notifications')
+    ->name('subadmin.notifications.')
+    ->group(function () {
+    Route::get('/', [SubAdminController::class, 'notificationsPage'])->name('all');
+    Route::get('/counts', [SubAdminController::class, 'getNotificationCounts'])->name('counts');
+    Route::post('/{notification}/read', [SubAdminController::class, 'markAsRead'])->name('mark-read');
+    Route::post('/mark-all-read', [SubAdminController::class, 'markAllAsRead'])->name('mark-all-read');
+    Route::delete('/{notification}', [SubAdminController::class, 'deleteNotification'])->name('delete');
+    Route::delete('/', [SubAdminController::class, 'clearAllNotifications'])->name('clear-all');
+});
+
+// Announcement Management Routes (Sub Admin)
+Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmin.')->group(function () {
+    // ... existing routes ...
+
+    // Announcement Routes
+    Route::get('/announcements', [SubAdminController::class, 'announcementManagement'])->name('announcements.index');
+    Route::get('/announcements/create', [SubAdminController::class, 'createAnnouncement'])->name('announcements.create');
+    Route::post('/announcements', [SubAdminController::class, 'storeAnnouncement'])->name('announcements.store');
+    Route::get('/announcements/{announcement}', [SubAdminController::class, 'showAnnouncement'])->name('announcements.show');
+    Route::get('/announcements/{announcement}/edit', [SubAdminController::class, 'editAnnouncement'])->name('announcements.edit');
+    Route::put('/announcements/{announcement}', [SubAdminController::class, 'updateAnnouncement'])->name('announcements.update');
+    Route::patch('/announcements/{announcement}/toggle', [SubAdminController::class, 'toggleAnnouncementStatus'])->name('announcements.toggle');
+    Route::patch('/announcements/{announcement}/toggle-pin', [SubAdminController::class, 'toggleAnnouncementPin'])->name('announcements.toggle-pin');
+    Route::delete('/announcements/{announcement}', [SubAdminController::class, 'deleteAnnouncement'])->name('announcements.delete');
+    Route::post('/announcements/bulk-actions', [SubAdminController::class, 'bulkAnnouncementActions'])->name('announcements.bulk-actions');
+});
+
+
+//for working form
+
+// Working user franchise application routes
+Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')->group(function () {
+    Route::get('/franchise/apply', [WorkingController::class, 'showFranchiseApplicationForm'])
+        ->name('franchise.apply');
+    Route::post('/franchise/apply', [WorkingController::class, 'submitFranchiseApplication'])
+        ->name('franchise.submit');
+    Route::get('/franchise/status', [WorkingController::class, 'franchiseApplicationStatus'])
+        ->name('franchise.status');
+    Route::get('/franchise/cancel/{application}', [WorkingController::class, 'cancelFranchiseApplication'])
+        ->name('franchise.cancel');
+});
+
+
+
+// Sub-admin franchise management routes
+Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmin.')->group(function () {
+
+    // Franchise Applications
+    Route::get('/franchise/dashboard', [SubAdminController::class, 'franchiseDashboard'])
+        ->name('franchise.dashboard');
+
+    Route::get('/franchise/applications', [SubAdminController::class, 'franchiseApplications'])
+        ->name('franchise.applications');
+
+    Route::get('/franchise/applications/{application}', [SubAdminController::class, 'showFranchiseApplication'])
+        ->name('franchise.show');
+
+    Route::post('/franchise/{application}/start-review', [SubAdminController::class, 'startReview'])
+        ->name('franchise.start-review');
+
+    Route::post('/franchise/{application}/approve', [SubAdminController::class, 'approveApplication'])
+        ->name('franchise.approve');
+
+    Route::post('/franchise/{application}/reject', [SubAdminController::class, 'rejectApplication'])
+        ->name('franchise.reject');
+
+    Route::post('/franchise/{application}/request-more-info', [SubAdminController::class, 'requestMoreInfo'])
+        ->name('franchise.request-more-info');
+
+    Route::get('/franchise/{application}/document/{documentType}', [SubAdminController::class, 'downloadDocument'])
+        ->name('franchise.download-document');
+
+    Route::get('/franchise/{application}/view/{documentType}', [SubAdminController::class, 'viewDocument'])
+        ->name('franchise.view-document');
+
+    Route::post('/franchise/bulk-actions', [SubAdminController::class, 'bulkFranchiseActions'])
+        ->name('franchise.bulk-actions');
+
+    Route::get('/franchise/export', [SubAdminController::class, 'exportFranchiseApplications'])
+        ->name('franchise.export');
+            Route::delete('/franchise/{application}', [SubAdminController::class, 'deleteFranchiseApplication'])->name('franchise.delete');
+});
+// Subadmin Franchise Routes
+Route::prefix('subadmin')->name('subadmin.')->middleware(['auth', 'role:sub_admin'])->group(function () {
+    // Franchise applications
+    Route::get('/franchise/applications', [SubAdminController::class, 'franchiseApplications'])->name('franchise.applications');
+    Route::get('/franchise/{application}', [SubAdminController::class, 'showFranchiseApplication'])->name('franchise.show');
+    Route::post('/franchise/{application}/start-review', [SubAdminController::class, 'startReview'])->name('franchise.start-review');
+    Route::post('/franchise/{application}/approve', [SubAdminController::class, 'approveApplication'])->name('franchise.approve');
+    Route::post('/franchise/{application}/reject', [SubAdminController::class, 'rejectApplication'])->name('franchise.reject');
+    Route::post('/franchise/{application}/request-more-info', [SubAdminController::class, 'requestMoreInfo'])->name('franchise.request-more-info');
+    Route::delete('/franchise/{application}', [SubAdminController::class, 'deleteFranchiseApplication'])->name('franchise.delete');
+    Route::post('/franchise/bulk-actions', [SubAdminController::class, 'bulkFranchiseActions'])->name('franchise.bulk-actions');
+    Route::get('/franchise/export', [SubAdminController::class, 'exportFranchiseApplications'])->name('franchise.export');
+
+    // Document handling
+    Route::get('/franchise/{application}/document/{type}/view', [SubAdminController::class, 'viewDocument'])->name('franchise.view-document');
+    Route::get('/franchise/{application}/document/{type}/download', [SubAdminController::class, 'downloadDocument'])->name('franchise.download-document');
+});
+
+
+
+// In routes/web.php
+
+
+
+
+
+
+
+
+    //NOW WORKING DASHBOARD
+    // Non-Working User Routes
+Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('nonWorking.')->group(function () {
+    Route::get('/dashboard', [NonWorkingController::class, 'dashboard'])->name('dashboard');
+
+    // Content Routes
+    Route::get('/content', [NonWorkingController::class, 'contentIndex'])->name('content.index');
+    Route::get('/content/{content}', [NonWorkingController::class, 'showContent'])->name('content.show');
+    Route::post('/content/{content}/like', [ContentEngagementController::class, 'toggleLike'])->name('content.like');
+    Route::post('/content/{content}/comments', [ContentEngagementController::class, 'storeComment'])->name('content.comments.store');
+    Route::delete('/content/comments/{comment}', [ContentEngagementController::class, 'destroyComment'])->name('content.comments.destroy');
+
+    // Event Routes
+    Route::get('/events', [NonWorkingController::class, 'eventsIndex'])->name('events.index');
+    Route::get('/events/{event}', [NonWorkingController::class, 'showEvent'])->name('events.show');
+
+    // Profile Routes
+    Route::get('/profile', [NonWorkingController::class, 'profile'])->name('profile');
+    Route::post('/profile', [NonWorkingController::class, 'updateProfile'])->name('profile.update');
+
+    // // Notification Routes
+    // Route::get('/notifications', [NonWorkingController::class, 'notifications'])->name('notifications');
+    // Route::post('/notifications/{id}/read', [NonWorkingController::class, 'markNotificationAsRead'])->name('notifications.read');
+    // Route::post('/notifications/read-all', [NonWorkingController::class, 'markAllNotificationsAsRead'])->name('notifications.read-all');
+
+    // Password Routes
+    Route::get('/change-password', [NonWorkingController::class, 'changePassword'])->name('change-password');
+    Route::post('/change-password', [NonWorkingController::class, 'updatePassword'])->name('password.update');
+
+
+// Public Document Routes
+Route::get('/documents', [DocumentController::class, 'index'])->name('documents.public.index');
+Route::get('/documents/{document}', [DocumentController::class, 'show'])->name('documents.public.show');
+Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.public.download');
+Route::get('/documents/{document}/view', [DocumentController::class, 'view'])->name('documents.public.view');
+
+
+
+
+Route::get('/notifications', [NonWorkingController::class, 'notifications'])->name('notifications.index');
+Route::post('/notifications/{id}/read', [NonWorkingController::class, 'markNotificationAsRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NonWorkingController::class, 'markAllNotificationsAsRead'])->name('notifications.read-all');
+    Route::delete('/notifications/{id}', [NonWorkingController::class, 'deleteNotification'])->name('notifications.delete');
+    Route::post('/notifications/clear-all', [NonWorkingController::class, 'clearAllNotifications'])->name('notifications.clear-all');
+    Route::get('/notifications/unread-count', [NonWorkingController::class, 'getUnreadCount'])->name('notifications.unread-count');
+    Route::get('/notifications/check-new', [NonWorkingController::class, 'checkNewNotifications'])->name('notifications.check-new');
+
+    Route::get('/chat', [ChatController::class, 'NonWorkingIndex'])->name('chat');
+    Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
+    Route::prefix('chat')->name('chat.')->group(function () {
+        Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
+        Route::get('/messages/{userId}', [ChatController::class, 'getMessages'])->name('messages');
+        Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages'])->name('group.messages');
+        Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
+        Route::post('/group/create', [ChatController::class, 'createGroup'])->name('group.create');
+        Route::post('/mark-read', [ChatController::class, 'markAsRead'])->name('mark.read');
+        Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage'])->name('delete');
+        Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread');
+    });
+
+});
+
+
+
+
+
+
+//for document
+// Document Management Routes
+
+
+
+//for chat Message
+// routes/web.php or routes/api.php
+Route::middleware('auth')->group(function () {
+    // Chat routes
+    Route::prefix('chat')->group(function () {
+        Route::get('/contacts', [ChatController::class, 'getContacts']);
+        Route::get('/messages/{userId}', [ChatController::class, 'getMessages']);
+        Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages']);
+        Route::post('/send', [ChatController::class, 'sendMessage']);
+        Route::post('/group/create', [ChatController::class, 'createGroup']);
+        Route::post('/mark-read', [ChatController::class, 'markAsRead']);
+        Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage']);
+        Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
+    });
+});
+// Sub Admin Chat Routes
+Route::prefix('subadmin')->middleware(['auth', 'role:sub_admin'])->group(function () {
+    Route::get('/chat', [SubAdminController::class, 'chat'])->name('subadmin.chat');
+    Route::get('/chat/{user}', [SubAdminController::class, 'chatWithUser'])->name('subadmin.chat.user');
+
+    // API routes
+    Route::get('/api/chat/contacts', [ChatController::class, 'getContacts']);
+    Route::get('/api/chat/messages/{user}', [ChatController::class, 'getMessages']);
+    Route::post('/api/chat/send', [ChatController::class, 'sendMessage']);
+    Route::post('/api/chat/group/create', [ChatController::class, 'createGroup']);
+});
+
+
+
+
+//new chat routes
+// In your routes/web.php or routes/subadmin.php
+Route::prefix('subadmin')->middleware(['auth', 'role:sub_admin'])->group(function () {
+    // Chat routes
+    Route::get('/chat', [SubAdminController::class, 'chat'])->name('subadmin.chat');
+
+    // API routes for chat
+    Route::prefix('api/chat')->group(function () {
+        Route::get('/contacts', [ChatController::class, 'getContacts']);
+        Route::get('/messages/{userId}', [ChatController::class, 'getMessages']);
+        Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages']);
+        Route::post('/send', [ChatController::class, 'sendMessage']);
+        Route::post('/group/create', [ChatController::class, 'createGroup']);
+        Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
+    });
+});
+
+
+
+
+
+//for thumbnail haha
+// Add to your routes/web.php for testing
+Route::get('/images/{name}', function($name) {
+    $width = 400;
+    $height = 200;
+    $text = ucfirst(str_replace(['-', '.jpg'], [' ', ''], $name));
+
+    $image = imagecreate($width, $height);
+    $bg = imagecolorallocate($image, 240, 240, 240);
+    $textColor = imagecolorallocate($image, 100, 100, 100);
+
+    imagestring($image, 5, 150, 90, $text, $textColor);
+
+    header('Content-Type: image/jpeg');
+    imagejpeg($image);
+    imagedestroy($image);
+})->name('placeholder');
+
+
+
+Route::middleware(['auth', 'role:franchising_admin'])
+    ->prefix('franchising-admin')
+    ->name('franchisingAdmin.')
+    ->group(function () {
+
+        Route::get('/chat', [ChatController::class, 'index'])->name('chat');
+
+        Route::prefix('chat')->name('chat.')->group(function () {
+
+            Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
+            Route::get('/messages/{userId}', [ChatController::class, 'getMessages'])->name('messages');
+            Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages'])->name('group.messages');
+
+            Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
+            Route::post('/group/create', [ChatController::class, 'createGroup'])->name('group.create');
+            Route::post('/mark-read', [ChatController::class, 'markAsRead'])->name('mark.read');
+
+            Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage'])->name('delete');
+            Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread');
+
+        });
+
+    });
+
+
+    Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')->group(function () {
+
+
+
+       Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
+Route::get('/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
+
+        Route::prefix('chat')->name('chat.')->group(function () {
+
+            Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
+            Route::get('/messages/{userId}', [ChatController::class, 'getMessages'])->name('messages');
+            Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages'])->name('group.messages');
+
+            Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
+            Route::post('/group/create', [ChatController::class, 'createGroup'])->name('group.create');
+            Route::post('/mark-read', [ChatController::class, 'markAsRead'])->name('mark.read');
+
+            Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage'])->name('delete');
+            Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread');
+
+        });
+
+    });
+
+
+
+    Route::middleware(['auth', 'role:instructor_admin'])->prefix('instructor')->name('instructor.')->group(function () {
+
+
+
+       Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
+        Route::get('/chat', [ChatController::class, 'InstructorIndex'])->name('chat');
+
+        Route::prefix('chat')->name('chat.')->group(function () {
+
+            Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
+            Route::get('/messages/{userId}', [ChatController::class, 'getMessages'])->name('messages');
+            Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages'])->name('group.messages');
+
+            Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
+            Route::post('/group/create', [ChatController::class, 'createGroup'])->name('group.create');
+            Route::post('/mark-read', [ChatController::class, 'markAsRead'])->name('mark.read');
+
+            Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage'])->name('delete');
+            Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread');
+
+        });
+
+    });
+
+
+    Route::prefix('guest')->name('guest.')->group(function () {
+    // Dashboard
+    Route::get('/', [GuestController::class, 'dashboard'])->name('dashboard');
+    Route::get('/search', [GuestController::class, 'search'])->name('search');
+
+    // Document Routes
+    Route::prefix('documents')->name('documents.')->group(function () {
+        Route::get('/', [GuestController::class, 'documents'])->name('index');
+        Route::get('/{document}', [GuestController::class, 'showDocument'])->name('show');
+        Route::get('/{document}/download', [GuestController::class, 'downloadDocument'])->name('download');
+        Route::get('/{document}/view', [GuestController::class, 'viewDocument'])->name('view');
+        Route::get('/{document}/verify-password', [GuestController::class, 'showPasswordForm'])->name('verify-password');
+        Route::post('/{document}/verify-password', [GuestController::class, 'verifyDocumentPassword'])->name('verify-password.submit');
+    });
+
+    // Content Routes
+    Route::prefix('contents')->name('contents.')->group(function () {
+        Route::get('/', [GuestController::class, 'contents'])->name('index');
+        Route::get('/{content}', [GuestController::class, 'showContent'])->name('show');
+        Route::get('/{content}/download', [GuestController::class, 'downloadContent'])->name('download');
+    });
+
+    // Notification Routes
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [GuestController::class, 'notifications'])->name('index');
+        Route::get('/{id}', [GuestController::class, 'showNotification'])->name('show');
+    });
+
+    // Authenticated Guest Routes (require login)
+    Route::middleware('auth')->prefix('profile')->name('profile.')->group(function () {
+        Route::get('/downloads', [GuestController::class, 'myDownloads'])->name('downloads');
+        Route::get('/views', [GuestController::class, 'myViews'])->name('views');
+        Route::post('/notifications/{id}/read', [GuestController::class, 'markNotificationRead'])->name('notifications.mark-read');
+        Route::post('/notifications/mark-all-read', [GuestController::class, 'markAllNotificationsRead'])->name('notifications.mark-all-read');
+        Route::delete('/notifications/clear-all', [GuestController::class, 'clearAllNotifications'])->name('notifications.clear-all');
+    });
+});
+
+
+
+Route::get('/documents/{id}', [DocumentController::class, 'show'])
+    ->name('documents.show');
+
+
+// Add this POST route (keep it)
+Route::post('/login', function (\Illuminate\Http\Request $request) {
+    $credentials = $request->validate([
+        'email' => 'required|email',
+        'password' => 'required',
+    ]);
+
+    if (! auth()->attempt($credentials, $request->boolean('remember_me') || $request->boolean('remember'))) {
+        return back()
+            ->withErrors(['email' => 'Invalid email or password. Please try again.'])
+            ->onlyInput('email')
+            ->with('error', 'Invalid email or password. Please try again.');
+    }
+
+    $user = auth()->user();
+
+    if ($user->archived_at) {
+        \App\Services\UserArchiveService::restore($user, true);
+        $user = $user->fresh();
+        $request->session()->flash('success', 'Welcome back! Your account has been restored and activated.');
+    } elseif (($user->status ?? 'active') === 'inactive' || $user->is_active === false) {
+        auth()->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return back()
+            ->withErrors(['email' => 'Your account is inactive.'])
+            ->with('warning', 'Your account is inactive. Please contact an administrator.');
+    }
+
+    $request->session()->regenerate();
+
+    if (method_exists($user, 'recordLogin')) {
+        $user->recordLogin();
+    }
+
+    $redirect = match ($user->role) {
+        'guest' => route('welcome'),
+        'instructor_admin' => route('instructor.dashboard'),
+        'cbma_student' => route('student.dashboard'),
+        'sub_admin' => route('subadmin.franchise.dashboard'),
+        'franchising_admin' => route('franchisingAdmin.dashboard'),
+        'working' => route('working.dashboard'),
+        'non_working' => route('nonWorking.dashboard'),
+        'super_admin' => route('dashboard'),
+        'admin' => route('admin.dashboard'),
+        default => route('welcome'),
+    };
+
+    return redirect()->intended($redirect)
+        ->with('success', 'Welcome back, ' . $user->name . '!');
+})->middleware('guest')->name('login.post');

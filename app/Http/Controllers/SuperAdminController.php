@@ -1,0 +1,1731 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Models\Notification;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\SendUserCredentials;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use App\Models\Message;
+use App\Models\ChatGroup;
+use App\Models\ChatGroupMember;
+use App\Events\MessageSent;
+use Illuminate\Support\Facades\Validator;
+use App\Models\Attendance;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+
+class SuperAdminController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware(['auth', 'role:super_admin']);
+    }
+
+    /**
+     * List all users with role 'guest'
+     */
+    public function pendingUsers()
+    {
+        $users = User::where('role', 'guest')->paginate(10);
+        return view('superadmin.pending-users', compact('users'));
+    }
+
+    /**
+     * Show Add User form
+     */
+    public function createUser()
+    {
+        return view('superadmin.add-user');
+    }
+
+    public function storeUser(Request $request)
+    {
+        $rules = [
+            'name'  => 'required|string|max:255',
+            'email' => 'required|email|unique:users',
+            'role'  => 'required|in:cbma_student,instructor_admin,super_admin',
+        ];
+
+        if ($request->role === 'cbma_student') {
+            $rules['student_id'] = 'nullable|unique:users';
+        }
+
+        if ($request->role === 'instructor_admin') {
+            $rules['employee_id'] = 'nullable|unique:users';
+        }
+
+        $validated = $request->validate($rules);
+        $password = Str::random(10);
+
+        if ($request->role === 'cbma_student' && empty($validated['student_id'])) {
+            $year = now()->year;
+            $lastStudent = User::whereNotNull('student_id')
+                ->whereYear('created_at', $year)
+                ->orderBy('id', 'desc')
+                ->first();
+
+            $next = $lastStudent
+                ? intval(substr($lastStudent->student_id, -4)) + 1
+                : 1;
+
+            $validated['student_id'] = $year . str_pad($next, 4, '0', STR_PAD_LEFT);
+        }
+
+        $user = User::create([
+            'name'        => $validated['name'],
+            'email'       => $validated['email'],
+            'role'        => $validated['role'],
+            'student_id'  => $validated['student_id'] ?? null,
+            'employee_id' => $validated['employee_id'] ?? null,
+            'password'    => Hash::make($password),
+            'is_active'   => true,
+        ]);
+
+        Mail::to($user->email)->send(new SendUserCredentials($user, $password));
+        $this->notifySuperAdminAboutNewUser($user, Auth::user());
+
+        return redirect()
+            ->route('user-management')
+            ->with('success', "User created successfully. Login credentials sent to {$user->email}.");
+    }
+
+    /**
+     * Show assign/edit form
+     */
+    public function showAssignRole(User $user)
+    {
+        return view('superadmin.assign-role', compact('user'));
+    }
+
+    public function assignRole(Request $request, User $user)
+    {
+        $oldRole = $user->role;
+
+        $validated = $request->validate([
+            'role' => ['required', Rule::in(User::ROLES)],
+            'profile_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif', 'max:2048'],
+        ]);
+
+        if ($request->hasFile('profile_image')) {
+            if ($user->profile_image && Storage::disk('public')->exists($user->profile_image)) {
+                Storage::disk('public')->delete($user->profile_image);
+            }
+
+            $validated['profile_image'] = $request
+                ->file('profile_image')
+                ->store('profiles', 'public');
+        }
+
+        $user->update($validated);
+
+        if ($oldRole !== $user->role) {
+            $this->notifyUserAboutRoleChange($user, $oldRole, $user->role);
+        }
+
+        return redirect()
+            ->route('user-management')
+            ->with('success', 'User updated successfully.');
+    }
+
+    /**
+     * List all users
+     */
+    public function allUsers()
+    {
+        $users = User::notArchived()->paginate(20);
+        return view('user-management', compact('users'));
+    }
+
+    public function editRole(User $user)
+    {
+        return view('superadmin.assign-role', compact('user'));
+    }
+
+    public function editUser(User $user)
+    {
+        return view('superadmin.edit-user', compact('user'));
+    }
+
+    public function updateUser(Request $request, User $user)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', Rule::unique('users')->ignore($user->id)],
+            'role' => ['required', Rule::in(User::ROLES)],
+            'profile_image' => ['nullable', 'image', 'max:2048'],
+        ]);
+
+        if ($request->hasFile('profile_image')) {
+            if ($user->profile_image && Storage::disk('public')->exists($user->profile_image)) {
+                Storage::disk('public')->delete($user->profile_image);
+            }
+
+            $validated['profile_image'] = $request
+                ->file('profile_image')
+                ->store('profiles', 'public');
+        }
+
+        $user->update($validated);
+        $this->notifyUserAboutProfileUpdate($user, Auth::user());
+
+        return redirect()
+            ->route('user-management')
+            ->with('success', 'User profile updated successfully.');
+    }
+
+    public function removeUserImage(User $user)
+    {
+        if ($user->profile_image && Storage::disk('public')->exists($user->profile_image)) {
+            Storage::disk('public')->delete($user->profile_image);
+            $user->update(['profile_image' => null]);
+        }
+
+        return back()->with('success', 'Profile image removed successfully.');
+    }
+
+    public function showChangePasswordForm(User $user)
+    {
+        return view('superadmin.change-password', compact('user'));
+    }
+
+    public function changePassword(Request $request, User $user)
+    {
+        $request->validate([
+            'password' => ['required', 'confirmed', Password::defaults()],
+        ]);
+
+        $user->update([
+            'password' => Hash::make($request->password),
+        ]);
+
+        $this->notifyUserAboutPasswordChange($user, Auth::user());
+
+        return redirect()
+            ->route('user-management')
+            ->with('success', 'Password changed successfully.');
+    }
+
+    public function search(Request $request)
+    {
+        $search = $request->input('search');
+
+        $users = User::where('name', 'like', "%{$search}%")
+            ->orWhere('email', 'like', "%{$search}%")
+            ->orWhere('role', 'like', "%{$search}%")
+            ->paginate(20)
+            ->appends(['search' => $search]);
+
+        return view('user-management', compact('users'));
+    }
+
+    public function filterByRole(Request $request)
+    {
+        $role = $request->input('role');
+
+        $users = User::where('role', $role)
+            ->paginate(20)
+            ->appends(['role' => $role]);
+
+        return view('user-management', compact('users'));
+    }
+
+    public function dashboard()
+    {
+        $allNotifications = Notification::with(['notifiable' => function($query) {
+                $query->select('id', 'name', 'email', 'role', 'profile_image');
+            }])
+            ->orderBy('created_at', 'desc')
+            ->take(10)
+            ->get();
+
+        $notificationStats = [
+            'total' => Notification::count(),
+            'unread' => Notification::whereNull('read_at')->count(),
+            'today' => Notification::whereDate('created_at', today())->count(),
+            'yesterday' => Notification::whereDate('created_at', today()->subDay())->count(),
+            'this_week' => Notification::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
+            'this_month' => Notification::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
+        ];
+
+        $userStats = [
+            'total' => User::count(),
+            'active' => User::where('is_active', true)->count(),
+            'inactive' => User::where('is_active', false)->count(),
+            'by_role' => User::selectRaw('role, COUNT(*) as count')
+                ->groupBy('role')
+                ->get()
+                ->pluck('count', 'role'),
+        ];
+
+        $recentUsers = User::orderBy('created_at', 'desc')->take(5)->get();
+
+        return view('superadmin.dashboard', compact(
+            'allNotifications',
+            'notificationStats',
+            'userStats',
+            'recentUsers'
+        ));
+    }
+
+    public function notifications(Request $request)
+    {
+        $query = Notification::with(['notifiable' => function($query) {
+                $query->select('id', 'name', 'email', 'role', 'profile_image');
+            }])
+            ->orderBy('created_at', 'desc');
+
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('type', 'like', "%{$search}%")
+                  ->orWhere('data', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->has('type') && $request->type !== 'all') {
+            $query->where('type', $request->type);
+        }
+
+        if ($request->has('user_id') && $request->user_id !== 'all') {
+            $query->where('notifiable_id', $request->user_id)
+                  ->where('notifiable_type', User::class);
+        }
+
+        if ($request->has('status')) {
+            if ($request->status === 'unread') {
+                $query->whereNull('read_at');
+            } elseif ($request->status === 'read') {
+                $query->whereNotNull('read_at');
+            }
+        }
+
+        if ($request->has('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+        if ($request->has('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+
+        $notifications = $query->paginate(20);
+
+        $stats = [
+            'total' => Notification::count(),
+            'unread' => Notification::whereNull('read_at')->count(),
+            'read' => Notification::whereNotNull('read_at')->count(),
+            'today' => Notification::whereDate('created_at', today())->count(),
+            'yesterday' => Notification::whereDate('created_at', today()->subDay())->count(),
+            'this_week' => Notification::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
+            'this_month' => Notification::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
+        ];
+
+        $types = Notification::select('type')
+            ->selectRaw('COUNT(*) as count')
+            ->groupBy('type')
+            ->orderBy('count', 'desc')
+            ->get()
+            ->mapWithKeys(function($item) {
+                return [$item->type => $item->count];
+            });
+
+        $users = User::whereHas('notifications')
+            ->withCount('notifications')
+            ->orderBy('name')
+            ->get();
+
+        $typeIcons = $this->getNotificationIcons();
+        $typeColors = $this->getNotificationColors();
+
+        return view('superadmin.notifications.index', compact(
+            'notifications',
+            'stats',
+            'types',
+            'users',
+            'typeIcons',
+            'typeColors'
+        ));
+    }
+
+    public function getNotificationCounts()
+    {
+        $counts = [
+            'total' => Notification::count(),
+            'unread_count' => Notification::whereNull('read_at')->count(),
+            'today_count' => Notification::whereDate('created_at', today())->count(),
+            'users_with_notifications' => User::whereHas('notifications')->count(),
+        ];
+
+        return response()->json($counts);
+    }
+
+    public function getRecentNotifications(Request $request)
+    {
+        $limit = $request->get('limit', 10);
+
+        $notifications = Notification::with(['notifiable' => function($query) {
+                $query->select('id', 'name', 'email', 'role', 'profile_image');
+            }])
+            ->orderBy('created_at', 'desc')
+            ->take($limit)
+            ->get()
+            ->map(function($notification) {
+                $data = $notification->data ?? [];
+                $typeIcons = $this->getNotificationIcons();
+                $typeColors = $this->getNotificationColors();
+
+                $icon = $typeIcons[$notification->type] ?? 'bell';
+                $color = $typeColors[$notification->type] ?? 'secondary';
+                $user = $notification->notifiable;
+
+                return [
+                    'id' => $notification->id,
+                    'type' => $notification->type,
+                    'title' => $data['title'] ?? ucfirst(str_replace('_', ' ', $notification->type)),
+                    'message' => $data['message'] ?? 'New notification',
+                    'icon' => $icon,
+                    'color' => $color,
+                    'time' => $notification->created_at->diffForHumans(),
+                    'is_read' => !is_null($notification->read_at),
+                    'user' => $user ? [
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'role' => $user->role,
+                        'role_label' => $user->role_label,
+                        'avatar' => $user->profile_image ? asset('storage/' . $user->profile_image) : null,
+                        'initial' => strtoupper(substr($user->name, 0, 1))
+                    ] : null,
+                    'data' => $data
+                ];
+            });
+
+        return response()->json([
+            'notifications' => $notifications,
+            'unread_count' => Notification::whereNull('read_at')->count(),
+            'total_count' => Notification::count()
+        ]);
+    }
+
+    public function markNotificationAsRead(Notification $notification)
+    {
+        $notification->markAsRead();
+
+        return response()->json([
+            'success' => true,
+            'unread_count' => Notification::whereNull('read_at')->count()
+        ]);
+    }
+
+    public function markAllNotificationsAsRead()
+    {
+        Notification::whereNull('read_at')->update(['read_at' => now()]);
+
+        return response()->json([
+            'success' => true,
+            'unread_count' => 0
+        ]);
+    }
+
+    public function deleteNotification(Notification $notification)
+    {
+        $notification->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notification deleted successfully'
+        ]);
+    }
+
+    public function clearAllNotifications()
+    {
+        $count = Notification::count();
+        Notification::truncate();
+
+        return response()->json([
+            'success' => true,
+            'message' => "All {$count} notifications cleared successfully"
+        ]);
+    }
+
+    private function getNotificationIcons()
+    {
+        return [
+            'content_approved' => 'check-circle',
+            'content_rejected' => 'times-circle',
+            'content_pending' => 'clock',
+            'user_account_created' => 'user-plus',
+            'user_account_updated' => 'user-edit',
+            'user_account_deleted' => 'user-minus',
+            'user_role_changed' => 'user-tag',
+            'user_profile_updated' => 'user-cog',
+            'user_password_changed' => 'key',
+            'event_created' => 'calendar-plus',
+            'event_updated' => 'calendar-edit',
+            'event_deleted' => 'calendar-minus',
+            'franchise_application_submitted' => 'store',
+            'franchise_application_approved' => 'check-circle',
+            'franchise_application_rejected' => 'times-circle',
+            'franchise_application_under_review' => 'clock',
+            'document_uploaded' => 'file-upload',
+            'document_updated' => 'file-edit',
+            'document_deleted' => 'file-minus',
+            'announcement_published' => 'bullhorn',
+            'announcement_updated' => 'bullhorn',
+            'faq_published' => 'question-circle',
+            'faq_updated' => 'question-circle',
+            'system_notification' => 'cog',
+            'admin_notification' => 'user-shield',
+            'new_message' => 'comment',
+        ];
+    }
+
+    private function getNotificationColors()
+    {
+        return [
+            'content_approved' => 'success',
+            'content_rejected' => 'danger',
+            'content_pending' => 'warning',
+            'user_account_created' => 'info',
+            'user_account_updated' => 'primary',
+            'user_account_deleted' => 'danger',
+            'user_role_changed' => 'warning',
+            'user_profile_updated' => 'primary',
+            'user_password_changed' => 'info',
+            'event_created' => 'primary',
+            'event_updated' => 'warning',
+            'event_deleted' => 'danger',
+            'franchise_application_submitted' => 'info',
+            'franchise_application_approved' => 'success',
+            'franchise_application_rejected' => 'danger',
+            'franchise_application_under_review' => 'warning',
+            'document_uploaded' => 'primary',
+            'document_updated' => 'warning',
+            'document_deleted' => 'danger',
+            'announcement_published' => 'info',
+            'announcement_updated' => 'warning',
+            'faq_published' => 'success',
+            'faq_updated' => 'primary',
+            'system_notification' => 'secondary',
+            'admin_notification' => 'dark',
+            'new_message' => 'primary',
+        ];
+    }
+
+    private function notifySuperAdminAboutNewUser(User $user, User $createdBy)
+    {
+        $notificationData = [
+            'title' => 'New User Created',
+            'message' => "A new user account has been created for {$user->name} ({$user->email}) with role: {$user->role_label}",
+            'user_id' => $user->id,
+            'user_name' => $user->name,
+            'user_email' => $user->email,
+            'user_role' => $user->role,
+            'created_by' => $createdBy->name,
+            'created_at' => now()->toDateTimeString(),
+            'link' => route('superadmin.user.profile', $user),
+            'icon' => 'user-plus',
+            'color' => 'info',
+        ];
+
+        $createdBy->notify('user_account_created', $notificationData);
+
+        $superAdmins = User::where('role', 'super_admin')->get();
+        foreach ($superAdmins as $superAdmin) {
+            if ($superAdmin->id !== $createdBy->id) {
+                $superAdmin->notify('user_account_created', $notificationData);
+            }
+        }
+    }
+
+    private function notifyUserAboutRoleChange(User $user, $oldRole, $newRole)
+    {
+        $notificationData = [
+            'title' => 'Role Updated',
+            'message' => "Your account role has been changed from " . User::formatRoleLabel($oldRole) . " to " . User::formatRoleLabel($newRole),
+            'old_role' => $oldRole,
+            'new_role' => $newRole,
+            'updated_by' => Auth::user()->name,
+            'updated_at' => now()->toDateTimeString(),
+            'link' => route('profile'),
+            'icon' => 'user-tag',
+            'color' => 'warning',
+        ];
+
+        $user->notify('user_role_changed', $notificationData);
+    }
+
+    private function notifyUserAboutProfileUpdate(User $user, User $updatedBy)
+    {
+        $notificationData = [
+            'title' => 'Profile Updated',
+            'message' => "Your profile has been updated by {$updatedBy->name}",
+            'updated_by' => $updatedBy->name,
+            'updated_at' => now()->toDateTimeString(),
+            'link' => route('profile'),
+            'icon' => 'user-cog',
+            'color' => 'primary',
+        ];
+
+        $user->notify('user_profile_updated', $notificationData);
+    }
+
+    private function notifyUserAboutPasswordChange(User $user, User $changedBy)
+    {
+        $notificationData = [
+            'title' => 'Password Changed',
+            'message' => "Your password has been changed by {$changedBy->name}",
+            'changed_by' => $changedBy->name,
+            'changed_at' => now()->toDateTimeString(),
+            'link' => route('profile'),
+            'icon' => 'key',
+            'color' => 'info',
+        ];
+
+        $user->notify('user_password_changed', $notificationData);
+    }
+
+    private function notifySuperAdminAboutUserDeletion($userName, $userEmail, $userRole, User $deletedBy)
+    {
+        $notificationData = [
+            'title' => 'User Deleted',
+            'message' => "User account {$userName} ({$userEmail}) with role: " . User::formatRoleLabel($userRole) . " has been deleted",
+            'user_name' => $userName,
+            'user_email' => $userEmail,
+            'user_role' => $userRole,
+            'deleted_by' => $deletedBy->name,
+            'deleted_at' => now()->toDateTimeString(),
+            'icon' => 'user-minus',
+            'color' => 'danger',
+        ];
+
+        $deletedBy->notify('user_account_deleted', $notificationData);
+
+        $superAdmins = User::where('role', 'super_admin')->get();
+        foreach ($superAdmins as $superAdmin) {
+            if ($superAdmin->id !== $deletedBy->id) {
+                $superAdmin->notify('user_account_deleted', $notificationData);
+            }
+        }
+    }
+
+    public function showUserProfile(User $user)
+    {
+        $recentActivity = $this->getUserRecentActivity($user);
+        $userStats = $this->getUserDetailedStats($user);
+        $userNotifications = $user->notifications()
+            ->orderBy('created_at', 'desc')
+            ->take(10)
+            ->get();
+        $loginHistory = $this->getUserLoginHistory($user);
+        $roleData = $this->getRoleSpecificData($user);
+
+        return view('superadmin.user-profile', compact(
+            'user',
+            'recentActivity',
+            'userStats',
+            'userNotifications',
+            'loginHistory',
+            'roleData'
+        ));
+    }
+
+    private function getUserRecentActivity(User $user)
+    {
+        $notifications = $user->notifications()
+            ->orderBy('created_at', 'desc')
+            ->take(15)
+            ->get()
+            ->map(function($notification) {
+                return [
+                    'type' => $notification->type,
+                    'title' => $notification->data['title'] ?? 'Activity',
+                    'message' => $notification->data['message'] ?? 'User performed an action',
+                    'time' => $notification->created_at->diffForHumans(),
+                    'icon' => $this->getActivityIcon($notification->type),
+                    'color' => $this->getActivityColor($notification->type),
+                ];
+            });
+
+        return $notifications;
+    }
+
+    private function getUserDetailedStats(User $user)
+    {
+        $stats = [
+            'total_notifications' => $user->notifications()->count(),
+            'unread_notifications' => $user->notifications()->whereNull('read_at')->count(),
+            'account_age' => now()->diffInDays($user->created_at) . ' days',
+            'last_active' => $user->updated_at->diffForHumans(),
+            'total_messages_sent' => Message::where('sender_id', $user->id)->count(),
+            'total_messages_received' => Message::where('receiver_id', $user->id)->count(),
+            'groups_count' => $user->chatGroups()->count(),
+        ];
+
+        switch ($user->role) {
+            case 'cbma_student':
+                $stats['student_id'] = $user->student_id ?? 'Not assigned';
+                break;
+            case 'instructor_admin':
+                $stats['employee_id'] = $user->employee_id ?? 'Not assigned';
+                break;
+            case 'super_admin':
+                $stats['users_created'] = User::where('created_by', $user->id)->count();
+                break;
+        }
+
+        return $stats;
+    }
+
+    private function getUserLoginHistory(User $user)
+    {
+        return [
+            [
+                'ip_address' => '192.168.1.1',
+                'browser' => 'Chrome 120.0',
+                'platform' => 'Windows 10',
+                'login_at' => now()->subHours(2)->format('Y-m-d H:i:s'),
+                'status' => 'success'
+            ],
+            [
+                'ip_address' => '192.168.1.100',
+                'browser' => 'Firefox 119.0',
+                'platform' => 'macOS',
+                'login_at' => now()->subDays(1)->format('Y-m-d H:i:s'),
+                'status' => 'success'
+            ],
+        ];
+    }
+
+    private function getRoleSpecificData(User $user)
+    {
+        $data = [];
+
+        switch ($user->role) {
+            case 'cbma_student':
+                $data = [
+                    'student_id' => $user->student_id,
+                    'course' => $user->course ?? 'Not specified',
+                    'year_level' => $user->year_level ?? 'Not specified',
+                ];
+                break;
+
+            case 'instructor_admin':
+                $data = [
+                    'employee_id' => $user->employee_id,
+                    'department' => $user->department ?? 'Not specified',
+                    'position' => $user->position ?? 'Not specified',
+                ];
+                break;
+        }
+
+        return $data;
+    }
+
+    private function getActivityIcon($type)
+    {
+        $icons = [
+            'user_account_created' => 'user-plus',
+            'user_account_updated' => 'user-edit',
+            'user_role_changed' => 'user-tag',
+            'user_profile_updated' => 'user-cog',
+            'user_password_changed' => 'key',
+            'content_approved' => 'check-circle',
+            'content_rejected' => 'times-circle',
+            'login' => 'sign-in-alt',
+            'logout' => 'sign-out-alt',
+            'new_message' => 'comment',
+            'default' => 'bell',
+        ];
+
+        return $icons[$type] ?? $icons['default'];
+    }
+
+    private function getActivityColor($type)
+    {
+        $colors = [
+            'user_account_created' => 'info',
+            'user_account_updated' => 'primary',
+            'user_role_changed' => 'warning',
+            'user_profile_updated' => 'success',
+            'user_password_changed' => 'secondary',
+            'content_approved' => 'success',
+            'content_rejected' => 'danger',
+            'login' => 'primary',
+            'logout' => 'secondary',
+            'new_message' => 'primary',
+            'default' => 'light',
+        ];
+
+        return $colors[$type] ?? $colors['default'];
+    }
+
+    public function toggleUserStatus(User $user)
+    {
+        if ($user->id === Auth::id()) {
+            return back()->with('error', 'You cannot deactivate your own account.');
+        }
+
+        $oldStatus = $user->is_active;
+        $newStatus = !$oldStatus;
+
+        $user->update(['is_active' => $newStatus]);
+
+        $this->notifyUserAboutStatusChange($user, $oldStatus, $newStatus);
+
+        $statusText = $newStatus ? 'activated' : 'deactivated';
+        return back()->with('success', "User {$user->name} has been {$statusText}.");
+    }
+
+    private function notifyUserAboutStatusChange(User $user, $oldStatus, $newStatus)
+    {
+        $notificationData = [
+            'title' => 'Account Status Changed',
+            'message' => "Your account has been " . ($newStatus ? 'activated' : 'deactivated'),
+            'old_status' => $oldStatus ? 'Active' : 'Inactive',
+            'new_status' => $newStatus ? 'Active' : 'Inactive',
+            'changed_by' => Auth::user()->name,
+            'changed_at' => now()->toDateTimeString(),
+            'link' => route('profile'),
+            'icon' => $newStatus ? 'user-check' : 'user-times',
+            'color' => $newStatus ? 'success' : 'danger',
+        ];
+
+        $user->notify('user_status_changed', $notificationData);
+    }
+
+    public function editUserProfile(User $user)
+    {
+        $roles = User::ROLES;
+        return view('superadmin.edit-user', compact('user', 'roles'));
+    }
+
+    public function updateUserProfile(Request $request, User $user)
+    {
+        $rules = [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', Rule::unique('users')->ignore($user->id)],
+            'role' => ['required', Rule::in(User::ROLES)],
+            'is_active' => ['required', 'boolean'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'bio' => ['nullable', 'string', 'max:500'],
+            'date_of_birth' => ['nullable', 'date'],
+            'profile_image' => ['nullable', 'image', 'max:2048'],
+        ];
+
+        if ($request->role === 'cbma_student') {
+            $rules['student_id'] = ['nullable', 'string', 'max:50', Rule::unique('users')->ignore($user->id)];
+            $rules['course'] = ['nullable', 'string', 'max:100'];
+            $rules['year_level'] = ['nullable', 'integer', 'min:1', 'max:5'];
+        }
+
+        if ($request->role === 'instructor_admin') {
+            $rules['employee_id'] = ['nullable', 'string', 'max:50', Rule::unique('users')->ignore($user->id)];
+            $rules['department'] = ['nullable', 'string', 'max:100'];
+            $rules['position'] = ['nullable', 'string', 'max:100'];
+        }
+
+        $validated = $request->validate($rules);
+
+        if ($request->hasFile('profile_image')) {
+            if ($user->profile_image && Storage::disk('public')->exists($user->profile_image)) {
+                Storage::disk('public')->delete($user->profile_image);
+            }
+
+            $validated['profile_image'] = $request
+                ->file('profile_image')
+                ->store('profiles', 'public');
+        }
+
+        $oldRole = $user->role;
+        $user->update($validated);
+
+        if ($oldRole !== $user->role) {
+            $this->notifyUserAboutRoleChange($user, $oldRole, $user->role);
+        }
+
+        $this->notifyUserAboutProfileUpdate($user, Auth::user());
+
+        return redirect()->route('superadmin.user.profile', $user)
+            ->with('success', 'User profile updated successfully.');
+    }
+
+    public function sendPasswordReset(User $user)
+    {
+        $password = Str::random(10);
+
+        $user->update([
+            'password' => Hash::make($password),
+        ]);
+
+        Mail::to($user->email)->send(new SendUserCredentials($user, $password));
+        $this->notifyUserAboutPasswordChange($user, Auth::user());
+
+        return back()->with('success', 'New password sent to user\'s email.');
+    }
+
+    public function showUser(User $user)
+    {
+        $recentActivity = $user->notifications()
+            ->orderBy('created_at', 'desc')
+            ->take(10)
+            ->get()
+            ->map(function($notification) {
+                $data = $notification->data ?? [];
+                return [
+                    'title' => $data['title'] ?? ucfirst(str_replace('_', ' ', $notification->type)),
+                    'message' => $data['message'] ?? 'User performed an action',
+                    'time' => $notification->created_at->diffForHumans(),
+                    'icon' => $this->getNotificationIcon($notification->type),
+                    'color' => $this->getNotificationColor($notification->type),
+                    'link' => $data['link'] ?? null,
+                ];
+            });
+
+        $stats = [
+            'notifications_count' => $user->notifications()->count(),
+            'unread_count' => $user->notifications()->whereNull('read_at')->count(),
+            'account_age_days' => now()->diffInDays($user->created_at),
+            'messages_sent' => Message::where('sender_id', $user->id)->count(),
+            'messages_received' => Message::where('receiver_id', $user->id)->count(),
+            'groups_count' => $user->chatGroups()->count(),
+        ];
+
+        return view('superadmin.show-user', compact('user', 'recentActivity', 'stats'));
+    }
+
+    private function getNotificationIcon($type)
+    {
+        $icons = [
+            'user_account_created' => 'user-plus',
+            'user_account_updated' => 'user-edit',
+            'user_account_deleted' => 'user-minus',
+            'user_role_changed' => 'user-tag',
+            'user_profile_updated' => 'user-cog',
+            'user_password_changed' => 'key',
+            'content_approved' => 'check-circle',
+            'content_rejected' => 'times-circle',
+            'content_pending' => 'clock',
+            'new_message' => 'comment',
+            'default' => 'bell',
+        ];
+
+        return $icons[$type] ?? $icons['default'];
+    }
+
+    private function getNotificationColor($type)
+    {
+        $colors = [
+            'user_account_created' => 'info',
+            'user_account_updated' => 'primary',
+            'user_account_deleted' => 'danger',
+            'user_role_changed' => 'warning',
+            'user_profile_updated' => 'success',
+            'user_password_changed' => 'secondary',
+            'content_approved' => 'success',
+            'content_rejected' => 'danger',
+            'content_pending' => 'warning',
+            'new_message' => 'primary',
+            'default' => 'light',
+        ];
+
+        return $colors[$type] ?? $colors['default'];
+    }
+
+    public function destroy(Request $request, User $user)
+    {
+        return $this->archiveUser($request, $user);
+    }
+
+    public function deleteUser(Request $request, User $user)
+    {
+        return $this->archiveUser($request, $user);
+    }
+
+    /**
+     * Archive an inactive user (replaces hard delete).
+     */
+    public function archiveUser(Request $request, User $user)
+    {
+        $result = \App\Services\UserArchiveService::archive($user, Auth::user());
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => $result['ok'],
+                'message' => $result['message'],
+                'redirect' => route('user-management'),
+            ], $result['ok'] ? 200 : 422);
+        }
+
+        return redirect()
+            ->route('user-management')
+            ->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+
+    public function archivedUsers(Request $request)
+    {
+        $settings = \App\Models\ArchiveSetting::current();
+        $days = \App\Models\ArchiveSetting::purgeAfterDays();
+
+        $query = User::archived()->with('archivedBy')->latest('archived_at');
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('role', 'like', "%{$search}%");
+            });
+        }
+
+        $users = $query->paginate(15)->withQueryString();
+
+        return view('superadmin.users.archive', compact('users', 'settings', 'days'));
+    }
+
+    public function restoreArchivedUser(User $user)
+    {
+        if (!$user->archived_at) {
+            return back()->with('error', 'User is not archived.');
+        }
+
+        \App\Services\UserArchiveService::restore($user, true);
+
+        return back()->with('success', "{$user->name} has been restored and activated.");
+    }
+
+    public function permanentlyDeleteArchivedUser(User $user)
+    {
+        if (!$user->archived_at) {
+            return back()->with('error', 'User is not archived.');
+        }
+
+        if ((int) $user->id === (int) Auth::id()) {
+            return back()->with('error', 'You cannot permanently delete your own account.');
+        }
+
+        $name = $user->name;
+        \App\Services\UserArchiveService::permanentlyDelete($user);
+
+        return back()->with('success', "{$name} was permanently deleted.");
+    }
+
+    public function updateArchiveSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'purge_after_days' => 'required|integer|min:1|max:365',
+        ]);
+
+        $settings = \App\Models\ArchiveSetting::current();
+        $settings->update([
+            'purge_after_days' => $validated['purge_after_days'],
+            'updated_by' => Auth::id(),
+        ]);
+
+        return back()->with('success', 'Archive retention updated to ' . $validated['purge_after_days'] . ' days.');
+    }
+
+    public function showDeleteConfirmation(User $user)
+    {
+        if ($user->id === auth()->id()) {
+            return redirect()
+                ->route('user-management')
+                ->with('error', 'You cannot archive your own account.');
+        }
+
+        return view('superadmin.confirm-delete', compact('user'));
+    }
+
+    /**
+     * ================= CHAT METHODS =================
+     */
+
+    /**
+     * Show chat interface
+     */
+    public function chatIndex()
+    {
+        $user = Auth::user();
+        $contacts = \App\Services\ChatService::contactsFor($user);
+        $unreadCounts = $contacts->pluck('unread_count', 'id');
+
+        return view('superadmin.chat.index', compact('contacts', 'unreadCounts'));
+    }
+
+    /**
+     * Get contacts for chat (API endpoint)
+     */
+    public function getChatContacts()
+    {
+        $user = Auth::user();
+        $contacts = \App\Services\ChatService::contactsFor($user)->map(function ($contact) {
+            $last = $contact->last_message;
+            $contact->last_message = is_object($last)
+                ? ($last->message ?: ($last->file_path ? 'Sent an attachment' : null))
+                : $last;
+            $contact->last_message_sender = is_object($last) ? $last->sender_id : null;
+            return $contact;
+        })->values();
+
+        $groups = \App\Services\ChatService::groupsFor($user);
+
+        return response()->json([
+            'contacts' => $contacts,
+            'groups' => $groups,
+            'current_user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+                'profile_image' => $user->profile_image,
+                'role_display' => 'Super Admin'
+            ]
+        ]);
+    }
+
+    /**
+     * Get available users for new chat
+     */
+    public function getAvailableUsers()
+    {
+        $user = Auth::user();
+
+        $users = User::where('id', '!=', $user->id)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'role', 'profile_image', 'last_login_at']);
+
+        foreach ($users as $contact) {
+            $contact->is_online = $this->isUserOnline($contact);
+            $contact->role_display = $contact->role_label;
+        }
+
+        return response()->json($users);
+    }
+
+    /**
+     * Check if user is online
+     */
+    private function isUserOnline($user)
+    {
+        if (!$user->last_login_at) return false;
+        return $user->last_login_at->gt(now()->subMinutes(5));
+    }
+
+    /**
+     * Get messages with a specific user
+     */
+    public function getMessages($userId)
+    {
+        $user = Auth::user();
+        $otherUser = User::findOrFail($userId);
+
+        $messages = Message::where(function($query) use ($user, $otherUser) {
+                $query->where('sender_id', $user->id)
+                      ->where('receiver_id', $otherUser->id);
+            })
+            ->orWhere(function($query) use ($user, $otherUser) {
+                $query->where('sender_id', $otherUser->id)
+                      ->where('receiver_id', $user->id);
+            })
+            ->whereNull('group_id')
+            ->orderBy('created_at', 'asc')
+            ->limit(200)
+            ->get();
+
+        Message::where('sender_id', $otherUser->id)
+            ->where('receiver_id', $user->id)
+            ->where('is_read', false)
+            ->update([
+                'is_read' => true,
+                'read_at' => now()
+            ]);
+
+        return response()->json(['data' => $messages]);
+    }
+
+    /**
+     * Get group messages
+     */
+    public function getGroupMessages($groupId)
+    {
+        $user = Auth::user();
+        $group = ChatGroup::findOrFail($groupId);
+
+        if (!$group->isMember($user->id)) {
+            abort(403, 'You are not a member of this group.');
+        }
+
+        $messages = Message::where('group_id', $groupId)
+            ->with(['sender', 'group'])
+            ->orderBy('created_at', 'desc')
+            ->paginate(50);
+
+        return response()->json($messages);
+    }
+
+    /**
+     * Send a message
+     */
+    public function sendMessage(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'receiver_id' => 'required_without:group_id|exists:users,id',
+            'group_id' => 'required_without:receiver_id|exists:chat_groups,id',
+            'message' => 'required_without:file|string|max:5000',
+            'file' => 'nullable|file|max:10240',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = Auth::user();
+
+        if ($request->has('group_id')) {
+            return $this->sendGroupMessage($user, $request);
+        } else {
+            return $this->sendPrivateMessage($user, $request);
+        }
+    }
+
+    /**
+     * Send private message
+     */
+    private function sendPrivateMessage($user, $request)
+    {
+        $receiver = User::findOrFail($request->receiver_id);
+
+        $messageData = [
+            'sender_id' => $user->id,
+            'receiver_id' => $receiver->id,
+            'message' => $request->message,
+            'type' => 'text'
+        ];
+
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+            $path = $file->store('chat/files', 'public');
+
+            $messageData['type'] = $this->getFileType($file);
+            $messageData['file_path'] = $path;
+            $messageData['file_name'] = $file->getClientOriginalName();
+            $messageData['file_size'] = $file->getSize();
+            $messageData['message'] = $request->filled('message') ? $request->message : $file->getClientOriginalName();
+        }
+
+        $message = Message::create($messageData);
+        $message->load(['sender', 'receiver']);
+
+        $this->createMessageNotification($message, $receiver, $user);
+
+        try {
+            broadcast(new MessageSent($message, false))->toOthers();
+        } catch (\Throwable $e) {
+            \Log::warning('Chat broadcast failed: ' . $e->getMessage());
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $message
+        ]);
+    }
+
+    /**
+     * Send group message
+     */
+    private function sendGroupMessage($user, $request)
+    {
+        $group = ChatGroup::findOrFail($request->group_id);
+
+        if (!$group->isMember($user->id)) {
+            return response()->json(['error' => 'You are not a member of this group.'], 403);
+        }
+
+        $messageData = [
+            'sender_id' => $user->id,
+            'group_id' => $group->id,
+            'message' => $request->message,
+            'type' => 'text'
+        ];
+
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+            $path = $file->store('chat/files', 'public');
+
+            $messageData['type'] = $this->getFileType($file);
+            $messageData['file_path'] = $path;
+            $messageData['file_name'] = $file->getClientOriginalName();
+            $messageData['file_size'] = $file->getSize();
+            $messageData['message'] = $request->filled('message') ? $request->message : $file->getClientOriginalName();
+        }
+
+        $message = Message::create($messageData);
+        $message->load(['sender', 'group']);
+
+        try {
+            broadcast(new MessageSent($message, true))->toOthers();
+        } catch (\Throwable $e) {
+            \Log::warning('Chat broadcast failed: ' . $e->getMessage());
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $message
+        ]);
+    }
+
+    /**
+     * Get file type from upload
+     */
+    private function getFileType($file)
+    {
+        $mimeType = $file->getMimeType();
+
+        if (str_contains($mimeType, 'image/')) {
+            return 'image';
+        } elseif (str_contains($mimeType, 'video/')) {
+            return 'video';
+        } elseif ($mimeType === 'application/pdf') {
+            return 'pdf';
+        } elseif (in_array($mimeType, [
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ])) {
+            return 'document';
+        } else {
+            return 'file';
+        }
+    }
+
+    /**
+     * Create notification for new message
+     */
+// In createMessageNotification method
+private function createMessageNotification($message, $receiver, $sender)
+{
+        $chatUrl = \App\Services\ChatService::chatUrlForUser($receiver, $sender->id);
+        $notificationData = [
+        'title' => 'New Message',
+        'message' => $message->message ?: 'Sent you a file',
+        'sender_id' => $sender->id,
+        'sender_name' => $sender->name,
+        'message_id' => $message->id,
+        'type' => $message->type,
+        'has_file' => !is_null($message->file_path),
+        'file_type' => $message->type,
+        'link' => $chatUrl,
+        'action_url' => $chatUrl,
+        'icon' => 'comment',
+        'color' => 'primary',
+    ];
+
+    $receiver->notify('new_message', $notificationData);
+}
+
+    /**
+     * Mark messages as read
+     */
+    public function markMessagesAsRead(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'sender_id' => 'required|exists:users,id',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = Auth::user();
+
+        Message::where('sender_id', $request->sender_id)
+            ->where('receiver_id', $user->id)
+            ->where('is_read', false)
+            ->update([
+                'is_read' => true,
+                'read_at' => now()
+            ]);
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * Delete a message
+     */
+    public function deleteMessage($messageId)
+    {
+        $user = Auth::user();
+        $message = Message::findOrFail($messageId);
+
+        if ($message->sender_id !== $user->id && $user->role !== 'super_admin') {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        if ($message->file_path && Storage::disk('public')->exists($message->file_path)) {
+            Storage::disk('public')->delete($message->file_path);
+        }
+
+        $message->delete();
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * Get unread message count
+     */
+    public function getUnreadMessageCount()
+    {
+        $user = Auth::user();
+
+        $privateUnread = Message::where('receiver_id', $user->id)
+            ->where('is_read', false)
+            ->whereNull('group_id')
+            ->count();
+
+        $groupUnread = Message::whereIn('group_id', function($query) use ($user) {
+                $query->select('group_id')
+                      ->from('chat_group_members')
+                      ->where('user_id', $user->id);
+            })
+            ->where('is_read', false)
+            ->where('sender_id', '!=', $user->id)
+            ->count();
+
+        return response()->json([
+            'private' => $privateUnread,
+            'groups' => $groupUnread,
+            'total' => $privateUnread + $groupUnread
+        ]);
+    }
+
+    /**
+     * Create a new group
+     */
+    public function createChatGroup(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'members' => 'required|array',
+            'members.*' => 'exists:users,id'
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = Auth::user();
+
+        $group = ChatGroup::create([
+            'name' => $request->name,
+            'description' => $request->description,
+            'created_by' => $user->id,
+            'allowed_roles' => ['super_admin', 'admin', 'sub_admin', 'instructor_admin', 'cbma_student']
+        ]);
+
+        $group->members()->attach($user->id, ['is_admin' => true]);
+
+        foreach ($request->members as $memberId) {
+            if ($memberId != $user->id) {
+                $group->members()->attach($memberId, ['is_admin' => false]);
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'group' => $group->load('members')
+        ]);
+    }
+
+    /**
+     * Search users for chat
+     */
+    public function searchUsers(Request $request)
+    {
+        $search = $request->get('q', '');
+
+        $users = User::where('id', '!=', Auth::id())
+            ->where('is_active', true)
+            ->where(function($query) use ($search) {
+                $query->where('name', 'like', "%{$search}%")
+                      ->orWhere('email', 'like', "%{$search}%");
+            })
+            ->limit(20)
+            ->get(['id', 'name', 'email', 'role', 'profile_image']);
+
+        return response()->json($users);
+    }
+
+    public function globalSearch(Request $request)
+    {
+        $query = trim((string) $request->get('q', $request->get('search', '')));
+
+        if (mb_strlen($query) < 2) {
+            return response()->json([
+                'query' => $query,
+                'results' => [],
+            ]);
+        }
+
+        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $query) . '%';
+        $results = collect()
+            ->concat($this->searchUsersForGlobal($like))
+            ->concat($this->searchAttendanceForGlobal($like))
+            ->concat($this->searchChatGroupsForGlobal($like))
+            ->concat($this->searchPagesForGlobal($query))
+            ->take(20)
+            ->values();
+
+        return response()->json([
+            'query' => $query,
+            'results' => $results,
+        ]);
+    }
+
+    private function searchUsersForGlobal(string $like): array
+    {
+        $userQuery = User::query()->notArchived();
+
+        $userQuery->where(function ($q) use ($like) {
+            $q->where('name', 'like', $like)
+                ->orWhere('email', 'like', $like)
+                ->orWhere('role', 'like', $like);
+
+            foreach (['student_id', 'employee_id', 'phone'] as $column) {
+                if (Schema::hasColumn('users', $column)) {
+                    $q->orWhere($column, 'like', $like);
+                }
+            }
+        });
+
+        return $userQuery
+            ->orderBy('name')
+            ->limit(8)
+            ->get(['id', 'name', 'email', 'role'])
+            ->map(function (User $user) {
+                $url = Route::has('superadmin.users.show')
+                    ? route('superadmin.users.show', $user)
+                    : url('user-management');
+
+                return [
+                    'type' => 'user',
+                    'title' => $user->name,
+                    'description' => trim($user->email . ' · ' . $user->role_label, ' ·'),
+                    'url' => $url,
+                ];
+            })
+            ->all();
+    }
+
+    private function searchAttendanceForGlobal(string $like): array
+    {
+        if (! Schema::hasTable('attendances')) {
+            return [];
+        }
+
+        return Attendance::query()
+            ->with(['instructor:id,name', 'scannedBy:id,name'])
+            ->where(function ($q) use ($like) {
+                if (Schema::hasColumn('attendances', 'date')) {
+                    $q->orWhere('date', 'like', $like);
+                }
+                if (Schema::hasColumn('attendances', 'time')) {
+                    $q->orWhere('time', 'like', $like);
+                }
+                $q->orWhereHas('instructor', function ($user) use ($like) {
+                    $user->where('name', 'like', $like)->orWhere('email', 'like', $like);
+                })->orWhereHas('scannedBy', function ($user) use ($like) {
+                    $user->where('name', 'like', $like)->orWhere('email', 'like', $like);
+                });
+            })
+            ->latest('id')
+            ->limit(5)
+            ->get()
+            ->map(function (Attendance $row) {
+                $instructor = $row->instructor->name ?? 'Unknown instructor';
+                $scanner = $row->scannedBy->name ?? 'Unknown scanner';
+                $when = $row->date
+                    ? $row->date->format('M j, Y') . ($row->time ? ' · ' . $row->time : '')
+                    : optional($row->created_at)->diffForHumans();
+
+                return [
+                    'type' => 'attendance',
+                    'title' => 'Attendance · ' . $instructor,
+                    'description' => trim($when . ' · scanned by ' . $scanner, ' ·'),
+                    'url' => Route::has('attendance.logs') ? route('attendance.logs') : url('/attendance/logs'),
+                ];
+            })
+            ->all();
+    }
+
+    private function searchChatGroupsForGlobal(string $like): array
+    {
+        if (! Schema::hasTable('chat_groups')) {
+            return [];
+        }
+
+        $groupQuery = ChatGroup::query()->where(function ($q) use ($like) {
+            $q->where('name', 'like', $like);
+
+            if (Schema::hasColumn('chat_groups', 'description')) {
+                $q->orWhere('description', 'like', $like);
+            }
+        });
+
+        return $groupQuery
+            ->latest('id')
+            ->limit(5)
+            ->get()
+            ->map(function (ChatGroup $group) {
+                return [
+                    'type' => 'content',
+                    'title' => $group->name,
+                    'description' => trim('Chat group · ' . ($group->description ?? ''), ' ·'),
+                    'url' => Route::has('superadmin.chat.index')
+                        ? route('superadmin.chat.index')
+                        : url('/superadmin/chat'),
+                ];
+            })
+            ->all();
+    }
+
+    private function searchPagesForGlobal(string $query): array
+    {
+        $needle = strtolower($query);
+        $pages = [];
+
+        foreach (Route::getRoutes() as $route) {
+            $name = $route->getName();
+
+            if (! $name || $name === 'superadmin.search' || ! in_array('GET', $route->methods(), true)) {
+                continue;
+            }
+
+            $uri = $route->uri();
+
+            if (str_contains($uri, '{') || ! $this->isSuperAdminSearchableRoute($route)) {
+                continue;
+            }
+
+            if (str_starts_with($uri, 'superadmin/chat/') || $uri === 'superadmin/chat/users/search') {
+                continue;
+            }
+
+            $label = trim(ucwords(str_replace(['superadmin.', '.', '-', '_'], ['', ' ', ' ', ' '], $name)));
+            $haystack = strtolower($label . ' ' . $name . ' ' . $uri);
+
+            if (! str_contains($haystack, $needle)) {
+                continue;
+            }
+
+            try {
+                $url = route($name);
+            } catch (\Throwable $e) {
+                continue;
+            }
+
+            $pages[] = [
+                'type' => 'page',
+                'title' => $label,
+                'description' => 'Open ' . $label,
+                'url' => $url,
+            ];
+
+            if (count($pages) >= 6) {
+                break;
+            }
+        }
+
+        return $pages;
+    }
+
+    private function isSuperAdminSearchableRoute($route): bool
+    {
+        $name = (string) $route->getName();
+        $uri = $route->uri();
+
+        if (str_starts_with($name, 'superadmin.') || str_starts_with($uri, 'superadmin')) {
+            return true;
+        }
+
+        foreach ($route->gatherMiddleware() as $middleware) {
+            if (is_string($middleware) && preg_match('/^role:(?:[^,]*,)*super_admin(?:,|$)/', $middleware)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function androidApp()
+    {
+        return view('superadmin.android-app', [
+            'apkReady' => \App\Support\AndroidApp::isAvailable(),
+            'apkVersion' => \App\Support\AndroidApp::version(),
+            'apkSize' => \App\Support\AndroidApp::size(),
+            'apkMinOs' => \App\Support\AndroidApp::minAndroid(),
+            'apkUpdatedAt' => \App\Support\AndroidApp::updatedAt(),
+            'downloadName' => \App\Support\AndroidApp::downloadName(),
+        ]);
+    }
+
+    public function publishAndroidApp(Request $request)
+    {
+        $request->validate([
+            'apk' => ['required', 'file', 'max:256000', function ($attribute, $value, $fail) {
+                $extension = strtolower((string) $value->getClientOriginalExtension());
+                if ($extension !== 'apk') {
+                    $fail('Upload a .apk file. Play Store listings are not used.');
+                }
+            }],
+        ], [
+            'apk.required' => 'Choose an APK file to publish on the landing page.',
+            'apk.max' => 'The APK must be 250 MB or smaller.',
+        ]);
+
+        \App\Support\AndroidApp::publish($request->file('apk'));
+
+        return redirect()
+            ->route('superadmin.android-app')
+            ->with('success', 'APK published. Visitors can now download it from the landing page.');
+    }
+
+    public function publishAndroidAppFromPath(Request $request)
+    {
+        $validated = $request->validate([
+            'apk_path' => ['required', 'string', 'max:1024'],
+        ], [
+            'apk_path.required' => 'Paste the full path to the APK on this computer.',
+        ]);
+
+        try {
+            \App\Support\AndroidApp::publishFromPath($validated['apk_path']);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()
+                ->route('superadmin.android-app')
+                ->withInput()
+                ->with('error', $e->getMessage());
+        }
+
+        return redirect()
+            ->route('superadmin.android-app')
+            ->with('success', 'APK published from this computer. Visitors can now download it from the landing page.');
+    }
+
+    public function removeAndroidApp()
+    {
+        \App\Support\AndroidApp::unpublish();
+
+        return redirect()
+            ->route('superadmin.android-app')
+            ->with('success', 'The APK was removed. The landing page will hide the download until you publish another file.');
+    }
+}

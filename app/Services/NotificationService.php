@@ -1,0 +1,855 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use App\Models\Notification;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+
+class NotificationService
+{
+    /**
+     * Send notification to user(s)
+     *
+     * @param array|User|int $users
+     * @param string $type
+     * @param array $data
+     * @return void
+     */
+    public static function send($users, string $type, array $data = []): void
+    {
+        try {
+            // Convert single user to array
+            if (!$users instanceof \Illuminate\Support\Collection && !is_array($users)) {
+                $users = [$users];
+            }
+
+            foreach ($users as $user) {
+                if ($user instanceof User) {
+                    self::createNotification($user, $type, $data);
+                } elseif (is_numeric($user)) {
+                    // If user ID is provided, find the user
+                    $userModel = User::find($user);
+                    if ($userModel) {
+                        self::createNotification($userModel, $type, $data);
+                    }
+                }
+            }
+
+            Log::info("Notification sent", [
+                'type' => $type,
+                'recipient_count' => is_countable($users) ? count($users) : 1
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error("Failed to send notification: " . $e->getMessage(), [
+                'type' => $type,
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Create a notification record
+     *
+     * @param User $user
+     * @param string $type
+     * @param array $data
+     * @return Notification
+     */
+    private static function createNotification(User $user, string $type, array $data): Notification
+    {
+        foreach (['action_url', 'link'] as $urlKey) {
+            if (isset($data[$urlKey]) && $data[$urlKey] instanceof \Closure) {
+                $data[$urlKey] = $data[$urlKey]($user);
+            }
+        }
+
+        $notificationData = array_merge([
+            'title' => $data['title'] ?? self::getDefaultTitle($type),
+            'message' => $data['message'] ?? '',
+            'icon' => 'bell',
+            'color' => 'primary',
+            'action_url' => null,
+            'action_text' => 'View Details',
+            'link' => $data['action_url'] ?? $data['link'] ?? null,
+            'metadata' => [],
+        ], $data);
+
+        if (empty($notificationData['link']) && !empty($notificationData['action_url'])) {
+            $notificationData['link'] = $notificationData['action_url'];
+        }
+
+        return $user->notify($type, $notificationData);
+    }
+
+    public static function adminRoles(): array
+    {
+        return ['admin', 'sub_admin', 'super_admin', 'franchising_admin'];
+    }
+
+    /**
+     * Event show pages are role-prefixed. There is no global events.show route.
+     */
+    public static function eventShowUrl($event, ?User $user = null): ?string
+    {
+        $id = is_object($event) ? $event->id : $event;
+
+        $byRole = [
+            'sub_admin' => ['subadmin.events.show'],
+            'franchising_admin' => ['franchisingAdmin.events.show'],
+            'working' => ['working.events.show'],
+            'non_working' => ['nonWorking.events.show'],
+            'super_admin' => ['subadmin.events.show', 'franchisingAdmin.events.show'],
+            'admin' => ['admin.events.show', 'subadmin.events.show'],
+        ];
+
+        $fallbacks = [
+            'subadmin.events.show',
+            'franchisingAdmin.events.show',
+            'working.events.show',
+            'nonWorking.events.show',
+        ];
+
+        return self::firstNamedRouteUrl($byRole[$user?->role] ?? [], $fallbacks, $id);
+    }
+
+    public static function contentShowUrl($content, ?User $user = null): ?string
+    {
+        $id = is_object($content) ? $content->id : $content;
+
+        $byRole = [
+            'working' => ['working.ads.show'],
+            'non_working' => ['nonWorking.content.show'],
+            'franchising_admin' => ['franchisingAdmin.contents.show', 'franchising.content.show'],
+            'sub_admin' => ['subadmin.content.show'],
+            'super_admin' => ['franchisingAdmin.contents.show', 'subadmin.content.show'],
+            'guest' => ['guest.contents.show'],
+        ];
+
+        $fallbacks = [
+            'working.ads.show',
+            'franchisingAdmin.contents.show',
+            'franchising.content.show',
+            'subadmin.content.show',
+            'nonWorking.content.show',
+        ];
+
+        return self::firstNamedRouteUrl($byRole[$user?->role] ?? [], $fallbacks, $id);
+    }
+
+    public static function contentEditUrl($content, ?User $user = null): ?string
+    {
+        $id = is_object($content) ? $content->id : $content;
+
+        $byRole = [
+            'sub_admin' => ['subadmin.content.edit'],
+            'franchising_admin' => ['franchisingAdmin.contents.show', 'franchising.content.show'],
+            'working' => ['working.ads.show'],
+            'non_working' => ['nonWorking.content.show'],
+        ];
+
+        return self::firstNamedRouteUrl(
+            $byRole[$user?->role] ?? [],
+            ['subadmin.content.edit', 'working.ads.show'],
+            $id
+        ) ?? self::contentShowUrl($content, $user);
+    }
+
+    private static function firstNamedRouteUrl(array $preferred, array $fallbacks, mixed $params = []): ?string
+    {
+        $candidates = array_values(array_unique(array_merge($preferred, $fallbacks)));
+
+        foreach ($candidates as $name) {
+            $url = self::namedRouteUrl($name, $params);
+            if ($url) {
+                return $url;
+            }
+        }
+
+        return null;
+    }
+
+    private static function namedRouteUrl(string $name, mixed $params = []): ?string
+    {
+        if (!Route::has($name)) {
+            return null;
+        }
+
+        try {
+            return route($name, $params);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Get default title for notification type
+     *
+     * @param string $type
+     * @return string
+     */
+    private static function getDefaultTitle(string $type): string
+    {
+        $titles = [
+            'content_approved' => 'Content Approved',
+            'content_rejected' => 'Content Rejected',
+            'user_account_created' => 'Account Created',
+            'franchise_application_approved' => 'Franchise Application Approved',
+            'franchise_application_rejected' => 'Franchise Application Rejected',
+            'franchise_application_pending' => 'Franchise Application Pending',
+            'event_created' => 'New Event Created',
+            'event_cancelled' => 'Event Cancelled',
+            'document_uploaded' => 'Document Uploaded',
+            'announcement_published' => 'New Announcement',
+            'faq_published' => 'New FAQ Published',
+            'system_notification' => 'System Update',
+            'user_activated' => 'Account Activated',
+            'user_deactivated' => 'Account Deactivated',
+            'added_to_group' => 'Added to Group Chat',
+            'new_message' => 'New Message',
+            'content_liked' => 'New Like',
+            'content_commented' => 'New Comment',
+        ];
+
+        return $titles[$type] ?? 'Notification';
+    }
+
+    /**
+     * Send notification to all admins and sub_admins
+     *
+     * @param string $type
+     * @param array $data
+     * @return void
+     */
+    public static function notifyAdmins(string $type, array $data = []): void
+    {
+        $admins = User::whereIn('role', self::adminRoles())->get();
+        self::send($admins, $type, $data);
+    }
+
+    /**
+     * Send notification to specific role
+     *
+     * @param string|array $role
+     * @param string $type
+     * @param array $data
+     * @return void
+     */
+    public static function notifyRole($role, string $type, array $data = []): void
+    {
+        $roles = is_array($role) ? $role : [$role];
+        $users = User::whereIn('role', $roles)->get();
+        self::send($users, $type, $data);
+    }
+
+    /**
+     * Notify about content approval
+     *
+     * @param mixed $content
+     * @param User $user
+     * @return void
+     */
+    public static function notifyContentApproved($content, User $user): void
+    {
+        $data = [
+            'title' => 'Content Approved',
+            'message' => 'Your content "' . Str::limit($content->title, 50) . '" has been approved.',
+            'content_id' => $content->id,
+            'content_title' => $content->title,
+            'approved_by' => Auth::check() ? Auth::user()->name : 'System',
+            'approved_by_id' => Auth::id(),
+            'approved_at' => now()->toDateTimeString(),
+            'icon' => 'check-circle',
+            'color' => 'success',
+            'action_url' => fn (User $recipient) => self::contentShowUrl($content, $recipient),
+            'action_text' => 'View Content',
+            'metadata' => [
+                'content_type' => get_class($content),
+                'content_status' => 'approved'
+            ]
+        ];
+
+        self::send($user, 'content_approved', $data);
+    }
+
+    /**
+     * Notify about content rejection
+     *
+     * @param mixed $content
+     * @param User $user
+     * @param string|null $reason
+     * @return void
+     */
+    public static function notifyContentRejected($content, User $user, ?string $reason = null): void
+    {
+        $data = [
+            'title' => 'Content Rejected',
+            'message' => 'Your content "' . Str::limit($content->title, 50) . '" was rejected.' .
+                        ($reason ? ' Reason: ' . $reason : ''),
+            'content_id' => $content->id,
+            'content_title' => $content->title,
+            'rejected_by' => Auth::check() ? Auth::user()->name : 'System',
+            'rejected_by_id' => Auth::id(),
+            'rejected_at' => now()->toDateTimeString(),
+            'reason' => $reason,
+            'icon' => 'x-circle',
+            'color' => 'danger',
+            'action_url' => fn (User $recipient) => self::contentEditUrl($content, $recipient),
+            'action_text' => 'Edit Content',
+            'metadata' => [
+                'content_type' => get_class($content),
+                'content_status' => 'rejected'
+            ]
+        ];
+
+        self::send($user, 'content_rejected', $data);
+    }
+
+    /**
+     * Notify about user account creation
+     *
+     * @param User $user
+     * @param User $creator
+     * @param string|null $password
+     * @return void
+     */
+    public static function notifyUserCreated(User $user, User $creator, ?string $password = null): void
+    {
+        $data = [
+            'title' => 'Account Created',
+            'message' => 'A new user account has been created for you by ' . $creator->name,
+            'user_id' => $user->id,
+            'user_name' => $user->name,
+            'user_email' => $user->email,
+            'user_role' => $user->role,
+            'created_by' => $creator->name,
+            'created_by_id' => $creator->id,
+            'created_at' => now()->toDateTimeString(),
+            'temporary_password' => $password,
+            'icon' => 'user-plus',
+            'color' => 'info',
+            'action_url' => route('login'),
+            'action_text' => 'Login Now',
+            'metadata' => [
+                'account_status' => $user->status,
+                'requires_password_change' => !is_null($password)
+            ]
+        ];
+
+        self::send($user, 'user_account_created', $data);
+    }
+
+    /**
+     * Notify about franchise application status
+     *
+     * @param mixed $application
+     * @param string $status
+     * @param string|null $notes
+     * @return void
+     */
+    public static function notifyFranchiseApplicationStatus($application, string $status, ?string $notes = null): void
+{
+    if (!$application->user) {
+        Log::warning('Franchise application has no associated user', ['application_id' => $application->id]);
+        return;
+    }
+
+    $statusMessages = [
+        'approved' => 'has been approved',
+        'rejected' => 'has been rejected',
+        'pending' => 'is now pending review',
+        'under_review' => 'is under review'
+    ];
+
+    $message = $statusMessages[$status] ?? 'status has been updated to ' . $status;
+
+    $actionUrl = fn (User $recipient) => self::firstNamedRouteUrl(
+        match ($recipient->role) {
+            'working' => ['working.franchise.status'],
+            'sub_admin' => ['subadmin.franchise.show'],
+            'franchising_admin' => ['franchisingAdmin.dashboard'],
+            'super_admin' => ['subadmin.franchise.show'],
+            default => ['working.franchise.status'],
+        },
+        ['working.franchise.status', 'subadmin.franchise.show'],
+        $application->id
+    ) ?? url('/working/franchise/status');
+
+    $data = [
+        'title' => 'Franchise Application ' . ucfirst($status),
+        'message' => 'Your franchise application for "' . Str::limit($application->business_name, 50) . '" ' . $message,
+        'application_id' => $application->id,
+        'business_name' => $application->business_name,
+        'status' => $status,
+        'reviewed_by' => Auth::check() ? Auth::user()->name : 'System',
+        'reviewed_by_id' => Auth::id(),
+        'reviewed_at' => now()->toDateTimeString(),
+        'admin_notes' => $notes,
+        'icon' => self::getStatusIcon($status),
+        'color' => self::getStatusColor($status),
+        'action_url' => $actionUrl,
+        'action_text' => 'View Application',
+        'metadata' => [
+            'application_type' => $application->type ?? 'standard',
+            'submitted_at' => $application->created_at->toDateTimeString()
+        ]
+    ];
+
+    self::send($application->user, 'franchise_application_' . $status, $data);
+}
+    /**
+     * Get icon for status
+     *
+     * @param string $status
+     * @return string
+     */
+    private static function getStatusIcon(string $status): string
+    {
+        return match($status) {
+            'approved' => 'check-circle',
+            'rejected' => 'x-circle',
+            'pending', 'under_review' => 'clock',
+            default => 'bell'
+        };
+    }
+
+    /**
+     * Get color for status
+     *
+     * @param string $status
+     * @return string
+     */
+    private static function getStatusColor(string $status): string
+    {
+        return match($status) {
+            'approved' => 'success',
+            'rejected' => 'danger',
+            'pending', 'under_review' => 'warning',
+            default => 'primary'
+        };
+    }
+
+    /**
+     * Notify about event creation
+     *
+     * @param mixed $event
+     * @param User $creator
+     * @return void
+     */
+    public static function notifyEventCreated($event, User $creator): void
+    {
+        try {
+            $data = [
+                'title' => 'New Event Created',
+                'message' => 'New event created: ' . Str::limit($event->title, 50),
+                'event_id' => $event->id,
+                'event_title' => $event->title,
+                'event_date' => $event->event_date,
+                'event_time' => $event->event_time ?? null,
+                'event_location' => $event->location ?? 'TBD',
+                'created_by' => $creator->name,
+                'created_by_id' => $creator->id,
+                'created_at' => now()->toDateTimeString(),
+                'icon' => 'calendar',
+                'color' => 'primary',
+                'action_url' => fn (User $recipient) => self::eventShowUrl($event, $recipient),
+                'action_text' => 'View Event',
+                'metadata' => [
+                    'event_type' => $event->type ?? 'general',
+                    'event_status' => $event->status ?? 'scheduled'
+                ]
+            ];
+
+            self::notifyAdmins('event_created', $data);
+            self::notifyRole(['working', 'non_working'], 'event_created', $data);
+        } catch (\Exception $e) {
+            Log::error('Failed to send event created notification: ' . $e->getMessage(), [
+                'event_id' => $event->id ?? null,
+            ]);
+        }
+    }
+
+    /**
+     * Notify about event cancellation
+     *
+     * @param mixed $event
+     * @param string|null $cancelReason
+     * @return void
+     */
+    public static function notifyEventCancelled($event, ?string $cancelReason = null): void
+    {
+        try {
+            $data = [
+                'title' => 'Event Cancelled',
+                'message' => 'The event "' . $event->title . '" has been cancelled.' .
+                            ($cancelReason ? ' Reason: ' . $cancelReason : ''),
+                'event_id' => $event->id,
+                'event_title' => $event->title,
+                'cancelled_by' => Auth::id(),
+                'cancelled_by_name' => Auth::check() ? Auth::user()->name : 'System',
+                'cancel_reason' => $cancelReason,
+                'cancelled_at' => now()->toDateTimeString(),
+                'icon' => 'calendar-x',
+                'color' => 'danger',
+                'action_url' => fn (User $recipient) => self::eventShowUrl($event, $recipient),
+                'action_text' => 'View Details',
+                'metadata' => [
+                    'original_date' => $event->event_date,
+                    'event_status' => 'cancelled'
+                ]
+            ];
+
+            $usersToNotify = User::whereIn('role', array_merge(self::adminRoles(), ['working', 'non_working']))->get();
+
+            // Add event creator if they're not already in the list
+            if ($event->created_by && !$usersToNotify->contains('id', $event->created_by)) {
+                $creator = User::find($event->created_by);
+                if ($creator) {
+                    $usersToNotify->push($creator);
+                }
+            }
+
+            self::send($usersToNotify, 'event_cancelled', $data);
+
+            Log::info('Event cancellation notification sent', [
+                'event_id' => $event->id,
+                'notified_users' => $usersToNotify->count(),
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Failed to send event cancellation notification: ' . $e->getMessage(), [
+                'event_id' => $event->id,
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Notify about document upload
+     *
+     * @param mixed $document
+     * @return void
+     */
+    public static function notifyDocumentUploaded($document): void
+    {
+        $data = [
+            'title' => 'Document Uploaded',
+            'message' => 'New document uploaded: ' . Str::limit($document->title, 50),
+            'document_id' => $document->id,
+            'document_title' => $document->title,
+            'document_type' => $document->file_type,
+            'uploaded_by' => $document->uploader->name ?? 'System',
+            'uploaded_by_id' => $document->uploaded_by,
+            'uploaded_at' => now()->toDateTimeString(),
+            'icon' => 'file-text',
+            'color' => 'info',
+            'action_url' => self::namedRouteUrl('documents.show', $document->id)
+                ?? self::namedRouteUrl('documents.public.show', $document->id)
+                ?? self::namedRouteUrl('subadmin.documents.show', $document->id),
+            'action_text' => 'View Document',
+            'metadata' => [
+                'file_size' => $document->file_size,
+                'file_extension' => $document->extension
+            ]
+        ];
+
+        // Determine who can view this document
+        $viewableRoles = json_decode($document->viewable_by, true) ?? [];
+
+        if (empty($viewableRoles) || in_array('all', $viewableRoles)) {
+            $users = User::all();
+        } else {
+            $users = User::whereIn('role', $viewableRoles)->get();
+        }
+
+        self::send($users, 'document_uploaded', $data);
+    }
+
+    /**
+     * Notify about announcement
+     *
+     * @param mixed $announcement
+     * @param string|array $targetAudience
+     * @return void
+     */
+    public static function notifyAnnouncementPublished($announcement, $targetAudience = 'all'): void
+    {
+        $data = [
+            'title' => 'New Announcement',
+            'message' => Str::limit($announcement->content ?? $announcement->message, 100),
+            'announcement_id' => $announcement->id,
+            'announcement_title' => $announcement->title,
+            'announcement_type' => $announcement->type ?? 'general',
+            'created_by' => $announcement->creator->name ?? 'System',
+            'created_by_id' => $announcement->created_by,
+            'created_at' => now()->toDateTimeString(),
+            'icon' => 'bullhorn',
+            'color' => 'info',
+            'action_url' => route('announcements.show', $announcement->id),
+            'action_text' => 'Read More',
+            'metadata' => [
+                'priority' => $announcement->priority ?? 'normal',
+                'expires_at' => $announcement->expires_at
+            ]
+        ];
+
+        if ($targetAudience === 'all') {
+            $users = User::all();
+        } elseif (is_array($targetAudience)) {
+            $users = User::whereIn('role', $targetAudience)->get();
+        } else {
+            $users = User::where('role', $targetAudience)->get();
+        }
+
+        self::send($users, 'announcement_published', $data);
+    }
+
+    /**
+     * Notify about FAQ
+     *
+     * @param mixed $faq
+     * @return void
+     */
+    public static function notifyFaqPublished($faq): void
+    {
+        $data = [
+            'title' => 'New FAQ Published',
+            'message' => 'New FAQ published: ' . Str::limit($faq->question, 50),
+            'faq_id' => $faq->id,
+            'faq_question' => $faq->question,
+            'faq_answer' => Str::limit($faq->answer, 100),
+            'faq_category' => $faq->category,
+            'created_by' => $faq->creator->name ?? 'System',
+            'created_by_id' => $faq->created_by,
+            'created_at' => now()->toDateTimeString(),
+            'icon' => 'question-circle',
+            'color' => 'success',
+            'action_url' => route('faqs.show', $faq->id),
+            'action_text' => 'View FAQ',
+            'metadata' => [
+                'category' => $faq->category,
+                'is_featured' => $faq->is_featured ?? false
+            ]
+        ];
+
+        // Notify all users
+        $users = User::all();
+        self::send($users, 'faq_published', $data);
+    }
+
+    /**
+     * System notification for important updates
+     *
+     * @param string $message
+     * @param string $importance
+     * @param array $additionalData
+     * @return void
+     */
+    public static function notifySystemUpdate(string $message, string $importance = 'info', array $additionalData = []): void
+    {
+        $colors = [
+            'info' => 'blue',
+            'warning' => 'yellow',
+            'danger' => 'red',
+            'success' => 'green'
+        ];
+
+        $data = [
+            'title' => 'System Update',
+            'message' => $message,
+            'importance' => $importance,
+            'sent_at' => now()->toDateTimeString(),
+            'icon' => 'cog',
+            'color' => $colors[$importance] ?? 'blue',
+            'action_url' => $additionalData['action_url'] ?? null,
+            'action_text' => $additionalData['action_text'] ?? 'Learn More',
+            'metadata' => array_merge([
+                'system_version' => config('app.version', '1.0.0'),
+                'environment' => app()->environment()
+            ], $additionalData['metadata'] ?? [])
+        ];
+
+        // Notify all admins and sub_admins
+        self::notifyAdmins('system_notification', $data);
+    }
+
+    /**
+     * Notify when a user is activated
+     *
+     * @param User $user
+     * @param User $admin
+     * @return void
+     */
+    public static function notifyUserActivated(User $user, User $admin): void
+    {
+        $data = [
+            'title' => 'Account Activated',
+            'message' => 'Your account has been activated by ' . $admin->name . '. You can now log in.',
+            'activated_by' => $admin->id,
+            'activated_by_name' => $admin->name,
+            'activated_at' => now()->toDateTimeString(),
+            'icon' => 'user-check',
+            'color' => 'success',
+            'action_url' => url('/login'),
+            'action_text' => 'Login Now',
+            'metadata' => [
+                'account_status' => 'active',
+                'previous_status' => 'inactive'
+            ]
+        ];
+
+        self::send($user, 'user_activated', $data);
+
+        Log::info('User activation notification sent', [
+            'user_id' => $user->id,
+            'admin_id' => $admin->id,
+        ]);
+    }
+
+    /**
+     * Notify when a user is deactivated
+     *
+     * @param User $user
+     * @param User $admin
+     * @return void
+     */
+    public static function notifyUserDeactivated(User $user, User $admin): void
+    {
+        $data = [
+            'title' => 'Account Deactivated',
+            'message' => 'Your account has been deactivated by ' . $admin->name . '. Please contact support for assistance.',
+            'deactivated_by' => $admin->id,
+            'deactivated_by_name' => $admin->name,
+            'deactivated_at' => now()->toDateTimeString(),
+            'icon' => 'user-x',
+            'color' => 'danger',
+            'action_url' => url('/contact'),
+            'action_text' => 'Contact Support',
+            'metadata' => [
+                'account_status' => 'inactive',
+                'previous_status' => 'active'
+            ]
+        ];
+
+        self::send($user, 'user_deactivated', $data);
+
+        Log::info('User deactivation notification sent', [
+            'user_id' => $user->id,
+            'admin_id' => $admin->id,
+        ]);
+    }
+
+    /**
+     * Mark notification as read
+     *
+     * @param int $notificationId
+     * @param int $userId
+     * @return bool
+     */
+    public static function markAsRead(string $notificationId, int $userId): bool
+    {
+        try {
+            return (bool) Notification::where('id', $notificationId)
+                ->where('notifiable_type', User::class)
+                ->where('notifiable_id', $userId)
+                ->update(['read_at' => now()]);
+        } catch (\Exception $e) {
+            Log::error('Failed to mark notification as read: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Mark all notifications as read for a user
+     *
+     * @param int $userId
+     * @return int
+     */
+    public static function markAllAsRead(int $userId): int
+    {
+        try {
+            return Notification::where('notifiable_type', User::class)
+                ->where('notifiable_id', $userId)
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+        } catch (\Exception $e) {
+            Log::error('Failed to mark all notifications as read: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Delete a notification
+     *
+     * @param string $notificationId
+     * @param int $userId
+     * @return bool
+     */
+    public static function delete(string $notificationId, int $userId): bool
+    {
+        try {
+            return (bool) Notification::where('id', $notificationId)
+                ->where('notifiable_type', User::class)
+                ->where('notifiable_id', $userId)
+                ->delete();
+        } catch (\Exception $e) {
+            Log::error('Failed to delete notification: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Get unread notifications count for a user
+     *
+     * @param int $userId
+     * @return int
+     */
+    public static function getUnreadCount(int $userId): int
+    {
+        try {
+            return Notification::where('notifiable_type', User::class)
+                ->where('notifiable_id', $userId)
+                ->whereNull('read_at')
+                ->count();
+        } catch (\Exception $e) {
+            Log::error('Failed to get unread count: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Get recent notifications for a user
+     *
+     * @param int $userId
+     * @param int $limit
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    public static function getRecent(int $userId, int $limit = 5)
+    {
+        try {
+            return Notification::where('notifiable_type', User::class)
+                ->where('notifiable_id', $userId)
+                ->latest()
+                ->limit($limit)
+                ->get()
+                ->map(function ($notification) {
+                    $data = $notification->data ?? [];
+                    $notification->title = $data['title'] ?? self::getDefaultTitle($notification->type);
+                    $notification->message = $data['message'] ?? '';
+                    $notification->icon = $data['icon'] ?? 'bell';
+                    $notification->color = $data['color'] ?? 'primary';
+                    $notification->action_url = $data['action_url'] ?? $data['link'] ?? null;
+                    $notification->created_at_diff = $notification->created_at->diffForHumans();
+                    $notification->is_unread = is_null($notification->read_at);
+                    return $notification;
+                });
+        } catch (\Exception $e) {
+            Log::error('Failed to get recent notifications: ' . $e->getMessage());
+            return collect();
+        }
+    }
+}

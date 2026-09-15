@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Livewire\Auth;
+
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+#[Layout('layouts.app')]
+class Login extends Component
+{
+    public string $email = '';
+    public string $password = '';
+    public bool $remember_me = false;
+
+    public function mount(): void
+    {
+        $this->email = (string) old('email', '');
+        $this->remember_me = (bool) old('remember_me', false);
+    }
+
+    protected function rules(): array
+    {
+        return [
+            'email' => 'required|email',
+            'password' => 'required',
+        ];
+    }
+
+    public function login()
+    {
+        $this->resetErrorBag();
+        $this->validate();
+
+        if (! Auth::attempt(
+            ['email' => $this->email, 'password' => $this->password],
+            $this->remember_me
+        )) {
+            $message = 'Invalid email or password. Please try again.';
+            $this->addError('email', $message);
+            $this->dispatch('swal', icon: 'error', title: 'Login failed', text: $message, showConfirmButton: true);
+            return;
+        }
+
+        $user = Auth::user();
+
+        // Archived users who log in are restored and reactivated automatically
+        if ($user->archived_at) {
+            \App\Services\UserArchiveService::restore($user, true);
+            $user = $user->fresh();
+            session()->flash('success', 'Welcome back! Your account has been restored and activated.');
+        } elseif (($user->status ?? 'active') === 'inactive' || $user->is_active === false) {
+            Auth::logout();
+            request()->session()->invalidate();
+            request()->session()->regenerateToken();
+
+            $message = 'Your account is inactive. Please contact an administrator.';
+            $this->addError('email', $message);
+            $this->dispatch('swal', icon: 'warning', title: 'Account inactive', text: $message, showConfirmButton: true);
+            return;
+        }
+
+        request()->session()->regenerate();
+
+        if (method_exists($user, 'recordLogin')) {
+            $user->recordLogin();
+        }
+
+        if (!session()->has('success')) {
+            session()->flash('success', 'Welcome back, ' . $user->name . '!');
+        }
+
+        return redirect()->to($this->redirectForRole($user->role));
+    }
+
+    protected function redirectForRole(?string $role): string
+    {
+        return match ($role) {
+            'guest' => route('welcome'),
+            'instructor_admin' => route('instructor.dashboard'),
+            'cbma_student' => route('student.dashboard'),
+            'sub_admin' => route('subadmin.franchise.dashboard'),
+            'franchising_admin' => route('franchisingAdmin.dashboard'),
+            'working' => route('working.dashboard'),
+            'non_working' => route('nonWorking.dashboard'),
+            'super_admin' => route('dashboard'),
+            'admin' => route('admin.dashboard'),
+            default => route('welcome'),
+        };
+    }
+
+    public function render()
+    {
+        return view('livewire.auth.login');
+    }
+}

@@ -1,0 +1,443 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Instructor\InstructorDashboardController;
+use App\Http\Controllers\Api\Instructor\ActivityController;
+use App\Http\Controllers\API\Instructor\ProfileController;
+use App\Http\Controllers\API\Student\DashboardController;
+use App\Http\Controllers\API\Student\ClassController;
+use App\Http\Controllers\API\Student\StudentActivityController;
+use App\Http\Controllers\API\Student\StudentNotificationController;
+use App\Http\Controllers\API\Instructor\AttendanceController;
+use App\Http\Controllers\API\WorkingApiController;
+use App\Http\Controllers\ContentEngagementController;
+use App\Http\Controllers\API\FranchisingAdminController;
+use App\Http\Controllers\API\ChatController;
+use App\Http\Controllers\Api\GuestApiController;
+
+use App\Http\Controllers\StudentProfileController;
+
+
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/login', [AuthController::class, 'login']);
+
+
+Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
+    return $request->user();
+});
+
+
+
+Route::middleware(['auth:sanctum'])->group(function () {
+    Route::prefix('instructor')->name('instructor.')->group(function () {
+        // Dashboard
+        Route::get('dashboard', [InstructorDashboardController::class, 'index'])->name('dashboard');
+
+        // QR Code
+        Route::get('qr-code', [InstructorDashboardController::class, 'qrCode'])->name('qr.code');
+
+        // Classes
+        Route::get('classes', [InstructorDashboardController::class, 'classList'])->name('classes.list');
+        Route::post('classes', [InstructorDashboardController::class, 'createClass'])->name('classes.create');
+        Route::get('classes/{classId}', [InstructorDashboardController::class, 'showClass'])->name('classes.show');
+        Route::put('classes/{classId}', [InstructorDashboardController::class, 'updateClass'])->name('classes.update');
+        Route::delete('classes/{classId}', [InstructorDashboardController::class, 'deleteClass'])->name('classes.delete');
+
+        // Class Students
+        Route::get('classes/{classId}/students', [InstructorDashboardController::class, 'students'])->name('classes.students');
+        Route::delete('classes/{classId}/students/{studentId}', [InstructorDashboardController::class, 'removeStudent'])->name('classes.students.remove');
+
+        // QR Code Regeneration
+        Route::post('classes/{classId}/regenerate-qr', [InstructorDashboardController::class, 'regenerateClassQrCode'])->name('classes.regenerate-qr');
+
+
+
+// ─── Class-scoped activities ──────────────────────────────────────────────────
+Route::get('classes/{classId}/activities',        [ActivityController::class, 'index'])    ->name('activities.index');
+Route::post('classes/{classId}/activities',       [ActivityController::class, 'store'])    ->name('activities.store');
+
+// ─── Single activity (not class-scoped) ───────────────────────────────────────
+Route::get('activities/{id}',                     [ActivityController::class, 'show'])     ->name('activities.show');
+Route::put('activities/{id}',                     [ActivityController::class, 'update'])   ->name('activities.update');
+Route::delete('activities/{id}',                  [ActivityController::class, 'destroy'])  ->name('activities.destroy');
+
+// ─── Submissions ──────────────────────────────────────────────────────────────
+Route::get('activities/{activityId}/submissions',                                           [ActivityController::class, 'submissions'])                ->name('activities.submissions');
+Route::get('activities/{activityId}/submissions/{submissionId}',                            [ActivityController::class, 'viewSubmission'])             ->name('activities.submissions.view');
+Route::get('activities/{activityId}/grade',                                                 [ActivityController::class, 'pendingGrades'])              ->name('activities.grade');
+Route::post('submissions/{submissionId}/grade',                                             [ActivityController::class, 'gradeSubmission'])            ->name('submissions.grade');
+
+// ─── Submission downloads ─────────────────────────────────────────────────────
+Route::get('activities/{activityId}/submissions/{submissionId}/download',                   [ActivityController::class, 'downloadSubmission'])         ->name('activities.submissions.download');
+Route::get('activities/{activityId}/submissions/{submissionId}/attachments/{attachmentId}/download',
+                                                                                            [ActivityController::class, 'downloadSubmissionAttachment'])->name('activities.submissions.attachments.download');
+
+// ─── Activity attachments ─────────────────────────────────────────────────────
+Route::get('activities/{activityId}/attachments/{attachmentId}/download',                   [ActivityController::class, 'downloadAttachment'])         ->name('activities.attachments.download');
+Route::delete('activities/{activityId}/attachments/{attachmentId}',                         [ActivityController::class, 'removeAttachment'])           ->name('activities.attachments.remove');
+
+// ─── Bulk notifications ───────────────────────────────────────────────────────
+Route::post('activities/{activityId}/notify',                                               [ActivityController::class, 'sendBulkNotification'])       ->name('activities.notify');
+
+
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+Route::get('notifications',                    [ActivityController::class, 'getNotifications'])      ->name('notifications.index');
+Route::get('notifications/unread-count',       [ActivityController::class, 'getUnreadCount'])        ->name('notifications.unread-count');
+Route::post('notifications/mark-all-read',     [ActivityController::class, 'markAllNotificationsRead'])->name('notifications.markAllRead');
+Route::post('notifications/{id}/mark-read',    [ActivityController::class, 'markNotificationRead'])  ->name('notifications.markRead');
+
+
+    Route::get('/profile', [ProfileController::class, 'show']);
+    Route::put('/profile', [ProfileController::class, 'update']);
+    Route::put('/profile/instructor-info', [ProfileController::class, 'updateInstructorInfo']);
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar']);
+    Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar']);
+    Route::get('/profile/statistics', [ProfileController::class, 'statistics']);
+});
+
+
+});
+Route::prefix('instructor')
+    ->middleware(['auth:sanctum', 'role:instructor,instructor_admin'])
+    ->group(function () {
+
+
+
+    Route::prefix('attendance')->controller(AttendanceController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('/today', 'todayStatus');
+        Route::get('/stats', 'stats');
+        Route::get('/history', 'history');
+        Route::get('/calendar', 'calendar');
+        Route::get('/check-eligibility', 'checkEligibility');
+    });
+
+});
+
+Route::prefix('student')->middleware(['auth:sanctum', 'role:cbma_student'])->group(function () {
+
+    // Dashboard
+    Route::get('/dashboard', [DashboardController::class, 'index']);
+    Route::get('/statistics', [DashboardController::class, 'statistics']);
+    Route::get('/upcoming-deadlines', [DashboardController::class, 'upcomingDeadlines']);
+    Route::get('/recent-grades', [DashboardController::class, 'recentGrades']);
+    Route::get('/weekly-timeline', [DashboardController::class, 'weeklyTimeline']);
+
+    // Classes
+    Route::get('/classes', [ClassController::class, 'index']);
+    Route::get('/classes/{id}', [ClassController::class, 'show']);
+    Route::post('/classes/join', [ClassController::class, 'join']);
+    Route::post('/classes/join-qr', [ClassController::class, 'joinViaQr']);
+    Route::get('/classes/{classId}/classmates', [ClassController::class, 'classmates']);
+    Route::delete('/classes/{classId}/leave', [ClassController::class, 'leave']);
+
+    // Activities
+    Route::get('/activities', [StudentActivityController::class, 'index']);
+    Route::get('/activities/calendar', [StudentActivityController::class, 'calendar']);
+    Route::get('/classes/{classId}/activities/{activityId}', [StudentActivityController::class, 'show']);
+    Route::get('/classes/{classId}/activities/{activityId}/submit', [StudentActivityController::class, 'createSubmission']);
+    Route::post('/classes/{classId}/activities/{activityId}/submit', [StudentActivityController::class, 'storeSubmission']);
+    Route::delete('/activities/{activityId}/draft', [StudentActivityController::class, 'deleteDraft']);
+    Route::post('/activities/{activityId}/resubmit', [StudentActivityController::class, 'resubmit']);
+
+    // Submissions
+    Route::get('/submissions/{submissionId}', [StudentActivityController::class, 'viewSubmission']);
+    Route::get('/activities/{activityId}/attachments/{attachmentId}/download', [StudentActivityController::class, 'downloadActivityAttachment']);
+    Route::get('/submissions/{submissionId}/attachments/{attachmentId}/download', [StudentActivityController::class, 'downloadSubmissionAttachment']);
+    Route::delete('/submissions/{submissionId}/attachments/{attachmentId}', [StudentActivityController::class, 'removeSubmissionAttachment']);
+    Route::delete('/submissions/{submissionId}/file', [StudentActivityController::class, 'removeSubmissionAttachment']);
+
+Route::get('notifications/unread-count',       [StudentNotificationController::class, 'unreadCount']);
+    Route::get('notifications',                    [StudentNotificationController::class, 'index']);
+    Route::post('notifications/read-all',          [StudentNotificationController::class, 'markAllRead']);
+    Route::post('notifications/{id}/read',         [StudentNotificationController::class, 'markRead']);
+    Route::delete('notifications/{id}',            [StudentNotificationController::class, 'destroy']);
+    Route::delete('notifications',                 [StudentNotificationController::class, 'destroyAll']);
+        Route::put('/profile', [StudentProfileController::class, 'update']);
+    });
+        //working api routes hahahahah awit
+    Route::prefix('working')->middleware(['auth:sanctum', 'role:working'])->group(function () {
+    Route::get('dashboard', [WorkingApiController::class, 'dashboard']);
+    Route::get('ads', [WorkingApiController::class, 'adsIndex']);
+    Route::get('ads/{id}', [WorkingApiController::class, 'showAd']);
+    Route::post('ads/{content}/like', [ContentEngagementController::class, 'toggleLike']);
+    Route::get('ads/{content}/comments', [ContentEngagementController::class, 'indexComments']);
+    Route::post('ads/{content}/comments', [ContentEngagementController::class, 'storeComment']);
+    Route::delete('ads/comments/{comment}', [ContentEngagementController::class, 'destroyComment']);
+    Route::post('ads/{id}/toggle-save', [WorkingApiController::class, 'toggleSaveAd']);
+    Route::post('ads/{id}/contact', [WorkingApiController::class, 'contactAdPoster']);
+    Route::post('ads/{id}/report', [WorkingApiController::class, 'reportAd']);
+    Route::get('ads/category/{categoryId}', [WorkingApiController::class, 'adsByCategory']);
+    Route::get('ads/saved', [WorkingApiController::class, 'savedAds']);
+
+    Route::get('events', [WorkingApiController::class, 'eventsIndex']);
+    Route::get('events/{id}', [WorkingApiController::class, 'showEvent']);
+    Route::post('events/{id}/register', [WorkingApiController::class, 'registerEvent']);
+    Route::get('events/my-events', [WorkingApiController::class, 'myEvents']);
+
+    Route::get('profile', [WorkingApiController::class, 'profile']);
+    Route::put('profile', [WorkingApiController::class, 'updateProfile']);
+
+    Route::post('franchise/apply', [WorkingApiController::class, 'submitFranchiseApplication']);
+    Route::get('franchise/status', [WorkingApiController::class, 'franchiseApplicationStatus']);
+    Route::delete('franchise/{id}', [WorkingApiController::class, 'cancelFranchiseApplication']);
+
+    Route::get('notifications', [WorkingApiController::class, 'getNotifications']);
+    Route::post('notifications/{id}/read', [WorkingApiController::class, 'markNotificationRead']);
+    Route::post('notifications/read-all', [WorkingApiController::class, 'markAllNotificationsRead']);
+
+    Route::get('stats', [WorkingApiController::class, 'getUserStats']);
+});
+
+
+require __DIR__ . '/api_expenses.php';
+
+
+//franchising admin routes to bossing
+
+Route::prefix('franchising-admin')
+    ->middleware(['auth:sanctum', 'role:franchising_admin'])
+    ->group(function () {
+
+        // Dashboard
+        Route::get('/dashboard', [FranchisingAdminController::class, 'dashboard']);
+
+        // Content Management
+        Route::prefix('content')->group(function () {
+            Route::get('/', [FranchisingAdminController::class, 'contentIndex']);
+            Route::get('/pending', [FranchisingAdminController::class, 'pendingContent']);
+            Route::get('/{content}', [FranchisingAdminController::class, 'showContent']);
+            Route::post('/{content}/approve', [FranchisingAdminController::class, 'approveContent']);
+            Route::post('/{content}/reject', [FranchisingAdminController::class, 'rejectContent']);
+            Route::post('/bulk-approve', [FranchisingAdminController::class, 'bulkApproveContent']);
+            Route::post('/bulk-reject', [FranchisingAdminController::class, 'bulkRejectContent']);
+            Route::get('/export/csv', [FranchisingAdminController::class, 'exportContent']);
+        });
+
+        // Event Management
+        Route::prefix('events')->group(function () {
+            Route::get('/', [FranchisingAdminController::class, 'eventsIndex']);
+            Route::post('/', [FranchisingAdminController::class, 'storeEvent']);
+            Route::get('/create', [FranchisingAdminController::class, 'createEvent']);
+            Route::get('/{event}', [FranchisingAdminController::class, 'showEvent']);
+            Route::get('/{event}/edit', [FranchisingAdminController::class, 'editEvent']);
+            Route::put('/{event}', [FranchisingAdminController::class, 'updateEvent']);
+            Route::delete('/{event}', [FranchisingAdminController::class, 'deleteEvent']);
+            Route::post('/{event}/approve', [FranchisingAdminController::class, 'approveEvent']);
+            Route::post('/{event}/cancel', [FranchisingAdminController::class, 'cancelEvent']);
+            Route::get('/{event}/attendance', [FranchisingAdminController::class, 'eventAttendance']);
+            Route::get('/export/csv', [FranchisingAdminController::class, 'exportEvents']);
+        });
+
+        // Reports
+        Route::prefix('reports')->group(function () {
+            Route::get('/', [FranchisingAdminController::class, 'reports']);
+        });
+    });
+
+//for franchsing admin hahahaahahsdhqwqewqqe
+// Route::prefix('chat')
+//     ->middleware(['auth:sanctum', 'role:franchising_admin'])
+//     ->group(function () {
+
+//    // Chat endpoints
+//     Route::get('/', [ChatController::class, 'index']);
+//     Route::get('/contacts', [ChatController::class, 'getContacts']);
+//     Route::get('/groups', [ChatController::class, 'getGroups']);
+//     Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
+//     Route::get('/search', [ChatController::class, 'searchUsers']);
+
+//     // Message endpoints
+//     Route::get('/messages/user/{userId}', [ChatController::class, 'getMessages']);
+//     Route::get('/messages/group/{groupId}', [ChatController::class, 'getGroupMessages']);
+//     Route::post('/send', [ChatController::class, 'sendMessage']);
+//     Route::post('/mark-read', [ChatController::class, 'markAsRead']);
+//     Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage']);
+//     Route::post('/upload', [ChatController::class, 'uploadFile']);
+
+//     // Group management
+//     Route::post('/group', [ChatController::class, 'createGroup']);
+//     Route::post('/group/{groupId}/members', [ChatController::class, 'addGroupMembers']);
+//     Route::delete('/group/{groupId}/member/{memberId}', [ChatController::class, 'removeGroupMember']);
+//     Route::post('/group/{groupId}/leave', [ChatController::class, 'leaveGroup']);
+// });
+
+
+// //for wORKING uSER HASDASDAS
+// Route::prefix('chat')
+//     ->middleware(['auth:sanctum', 'role:working'])
+//     ->group(function () {
+
+
+
+//        Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
+// Route::get('/working/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
+//    // Chat endpoints
+//     Route::get('/', [ChatController::class, 'index']);
+//     Route::get('/contacts', [ChatController::class, 'getContacts']);
+//     Route::get('/groups', [ChatController::class, 'getGroups']);
+//     Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
+//     Route::get('/search', [ChatController::class, 'searchUsers']);
+
+//     // Message endpoints
+//     Route::get('/messages/user/{userId}', [ChatController::class, 'getMessages']);
+//     Route::get('/messages/group/{groupId}', [ChatController::class, 'getGroupMessages']);
+//     Route::post('/send', [ChatController::class, 'sendMessage']);
+//     Route::post('/mark-read', [ChatController::class, 'markAsRead']);
+//     Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage']);
+//     Route::post('/upload', [ChatController::class, 'uploadFile']);
+
+//     // Group management
+//     Route::post('/group', [ChatController::class, 'createGroup']);
+//     Route::post('/group/{groupId}/members', [ChatController::class, 'addGroupMembers']);
+//     Route::delete('/group/{groupId}/member/{memberId}', [ChatController::class, 'removeGroupMember']);
+//     Route::post('/group/{groupId}/leave', [ChatController::class, 'leaveGroup']);
+// });
+
+
+
+
+
+
+// //for Instructor  HASDASDAS
+// Route::prefix('chat')
+//     ->middleware(['auth:sanctum', 'role:instructor_admin'])
+//     ->group(function () {
+
+
+
+//        Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
+// Route::get('/Instructor/chat', [ChatController::class, 'InstructorIndex'])->name('chat');
+//    // Chat endpoints
+//     Route::get('/', [ChatController::class, 'index']);
+//     Route::get('/contacts', [ChatController::class, 'getContacts']);
+//     Route::get('/groups', [ChatController::class, 'getGroups']);
+//     Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
+//     Route::get('/search', [ChatController::class, 'searchUsers']);
+
+//     // Message endpoints
+//     Route::get('/messages/user/{userId}', [ChatController::class, 'getMessages']);
+//     Route::get('/messages/group/{groupId}', [ChatController::class, 'getGroupMessages']);
+//     Route::post('/send', [ChatController::class, 'sendMessage']);
+//     Route::post('/mark-read', [ChatController::class, 'markAsRead']);
+//     Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage']);
+//     Route::post('/upload', [ChatController::class, 'uploadFile']);
+
+//     // Group management
+//     Route::post('/group', [ChatController::class, 'createGroup']);
+//     Route::post('/group/{groupId}/members', [ChatController::class, 'addGroupMembers']);
+//     Route::delete('/group/{groupId}/member/{memberId}', [ChatController::class, 'removeGroupMember']);
+//     Route::post('/group/{groupId}/leave', [ChatController::class, 'leaveGroup']);
+// });
+
+
+
+// //for Super Admin/ Dean  HASDASDAS
+// Route::prefix('chat')
+//     ->middleware(['auth:sanctum', 'role:super_admin'])
+//     ->group(function () {
+
+
+
+//        Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
+// Route::get('/Dean/chat', [ChatController::class, 'AdminIndex'])->name('chat');
+//    // Chat endpoints
+//     Route::get('/', [ChatController::class, 'index']);
+//     Route::get('/contacts', [ChatController::class, 'getContacts']);
+//     Route::get('/groups', [ChatController::class, 'getGroups']);
+//     Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
+//     Route::get('/search', [ChatController::class, 'searchUsers']);
+
+//     // Message endpoints
+//     Route::get('/messages/user/{userId}', [ChatController::class, 'getMessages']);
+//     Route::get('/messages/group/{groupId}', [ChatController::class, 'getGroupMessages']);
+//     Route::post('/send', [ChatController::class, 'sendMessage']);
+//     Route::post('/mark-read', [ChatController::class, 'markAsRead']);
+//     Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage']);
+//     Route::post('/upload', [ChatController::class, 'uploadFile']);
+
+//     // Group management
+//     Route::post('/group', [ChatController::class, 'createGroup']);
+//     Route::post('/group/{groupId}/members', [ChatController::class, 'addGroupMembers']);
+//     Route::delete('/group/{groupId}/member/{memberId}', [ChatController::class, 'removeGroupMember']);
+//     Route::post('/group/{groupId}/leave', [ChatController::class, 'leaveGroup']);
+// });
+
+
+//new
+
+Route::prefix('chat')
+    ->middleware(['auth:sanctum'])
+    ->group(function () {
+
+        // Chat index (role-aware response handled inside the controller)
+        Route::get('/', [ChatController::class, 'index']);
+
+        // Contacts & groups
+        Route::get('/contacts', [ChatController::class, 'getContacts']);
+        Route::get('/groups',   [ChatController::class, 'getGroups']);
+
+        // Unread count & search
+        Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
+        Route::get('/search',       [ChatController::class, 'searchUsers']);
+
+        // Messages
+        Route::get('/messages/user/{userId}',   [ChatController::class, 'getMessages']);
+        Route::get('/messages/group/{groupId}', [ChatController::class, 'getGroupMessages']);
+        Route::post('/send',                    [ChatController::class, 'sendMessage']);
+        Route::post('/mark-read',               [ChatController::class, 'markAsRead']);
+        Route::delete('/message/{messageId}',   [ChatController::class, 'deleteMessage']);
+        Route::post('/upload',                  [ChatController::class, 'uploadFile']);
+
+        // Group management
+        Route::post('/group',                                       [ChatController::class, 'createGroup']);
+        Route::post('/group/{groupId}/members',                     [ChatController::class, 'addGroupMembers']);
+        Route::delete('/group/{groupId}/member/{memberId}',         [ChatController::class, 'removeGroupMember']);
+        Route::post('/group/{groupId}/leave',                       [ChatController::class, 'leaveGroup']);
+    });
+
+
+
+
+    //gguest o boi HAHAH
+    Route::prefix('guest')->group(function () {
+    // Document endpoints
+    Route::get('/documents', [GuestApiController::class, 'documents']);
+    Route::get('/documents/{document}', [GuestApiController::class, 'showDocument']);
+    Route::get('/documents/{document}/download', [GuestApiController::class, 'downloadDocument']);
+    Route::get('/documents/{document}/view', [GuestApiController::class, 'viewDocument']);
+    Route::post('/documents/{document}/verify-password', [GuestApiController::class, 'verifyDocumentPassword']);
+
+    Route::get('/documents/{id}/download', [GuestApiController::class, 'download'])
+        ->name('documents.download');
+    // Content endpoints
+    Route::get('/contents', [GuestApiController::class, 'contents']);
+    Route::get('/contents/{content}', [GuestApiController::class, 'showContent']);
+    Route::get('/contents/{content}/download', [GuestApiController::class, 'downloadContent']);
+
+    // Notification endpoints
+    Route::get('/notifications', [GuestApiController::class, 'notifications']);
+    Route::get('/notifications/{id}', [GuestApiController::class, 'showNotification']);
+
+    // Authenticated endpoints (require auth:sanctum)
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/my-downloads', [GuestApiController::class, 'myDownloads']);
+        Route::get('/my-views', [GuestApiController::class, 'myViews']);
+        Route::put('/notifications/{id}/read', [GuestApiController::class, 'markNotificationRead']);
+        Route::put('/notifications/read-all', [GuestApiController::class, 'markAllNotificationsRead']);
+        Route::delete('/notifications', [GuestApiController::class, 'clearAllNotifications']);
+        Route::post('/contents/{content}/like', [ContentEngagementController::class, 'toggleLike']);
+        Route::get('/contents/{content}/comments', [ContentEngagementController::class, 'indexComments']);
+        Route::post('/contents/{content}/comments', [ContentEngagementController::class, 'storeComment']);
+        Route::delete('/contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment']);
+    });
+
+    // Dashboard & search
+    Route::get('/dashboard', [GuestApiController::class, 'dashboard']);
+    Route::get('/search', [GuestApiController::class, 'search']);
+});

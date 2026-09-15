@@ -1,0 +1,422 @@
+@extends('layouts.instructor')
+
+@section('title', 'Create Class')
+@section('subtitle', 'Set up a class and share a join QR with students.')
+
+@section('content')
+@php
+    $hasQr = $createdClass
+        && $createdClass->qr_code_path
+        && file_exists(public_path($createdClass->qr_code_path));
+@endphp
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+.cc {
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --surface: #ffffff;
+    --accent: #0e7c6b;
+    --accent-2: #0b5f52;
+    --accent-soft: rgba(14,124,107,.12);
+    --danger: #dc2626;
+    --danger-soft: rgba(220,38,38,.08);
+    --success: #059669;
+    --success-soft: rgba(5,150,105,.1);
+    font-family: 'Manrope', sans-serif;
+    color: var(--ink);
+    max-width: 980px;
+    margin: 0 auto;
+    animation: ccRise .45s ease both;
+}
+
+@keyframes ccRise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+.cc * { box-sizing: border-box; }
+
+.cc-grid {
+    display: grid;
+    grid-template-columns: 1.05fr .95fr;
+    gap: 20px;
+    align-items: start;
+}
+
+.cc-panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(15,23,42,.05);
+    overflow: hidden;
+}
+
+.cc-intro {
+    padding: 28px;
+    background:
+        radial-gradient(480px 220px at 0% 0%, rgba(14,124,107,.12), transparent 55%),
+        linear-gradient(180deg, #fff, #f8fafc);
+}
+
+.cc-kicker {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+}
+
+.cc-intro h1 {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(1.55rem, 2.4vw, 2rem);
+    letter-spacing: -.02em;
+    margin: 0 0 8px;
+}
+
+.cc-intro p {
+    color: var(--muted);
+    margin: 0;
+    max-width: 42ch;
+    line-height: 1.55;
+}
+
+.cc-form {
+    padding: 24px 28px 28px;
+}
+
+.cc-label {
+    display: block;
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+
+.cc-input {
+    width: 100%;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    font-size: .95rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: #fff;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.cc-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.cc-hint {
+    margin-top: 8px;
+    font-size: .8rem;
+    color: var(--muted);
+}
+
+.cc-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+}
+
+.cc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 12px;
+    padding: 12px 18px;
+    font-size: .9rem;
+    font-weight: 800;
+    text-decoration: none;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: transform .15s, background .15s, box-shadow .15s;
+}
+
+.cc-btn:hover { transform: translateY(-1px); }
+
+.cc-btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(14,124,107,.22);
+}
+
+.cc-btn-primary:hover { background: var(--accent-2); color: #fff; }
+
+.cc-btn-ghost {
+    background: #fff;
+    border-color: var(--line);
+    color: var(--ink);
+}
+
+.cc-alert {
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    font-size: .88rem;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.cc-alert-ok {
+    background: var(--success-soft);
+    color: var(--success);
+    border: 1px solid rgba(5,150,105,.2);
+}
+
+.cc-alert-err {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid rgba(220,38,38,.18);
+}
+
+.cc-side {
+    padding: 24px;
+    min-height: 100%;
+    background:
+        radial-gradient(420px 180px at 100% 0%, rgba(14,124,107,.1), transparent 50%),
+        #fff;
+}
+
+.cc-side-empty {
+    text-align: center;
+    padding: 36px 12px;
+    color: var(--muted);
+}
+
+.cc-side-empty .icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    border-radius: 18px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    font-size: 1.5rem;
+}
+
+.cc-qr-wrap {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 18px;
+    padding: 18px;
+    display: grid;
+    place-items: center;
+    margin: 16px 0;
+}
+
+.cc-qr-wrap img {
+    width: min(220px, 100%);
+    height: auto;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(15,23,42,.08);
+}
+
+.cc-code {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--accent-soft);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+}
+
+.cc-code strong {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.15rem;
+    letter-spacing: .08em;
+    color: var(--accent-2);
+}
+
+.cc-meta {
+    font-size: .82rem;
+    color: var(--muted);
+    margin-bottom: 14px;
+    word-break: break-all;
+}
+
+.cc-steps {
+    margin-top: 18px;
+    display: grid;
+    gap: 10px;
+}
+
+.cc-step {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: .84rem;
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+.cc-step span {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: .72rem;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+@media (max-width: 860px) {
+    .cc-grid { grid-template-columns: 1fr; }
+}
+</style>
+
+<div class="cc">
+    <div class="cc-grid">
+        <section class="cc-panel">
+            <div class="cc-intro">
+                <div class="cc-kicker">Instructor · Classes</div>
+                <h1>Create a new class</h1>
+                <p>Name your class, then share the QR code or join code so students can enroll instantly.</p>
+            </div>
+
+            <div class="cc-form">
+                @if(session('success'))
+                    <div class="cc-alert cc-alert-ok">{{ session('success') }}</div>
+                @endif
+
+                @if ($errors->any())
+                    <div class="cc-alert cc-alert-err">
+                        <ul style="margin:0; padding-left:18px;">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <form action="{{ route('instructor.class.create') }}" method="POST">
+                    @csrf
+
+                    <label class="cc-label" for="class-name">Class name</label>
+                    <input
+                        id="class-name"
+                        type="text"
+                        name="name"
+                        value="{{ old('name') }}"
+                        required
+                        maxlength="255"
+                        class="cc-input"
+                        placeholder="e.g. CBMA 2D – Financial Accounting"
+                        autocomplete="off"
+                    >
+                    <p class="cc-hint">Students will see this name when they scan the QR or enter the join code.</p>
+
+                    <div class="cc-actions">
+                        <button type="submit" class="cc-btn cc-btn-primary">
+                            <i class="fas fa-plus"></i> Create class
+                        </button>
+                        <a href="{{ route('instructor.class.list') }}" class="cc-btn cc-btn-ghost">
+                            View my classes
+                        </a>
+                    </div>
+                </form>
+
+                <div class="cc-steps">
+                    <div class="cc-step"><span>1</span> Create the class and display the QR.</div>
+                    <div class="cc-step"><span>2</span> Students open Scan QR or use their camera.</div>
+                    <div class="cc-step"><span>3</span> They are enrolled automatically when logged in as a student.</div>
+                </div>
+            </div>
+        </section>
+
+        <aside class="cc-panel cc-side">
+            @if($createdClass)
+                <div class="cc-kicker">Ready to share</div>
+                <h2 style="font-family:'Fraunces',serif; font-size:1.45rem; margin:0 0 6px;">{{ $createdClass->name }}</h2>
+                <p style="color:var(--muted); margin:0 0 14px; font-size:.9rem;">Students can join with this code or QR.</p>
+
+                <div class="cc-code">
+                    <div>
+                        <div style="font-size:.7rem; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--muted);">Join code</div>
+                        <strong id="joinCodeValue">{{ $createdClass->join_code }}</strong>
+                    </div>
+                    <button type="button" class="cc-btn cc-btn-ghost" style="padding:8px 12px;" onclick="copyJoinCode()">
+                        <i class="fas fa-copy"></i> Copy
+                    </button>
+                </div>
+
+                @if($hasQr)
+                    <div class="cc-qr-wrap">
+                        <img
+                            src="{{ asset($createdClass->qr_code_path) }}?v={{ optional($createdClass->updated_at)->timestamp }}"
+                            alt="Class join QR code"
+                        >
+                    </div>
+                @else
+                    <div class="cc-alert cc-alert-err">QR image could not be found. Create the class again.</div>
+                @endif
+
+                <div class="cc-meta">
+                    Join link:<br>
+                    <a href="{{ $createdClass->joinUrl() }}" style="color:var(--accent); font-weight:700;">
+                        {{ $createdClass->joinUrl() }}
+                    </a>
+                </div>
+
+                <div class="cc-actions">
+                    @if($hasQr)
+                        <a href="{{ asset($createdClass->qr_code_path) }}" download="{{ $createdClass->join_code }}-qr.png" class="cc-btn cc-btn-primary">
+                            <i class="fas fa-download"></i> Download QR
+                        </a>
+                    @endif
+                    <a href="{{ route('instructor.class.students', $createdClass->id) }}" class="cc-btn cc-btn-ghost">
+                        View students
+                    </a>
+                </div>
+            @else
+                <div class="cc-side-empty">
+                    <div class="icon"><i class="fas fa-qrcode"></i></div>
+                    <h3 style="font-family:'Fraunces',serif; color:var(--ink); margin:0 0 8px;">QR appears here</h3>
+                    <p style="margin:0; max-width:28ch; margin-inline:auto;">
+                        After you create a class, the join QR and code will show on this panel for sharing.
+                    </p>
+                </div>
+            @endif
+        </aside>
+    </div>
+</div>
+
+<script>
+function copyJoinCode() {
+    const value = document.getElementById('joinCodeValue')?.textContent?.trim();
+    if (!value) return;
+
+    navigator.clipboard.writeText(value).then(() => {
+        if (window.Swal) {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Join code copied', showConfirmButton: false, timer: 1600 });
+        }
+    }).catch(() => {
+        const input = document.createElement('input');
+        input.value = value;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+    });
+}
+</script>
+@endsection
