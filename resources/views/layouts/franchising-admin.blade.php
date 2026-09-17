@@ -197,7 +197,9 @@
             display: flex; align-items: center; justify-content: center;
             color: #fff; font-weight: 700; font-size: 0.875rem;
             flex-shrink: 0;
+            overflow: hidden;
         }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
         /* ── Dropdown ── */
         .dropdown-panel {
@@ -347,8 +349,8 @@
         /* Mobile responsiveness */
         @media (max-width: 1023px) {
             #sidebar { transform: translateX(-100%); }
-            #sidebar.open { transform: translateX(0); }
-            #topbar { left: 0; }
+            #sidebar.open { transform: translateX(0); box-shadow: 12px 0 40px rgba(0,0,0,.18); }
+            #topbar { left: 0; padding: 0 12px; }
             #main-content { margin-left: 0; }
             #overlay {
                 display: none; position: fixed; inset: 0;
@@ -356,6 +358,38 @@
                 backdrop-filter: blur(2px);
             }
             #overlay.show { display: block; }
+
+            #globalSearchWrap { display: none !important; }
+            #userNameBlock { display: none !important; }
+            #main-content { padding: 16px 12px 28px !important; }
+            .dropdown-panel {
+                width: min(380px, calc(100vw - 16px)) !important;
+                right: 0 !important;
+                left: auto !important;
+                max-width: calc(100vw - 16px);
+            }
+            #messageDropdown, #notifDropdown {
+                width: min(360px, calc(100vw - 16px)) !important;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            #menuBtn { display: none !important; }
+        }
+
+        @media (max-width: 640px) {
+            #topbar { height: 56px; }
+            #main-content { margin-top: 56px; min-height: calc(100vh - 56px); padding: 12px 10px 24px !important; }
+            #topbar > div { gap: 4px !important; }
+            .page-title-icon { width: 36px; height: 36px; }
+            #main-content > div[style*="margin-bottom:24px"] {
+                margin-bottom: 16px !important;
+                gap: 8px !important;
+            }
+            #main-content h1 { font-size: 1.1rem !important; }
+            table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .card, .bg-white { max-width: 100%; }
+            img { max-width: 100%; height: auto; }
         }
 
         /* Pulse animation for new messages */
@@ -370,7 +404,7 @@
 
     @stack('styles')
 </head>
-<body style="background:#f8faf9; color:#1f2937;">
+<body style="background:#f8faf9; color:#1f2937; overflow-x:hidden;">
 
 {{-- ─────────────────── SIDEBAR ─────────────────── --}}
 <aside id="sidebar">
@@ -399,6 +433,11 @@
            class="nav-item {{ request()->routeIs('franchisingAdmin.content.index') ? 'active' : '' }}">
             <span class="icon"><i class="fas fa-file-alt"></i></span>
             All Content & Ads
+        </a>
+        <a href="{{ route('franchising.engagement.index') }}"
+           class="nav-item {{ request()->routeIs('franchising.engagement.*') ? 'active' : '' }}">
+            <span class="icon"><i class="fas fa-heart"></i></span>
+            Engagement
         </a>
         <a href="{{ route('franchisingAdmin.pending') }}"
            class="nav-item {{ request()->routeIs('franchisingAdmin.pending') ? 'active' : '' }}">
@@ -499,7 +538,7 @@
     <div style="display:flex; align-items:center; gap:6px;">
 
         {{-- Search --}}
-        <div style="position:relative; margin-right:4px;">
+        <div id="globalSearchWrap" style="position:relative; margin-right:4px;">
             <input type="text" id="globalSearch" placeholder="Search…"
                 style="background:#f3f4f6; border:1px solid transparent; border-radius:10px; padding:7px 12px 7px 34px; font-size:0.8rem; color:#374151; outline:none; width:180px; transition:all 0.2s; font-family:inherit;"
                 onfocus="this.style.width='220px';this.style.borderColor='#86efac';this.style.background='#fff';"
@@ -581,7 +620,13 @@
             <button id="userBtn"
                 style="display:flex; align-items:center; gap:8px; padding:5px 10px 5px 5px; border-radius:12px; background:transparent; border:none; cursor:pointer; transition:background 0.15s;"
                 onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='transparent'">
-                <div class="avatar">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</div>
+                <div class="avatar">
+                    @if(Auth::user()->avatar_url)
+                        <img src="{{ Auth::user()->avatar_url }}" alt="{{ Auth::user()->name }}">
+                    @else
+                        {{ Auth::user()->initials }}
+                    @endif
+                </div>
                 <div id="userNameBlock" style="text-align:left; display:none;">
                     <p style="font-size:0.82rem; font-weight:700; color:#111827; margin:0; line-height:1.2;">{{ Auth::user()->name }}</p>
                     <p style="font-size:0.7rem; color:#9ca3af; margin:0;">Franchising Admin</p>
@@ -634,7 +679,7 @@
 </header>
 
 {{-- ─────────────────── MAIN CONTENT ─────────────────── --}}
-<main id="main-content" style="padding:28px;">
+<main id="main-content" style="padding:28px; min-width:0;">
 
     {{-- Flash alerts --}}
     @if(session('success'))

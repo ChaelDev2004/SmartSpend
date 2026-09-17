@@ -95,6 +95,13 @@
                             </div>
                         @endif
 
+                        @auth
+                            <div class="mb-4">
+                                <h5 class="mb-3"><i class="fas fa-heart me-2"></i> Engagement</h5>
+                                <x-document-engagement :document="$document" />
+                            </div>
+                        @endauth
+
                         <!-- Document Details -->
                         <div class="row mb-4">
                             <div class="col-md-6">

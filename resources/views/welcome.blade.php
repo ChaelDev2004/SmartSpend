@@ -1091,8 +1091,10 @@
         'working' => 'working.dashboard',
         'non_working' => 'nonWorking.dashboard',
         'super_admin' => 'dashboard',
+        'guest' => 'guest.dashboard',
         default => 'welcome',
     };
+    $isGuestRole = ($user->role ?? null) === 'guest';
 @endphp
 
 <nav class="lp-nav" id="navbar">
@@ -1115,7 +1117,9 @@
             @auth
                 <div class="lp-user">
                     <button type="button" class="lp-user-btn" aria-haspopup="true">
-                        @if($user->profile_image ?? false)
+                        @if($user->avatar_url ?? false)
+                            <img src="{{ $user->avatar_url }}" alt="">
+                        @elseif($user->profile_image ?? false)
                             <img src="{{ asset('storage/' . ltrim($user->profile_image, '/')) }}" alt="">
                         @else
                             <span class="lp-user-fallback">{{ $initials }}</span>
@@ -1124,8 +1128,15 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
                     </button>
                     <div class="lp-user-menu">
-                        <a href="{{ route($dashboardRoute) }}">Dashboard</a>
-                        <a href="{{ route('account.profile') }}">Profile settings</a>
+                        @if($isGuestRole)
+                            <a href="{{ route('guest.dashboard') }}">Guest hub</a>
+                            <a href="{{ route('guest.contents.index') }}">Content</a>
+                            <a href="{{ route('guest.events.index') }}">Events</a>
+                            <a href="{{ route('guest.documents.index') }}">Docs</a>
+                        @else
+                            <a href="{{ route($dashboardRoute) }}">Dashboard</a>
+                            <a href="{{ route('account.profile') }}">Profile settings</a>
+                        @endif
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="danger">Logout</button>
@@ -1151,8 +1162,15 @@
     <a href="#events" onclick="closeMobileMenu()">Events</a>
     <a href="#contact" onclick="closeMobileMenu()">Contact</a>
     @auth
-        <a href="{{ route($dashboardRoute) }}">Dashboard</a>
-        <a href="{{ route('account.profile') }}">Profile settings</a>
+        @if($isGuestRole)
+            <a href="{{ route('guest.dashboard') }}">Guest hub</a>
+            <a href="{{ route('guest.contents.index') }}">Content</a>
+            <a href="{{ route('guest.events.index') }}">Events</a>
+            <a href="{{ route('guest.documents.index') }}">Docs</a>
+        @else
+            <a href="{{ route($dashboardRoute) }}">Dashboard</a>
+            <a href="{{ route('account.profile') }}">Profile settings</a>
+        @endif
     @else
         <a href="{{ route('login') }}">Login</a>
     @endauth

@@ -51,7 +51,7 @@
 
     @guest
         @php($routeName = optional(request()->route())->getName())
-        @if (in_array($routeName, ['login', 'register', 'forgot-password', 'reset-password', 'login.post'], true) || request()->is('livewire/*'))
+        @if (in_array($routeName, ['login', 'register', 'forgot-password', 'reset-password', 'login.post', 'register.post'], true) || request()->is('livewire/*'))
             {{ $slot }}
         @elseif (in_array($routeName, ['static-sign-up'], true))
             <div class="flex flex-wrap -mx-3">

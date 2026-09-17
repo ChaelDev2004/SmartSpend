@@ -19,11 +19,11 @@
             <div class="card text-center">
                 <div class="relative inline-block mx-auto">
                     <div class="w-32 h-32 mx-auto rounded-full overflow-hidden border-4 border-green-100">
-                        @if($user->profile_image)
-                            <img src="{{ Storage::url($user->profile_image) }}" alt="{{ $user->name }}" class="w-full h-full object-cover">
+                        @if($user->avatar_url)
+                            <img src="{{ $user->avatar_url }}" alt="{{ $user->name }}" class="w-full h-full object-cover">
                         @else
                             <div class="w-full h-full bg-gradient-to-br from-green-400 to-green-600 flex items-center justify-center text-white text-4xl font-bold">
-                                {{ strtoupper(substr($user->name, 0, 1)) }}
+                                {{ $user->initials }}
                             </div>
                         @endif
                     </div>

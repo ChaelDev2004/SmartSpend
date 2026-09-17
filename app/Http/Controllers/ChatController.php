@@ -40,6 +40,11 @@ class ChatController extends Controller
         return $this->roleChatView('layouts.nonworking', '/non-working/chat');
     }
 
+    public function StudentIndex()
+    {
+        return $this->roleChatView('layouts.student', '/student/chat');
+    }
+
     public function InstructorIndex()
     {
         $inbox = $this->chatInbox();

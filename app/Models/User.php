@@ -10,7 +10,6 @@ use App\Models\Profile;
 use App\Models\DocumentDownload;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Storage;
 use App\Models\DocumentView;
 use App\Models\Document;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -432,10 +431,23 @@ public function chatGroups()
 
     public function getAvatarUrlAttribute()
     {
-        if ($this->profile_image) {
-            return Storage::url($this->profile_image);
+        $path = $this->profile_image;
+
+        if (! $path) {
+            return null;
         }
-        return null;
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        $path = ltrim($path, '/');
+
+        if (str_starts_with($path, 'storage/')) {
+            return asset($path);
+        }
+
+        return asset('storage/' . $path);
     }
 
     /**

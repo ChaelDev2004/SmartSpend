@@ -258,15 +258,21 @@
             @if ($errors->any())
                 <div class="auth-error" style="margin-bottom:14px;" role="alert">{{ $errors->first() }}</div>
             @endif
+            @if (session('error'))
+                <div class="auth-error" style="margin-bottom:14px;" role="alert">{{ session('error') }}</div>
+            @endif
 
-            <form wire:submit.prevent="register">
+            <form method="POST" action="{{ route('register.post') }}" wire:submit.prevent="register">
+                @csrf
                 <div class="auth-field">
                     <label for="reg-name">Full name</label>
                     <input
                         id="reg-name"
                         type="text"
+                        name="name"
                         class="auth-input @error('name') is-invalid @enderror"
                         wire:model="name"
+                        value="{{ old('name') }}"
                         placeholder="Jane Doe"
                         autocomplete="name"
                         required
@@ -280,8 +286,10 @@
                     <input
                         id="reg-email"
                         type="email"
+                        name="email"
                         class="auth-input @error('email') is-invalid @enderror"
                         wire:model="email"
+                        value="{{ old('email') }}"
                         placeholder="you@example.com"
                         autocomplete="email"
                         required
@@ -294,6 +302,7 @@
                     <input
                         id="reg-password"
                         type="password"
+                        name="password"
                         class="auth-input @error('password') is-invalid @enderror"
                         wire:model="password"
                         placeholder="At least 6 characters"
@@ -308,6 +317,7 @@
                     <input
                         id="reg-password-confirm"
                         type="password"
+                        name="password_confirmation"
                         class="auth-input @error('password_confirmation') is-invalid @enderror"
                         wire:model="password_confirmation"
                         placeholder="Repeat password"
@@ -317,7 +327,7 @@
                 </div>
 
                 <label class="auth-check">
-                    <input type="checkbox" wire:model="terms">
+                    <input type="checkbox" name="terms" value="1" wire:model="terms" @checked(old('terms'))>
                     <span>I agree to the <strong>Terms and Conditions</strong></span>
                 </label>
                 @error('terms') <div class="auth-error" style="margin-top:-8px;margin-bottom:12px;">{{ $message }}</div> @enderror
@@ -329,7 +339,7 @@
             </form>
 
             <div class="auth-note">
-                After signup you’ll land on the welcome page. A super admin will assign your role before full access is unlocked.
+                After signup you’ll open the Guest hub. You can browse content, events, and docs, and like or comment. A super admin assigns your full role later.
             </div>
 
             <div class="auth-footer">

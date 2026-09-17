@@ -3,6 +3,7 @@
     $class = auth()->user()->classes()->first();
 
     $unreadCount = 0;
+    $unreadChat = 0;
     $recentNotifications = collect();
 
     try {
@@ -12,6 +13,11 @@
             ->where('notifiable_type', 'App\\Models\\User')
             ->where('notifiable_id', $userId)
             ->whereNull('read_at')
+            ->count();
+
+        $unreadChat = \App\Models\Message::where('receiver_id', $userId)
+            ->where('is_read', false)
+            ->whereNull('group_id')
             ->count();
 
         $recentNotifications = \Illuminate\Support\Facades\DB::table('notifications')
@@ -441,6 +447,13 @@
             box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
             border: 2px solid rgba(255, 255, 255, 0.3);
             flex-shrink: 0;
+            overflow: hidden;
+        }
+        .user-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
         }
 
         .user-text {
@@ -530,6 +543,13 @@
             color: white;
             flex-shrink: 0;
             border: 2px solid rgba(255,255,255,0.25);
+            overflow: hidden;
+        }
+        .dropdown-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
         }
 
         .dropdown-user-info {
@@ -699,6 +719,22 @@
             position: relative;
         }
 
+        .menu-badge {
+            margin-left: auto;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: var(--accent);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
         .menu-item::before {
             content: '';
             position: absolute;
@@ -766,7 +802,7 @@
         /* ─── Cards ─── */
         .card-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
             gap: 28px;
             margin-bottom: 40px;
         }
@@ -852,7 +888,8 @@
             .sidebar {
                 top: 64px;
                 height: calc(100vh - 64px);
-                transform: translateX(-280px);
+                transform: translateX(-100%);
+                width: min(var(--sidebar-w), 86vw);
             }
 
             .sidebar.mobile-open {
@@ -860,7 +897,7 @@
                 box-shadow: 8px 0 32px rgba(0, 0, 0, 0.2);
             }
 
-            .main-content { margin-top: var(--topbar-h); margin-left: 0; padding: 20px 14px 36px; }
+            .main-content { margin-top: 64px; margin-left: 0; padding: 20px 14px 36px; }
             .topbar-title { font-size: 18px; }
             .topbar-title::before { font-size: 22px; }
             .user-text { display: none; }
@@ -869,8 +906,8 @@
             .content-header h1 { font-size: 26px; }
             .card-grid { grid-template-columns: 1fr; gap: 20px; }
 
-            .user-dropdown { right: -8px; width: 240px; }
-            .notif-dropdown { width: 300px; right: -8px; }
+            .user-dropdown { right: -8px; width: min(280px, calc(100vw - 20px)); }
+            .notif-dropdown { width: min(320px, calc(100vw - 20px)); right: -8px; }
             .notif-dropdown::before { right: 20px; }
         }
 
@@ -887,13 +924,15 @@
             .content-header h1 { font-size: 22px; }
             .notif-dropdown { width: calc(100vw - 20px); right: -6px; }
             .user-dropdown { width: calc(100vw - 20px); right: -6px; }
+            .card-grid { grid-template-columns: 1fr; }
+            table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
         }
 
         /* Mobile overlay */
         .sidebar-overlay {
             display: none;
             position: fixed;
-            top: 64px; left: 0; right: 0; bottom: 0;
+            top: var(--topbar-h, 64px); left: 0; right: 0; bottom: 0;
             background: rgba(0, 0, 0, 0.5);
             z-index: 998;
             opacity: 0;
@@ -901,6 +940,10 @@
         }
 
         .sidebar-overlay.active { display: block; opacity: 1; }
+
+        @media (max-width: 768px) {
+            .sidebar-overlay { top: 64px; }
+        }
 
         @media (min-width: 769px) {
             .sidebar-overlay { display: none !important; }
@@ -973,7 +1016,13 @@
             {{-- User Dropdown --}}
             <div class="user-dropdown-wrapper" id="userDropdownWrapper">
                 <div class="user-trigger" onclick="toggleDropdown(event)" role="button" aria-haspopup="true" aria-expanded="false" id="userTrigger">
-                    <div class="user-avatar">{{ substr(auth()->user()->name, 0, 2) }}</div>
+                    <div class="user-avatar">
+                        @if(auth()->user()->avatar_url)
+                            <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
+                        @else
+                            {{ auth()->user()->initials }}
+                        @endif
+                    </div>
                     <div class="user-text">
                         <span class="user-name">{{ auth()->user()->name }}</span>
                         <span class="user-role">Student</span>
@@ -986,7 +1035,13 @@
                 <div class="user-dropdown" id="userDropdown" role="menu">
                     {{-- Header --}}
                     <div class="dropdown-header">
-                        <div class="dropdown-avatar">{{ substr(auth()->user()->name, 0, 2) }}</div>
+                        <div class="dropdown-avatar">
+                            @if(auth()->user()->avatar_url)
+                                <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
+                            @else
+                                {{ auth()->user()->initials }}
+                            @endif
+                        </div>
                         <div class="dropdown-user-info">
                             <div class="dropdown-user-name">{{ auth()->user()->name }}</div>
                             <div class="dropdown-user-email">{{ auth()->user()->email }}</div>
@@ -1111,6 +1166,15 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                 </svg>
                 Schedule
+            </a>
+
+            <a href="{{ route('student.chat') }}"
+               class="menu-item {{ request()->routeIs('student.chat*') ? 'active' : '' }}">
+                <x-icon-message class="menu-icon" />
+                Messages
+                @if($unreadChat > 0)
+                    <span class="menu-badge">{{ $unreadChat > 9 ? '9+' : $unreadChat }}</span>
+                @endif
             </a>
 
             <a href="{{ route('account.profile') }}"

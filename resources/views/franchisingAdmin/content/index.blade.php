@@ -103,6 +103,9 @@
                             Submitted
                         </th>
                         <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Engagement
+                        </th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             Status
                         </th>
                         <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -124,7 +127,7 @@
                                     @endif
                                     <div>
                                         <div class="font-medium text-gray-900">
-                                            <a href=""
+                                            <a href="{{ route('franchising.content.show', $content) }}"
                                                class="hover:text-green-700">
                                                 {{ Str::limit($content->title, 50) }}
                                             </a>
@@ -164,6 +167,16 @@
                                 {{ $content->created_at->format('M d, Y') }}<br>
                                 <span class="text-gray-400">{{ $content->created_at->format('h:i A') }}</span>
                             </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                                <div class="flex items-center gap-2">
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-600">
+                                        <i class="fas fa-heart text-[10px]"></i>{{ $content->likes_count ?? 0 }}
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-600">
+                                        <i class="fas fa-comment text-[10px]"></i>{{ $content->comments_count ?? 0 }}
+                                    </span>
+                                </div>
+                            </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 @php
                                     $statusConfig = [
@@ -186,7 +199,7 @@
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                 <div class="flex items-center space-x-2">
                                     <!-- View Button -->
-                                    <a href=""
+                                    <a href="{{ route('franchising.content.show', $content) }}"
                                        class="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-50"
                                        title="View Details">
                                         <i class="fas fa-eye"></i>

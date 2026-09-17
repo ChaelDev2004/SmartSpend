@@ -76,7 +76,7 @@ class Login extends Component
     protected function redirectForRole(?string $role): string
     {
         return match ($role) {
-            'guest' => route('welcome'),
+            'guest' => route('guest.dashboard'),
             'instructor_admin' => route('instructor.dashboard'),
             'cbma_student' => route('student.dashboard'),
             'sub_admin' => route('subadmin.franchise.dashboard'),
@@ -85,7 +85,7 @@ class Login extends Component
             'non_working' => route('nonWorking.dashboard'),
             'super_admin' => route('dashboard'),
             'admin' => route('admin.dashboard'),
-            default => route('welcome'),
+            default => route('guest.dashboard'),
         };
     }
 

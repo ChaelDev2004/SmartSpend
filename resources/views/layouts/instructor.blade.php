@@ -898,6 +898,13 @@
             #topbar { padding: 0 12px; }
             .topbar-right { gap: 8px; }
             .theme-toggle-btn, .notif-btn, .chat-btn { width: 40px; height: 40px; }
+            .user-dropdown { width: min(280px, calc(100vw - 16px)); max-width: calc(100vw - 16px); }
+            .notif-dropdown, .chat-dropdown {
+                width: min(360px, calc(100vw - 16px)) !important;
+                max-width: calc(100vw - 16px);
+            }
+            table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            img { max-width: 100%; height: auto; }
         }
 
         .page-content {
@@ -906,10 +913,19 @@
             background: var(--bg);
             overflow-x: hidden;
             transition: background .25s ease;
+            min-width: 0;
         }
 
         @media (max-width: 640px) {
-            .page-content { padding: 16px; }
+            .page-content { padding: 14px 12px 24px; }
+            .theme-toggle-btn { display: none; }
+            .page-title, .topbar-title { font-size: 1rem; }
+        }
+
+        @media (max-width: 480px) {
+            #topbar { padding: 0 10px; }
+            .topbar-right { gap: 6px; }
+            .theme-toggle-btn, .notif-btn, .chat-btn { width: 36px; height: 36px; }
         }
 
         #backdrop {
@@ -972,10 +988,10 @@
         <!-- User mini card -->
         <div class="sb-user">
             <div class="sb-user-avatar">
-                @if($user->profile_image && file_exists(public_path('storage/' . $user->profile_image)))
-                    <img src="{{ asset('storage/' . $user->profile_image) }}" alt="{{ $user->name }}">
+                @if($user->avatar_url)
+                    <img src="{{ $user->avatar_url }}" alt="{{ $user->name }}">
                 @else
-                    {{ substr($user->name, 0, 1) }}
+                    {{ $user->initials }}
                 @endif
             </div>
             <div style="min-width:0;">
@@ -1219,10 +1235,10 @@
                     <div class="user-trigger" onclick="toggleUserDropdown(event)" role="button"
                          id="userTriggerBtn" aria-haspopup="true" aria-expanded="false">
                         <div class="trigger-avatar">
-                            @if($user->profile_image && file_exists(public_path('storage/' . $user->profile_image)))
-                                <img src="{{ asset('storage/' . $user->profile_image) }}" alt="{{ $user->name }}">
+                            @if($user->avatar_url)
+                                <img src="{{ $user->avatar_url }}" alt="{{ $user->name }}">
                             @else
-                                {{ substr($user->name, 0, 1) }}
+                                {{ $user->initials }}
                             @endif
                         </div>
                         <div class="trigger-text">
@@ -1237,10 +1253,10 @@
 
                         <div class="dd-header">
                             <div class="dd-header-avatar">
-                                @if($user->profile_image && file_exists(public_path('storage/' . $user->profile_image)))
-                                    <img src="{{ asset('storage/' . $user->profile_image) }}" alt="{{ $user->name }}">
+                                @if($user->avatar_url)
+                                    <img src="{{ $user->avatar_url }}" alt="{{ $user->name }}">
                                 @else
-                                    {{ substr($user->name, 0, 1) }}
+                                    {{ $user->initials }}
                                 @endif
                             </div>
                             <div style="min-width:0;">

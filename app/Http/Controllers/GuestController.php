@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Content;
 use App\Models\Document;
 use App\Models\DocumentView;
+use App\Models\Event;
 use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +27,9 @@ class GuestController extends Controller
             'myViews',
             'markNotificationRead',
             'markAllNotificationsRead',
-            'clearAllNotifications'
+            'clearAllNotifications',
+            'eventsIndex',
+            'showEvent',
         ]);
     }
 
@@ -76,8 +79,10 @@ class GuestController extends Controller
             return false;
         }
 
-        // Check if content has expiry and is not expired
-        if ($content->expires_at && $content->expires_at->isPast()) {
+        // Check if content has expiry and is not expired (column may not exist yet)
+        if (\Schema::hasColumn('contents', 'expires_at')
+            && $content->expires_at
+            && $content->expires_at->isPast()) {
             return false;
         }
 
@@ -383,11 +388,15 @@ class GuestController extends Controller
     public function contents(Request $request)
     {
         $query = Content::query()
-            ->where('status', 'approved')
-            ->where(function($q) {
+            ->where('status', 'approved');
+
+        // Only filter by expires_at when the column exists
+        if (\Schema::hasColumn('contents', 'expires_at')) {
+            $query->where(function ($q) {
                 $q->whereNull('expires_at')
                   ->orWhere('expires_at', '>', now());
             });
+        }
 
         // Filter by viewable_by if column exists
         if (\Schema::hasColumn('contents', 'viewable_by')) {
@@ -484,6 +493,53 @@ class GuestController extends Controller
             ->get();
 
         return view('guest.contents.show', compact('content', 'relatedContents'));
+    }
+
+    /**
+     * Browse approved events (guest).
+     */
+    public function eventsIndex(Request $request)
+    {
+        $query = Event::query()
+            ->where('status', 'approved')
+            ->whereNull('cancelled_at')
+            ->withCount(['likes', 'comments'])
+            ->latest('event_date');
+
+        if ($request->filled('filter')) {
+            if ($request->filter === 'upcoming') {
+                $query->where('event_date', '>=', now());
+            } elseif ($request->filter === 'past') {
+                $query->where('event_date', '<', now());
+            }
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('location', 'like', "%{$search}%");
+            });
+        }
+
+        $events = $query->paginate(12)->withQueryString();
+
+        return view('guest.events.index', compact('events'));
+    }
+
+    /**
+     * Show a single approved event (guest).
+     */
+    public function showEvent(Event $event)
+    {
+        if ($event->status !== 'approved' || $event->cancelled_at) {
+            abort(404, 'This event is not available.');
+        }
+
+        $event->load('creator');
+
+        return view('guest.events.show', compact('event'));
     }
 
     /**
@@ -698,28 +754,12 @@ class GuestController extends Controller
                 return $notification;
             });
 
-        // Get featured documents
-        $featuredDocuments = Document::where('is_featured', true)
-            ->where('is_published', true)
-            ->where(function($q) {
-                $q->where('viewable_by', 'LIKE', '%"all"%')
-                  ->orWhere('viewable_by', 'LIKE', '%all%')
-                  ->orWhere('viewable_by', 'LIKE', '%"guest"%');
-            })
-            ->latest()
-            ->take(6)
-            ->get();
+        $feed = \App\Support\BrowseFeed::build(['all', 'guest']);
 
-        // Get recent approved content
-        $recentContents = Content::where('status', 'approved')
-            ->latest()
-            ->take(6)
-            ->get();
-
-        // Statistics
         $stats = [
             'total_documents' => Document::where('is_published', true)->count(),
             'total_contents' => Content::where('status', 'approved')->count(),
+            'total_events' => Event::where('status', 'approved')->whereNull('cancelled_at')->count(),
             'total_announcements' => DB::table('notifications')
                 ->where('type', 'public')
                 ->orWhere('type', 'announcement')
@@ -728,8 +768,7 @@ class GuestController extends Controller
 
         return view('guest.dashboard', compact(
             'recentAnnouncements',
-            'featuredDocuments',
-            'recentContents',
+            'feed',
             'stats'
         ));
     }

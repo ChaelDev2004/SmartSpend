@@ -17,6 +17,7 @@
 
 @section('content')
 @php
+    $chatCurrentUser = Auth::user()->only(['id', 'name', 'email', 'role', 'profile_image']);
     $chatContacts = collect($contacts)->map(function ($contact) {
         return [
             'id' => (int) $contact->id,
@@ -945,7 +946,7 @@
         constructor() {
             window.chat = this;
             chat = this;
-            this.currentUser = @json(Auth::user()->only(['id', 'name', 'email', 'role', 'profile_image']));
+            this.currentUser = @json($chatCurrentUser);
             this.currentUser.role_display = "{{ App\Services\ChatService::getRoleDisplayName(Auth::user()->role) }}";
             this.selectedContact = null;
             this.selectedGroup = null;

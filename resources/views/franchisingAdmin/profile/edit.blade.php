@@ -21,11 +21,11 @@
 
                 <div class="relative inline-block mx-auto">
                     <div id="avatarPreview" class="w-32 h-32 mx-auto rounded-full overflow-hidden border-4 border-green-100 cursor-pointer" onclick="document.getElementById('avatarInput').click()">
-                        @if($user->avatar)
-                            <img src="{{ Storage::url($user->avatar) }}" alt="{{ $user->name }}" class="w-full h-full object-cover" id="avatarImg">
+                        @if($user->profile_image)
+                            <img src="{{ $user->avatar_url }}" alt="{{ $user->name }}" class="w-full h-full object-cover" id="avatarImg">
                         @else
                             <div id="avatarPlaceholder" class="w-full h-full bg-gradient-to-br from-green-400 to-green-600 flex items-center justify-center text-white text-4xl font-bold">
-                                {{ strtoupper(substr($user->name, 0, 1)) }}
+                                {{ $user->initials }}
                             </div>
                         @endif
                     </div>
@@ -34,19 +34,20 @@
                     </button>
                 </div>
 
-                <input type="file" id="avatarInput" accept="image/*" style="display: none;">
+                <input type="file" id="avatarInput" name="profile_image" accept="image/jpeg,image/png,image/jpg,image/gif" style="display: none;">
 
-                <div class="mt-4">
+                <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <button type="button" id="uploadAvatarBtn" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-semibold hover:bg-green-700 transition" style="display: none;">
                         Upload Avatar
                     </button>
-                    @if($user->avatar)
-                        <button type="button" id="removeAvatarBtn" class="px-4 py-2 bg-red-100 text-red-600 rounded-lg text-sm font-semibold hover:bg-red-200 transition ml-2">
+                    @if($user->profile_image)
+                        <button type="button" id="removeAvatarBtn" class="px-4 py-2 bg-red-100 text-red-600 rounded-lg text-sm font-semibold hover:bg-red-200 transition">
                             Remove
                         </button>
                     @endif
                 </div>
                 <p class="text-xs text-gray-500 mt-3">Click to change. JPG, PNG or GIF (max 2MB)</p>
+                <p id="avatarError" class="text-xs text-red-500 mt-2 hidden"></p>
             </div>
         </div>
 
@@ -91,18 +92,6 @@
                             @error('phone')
                                 <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                             @enderror
-                        </div>
-
-                        {{-- Bio --}}
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-700 mb-2">Bio</label>
-                            <textarea name="bio" rows="4"
-                                      class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 @error('bio') border-red-500 @enderror"
-                                      placeholder="Tell us about yourself...">{{ old('bio', $user->bio) }}</textarea>
-                            @error('bio')
-                                <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
-                            @enderror
-                            <p class="text-xs text-gray-500 mt-1">Maximum 500 characters</p>
                         </div>
 
                         {{-- Buttons --}}
@@ -167,106 +156,129 @@
 
 @push('scripts')
 <script>
-// Avatar upload handling
-const avatarInput = document.getElementById('avatarInput');
-const uploadBtn = document.getElementById('uploadAvatarBtn');
-const avatarPreview = document.getElementById('avatarPreview');
-let selectedFile = null;
+(() => {
+    const avatarInput = document.getElementById('avatarInput');
+    const uploadBtn = document.getElementById('uploadAvatarBtn');
+    const avatarError = document.getElementById('avatarError');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+    let selectedFile = null;
 
-avatarInput.addEventListener('change', function(e) {
-    const file = e.target.files[0];
-    if (file) {
+    function notify(message, type = 'success') {
+        if (typeof showToast === 'function') showToast(message, type);
+    }
+
+    function showError(message) {
+        if (!avatarError) return;
+        avatarError.textContent = message;
+        avatarError.classList.toggle('hidden', !message);
+    }
+
+    avatarInput?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        showError('');
+        if (!file) return;
+
+        if (file.size > 2 * 1024 * 1024) {
+            showError('Image must be 2MB or smaller.');
+            avatarInput.value = '';
+            selectedFile = null;
+            return;
+        }
+
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = (ev) => {
             const img = document.getElementById('avatarImg');
             const placeholder = document.getElementById('avatarPlaceholder');
 
             if (img) {
-                img.src = e.target.result;
+                img.src = ev.target.result;
             } else if (placeholder) {
-                // Replace placeholder with image
                 const newImg = document.createElement('img');
                 newImg.id = 'avatarImg';
-                newImg.src = e.target.result;
+                newImg.src = ev.target.result;
                 newImg.className = 'w-full h-full object-cover';
-                placeholder.parentNode.replaceChild(newImg, placeholder);
-            } else {
-                // Update existing image
-                document.getElementById('avatarImg').src = e.target.result;
+                newImg.alt = 'Profile preview';
+                placeholder.replaceWith(newImg);
             }
 
-            uploadBtn.style.display = 'inline-block';
+            if (uploadBtn) uploadBtn.style.display = 'inline-block';
         };
         reader.readAsDataURL(file);
         selectedFile = file;
-    }
-});
-
-uploadBtn?.addEventListener('click', function() {
-    if (!selectedFile) return;
-
-    const formData = new FormData();
-    formData.append('avatar', selectedFile);
-    formData.append('_token', '{{ csrf_token() }}');
-
-    uploadBtn.disabled = true;
-    uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
-
-   fetch('{{ route("franchising.profile.upload-image") }}', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            showToast('Avatar updated successfully!', 'success');
-            uploadBtn.style.display = 'none';
-            setTimeout(() => location.reload(), 1500);
-        } else {
-            showToast('Error uploading avatar', 'error');
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        showToast('Error uploading avatar', 'error');
-    })
-    .finally(() => {
-        uploadBtn.disabled = false;
-        uploadBtn.innerHTML = 'Upload Avatar';
     });
-});
 
-// Remove avatar
-document.getElementById('removeAvatarBtn')?.addEventListener('click', function() {
-    if (confirm('Are you sure you want to remove your profile picture?')) {
-        fetch('{{ route("franchising.profile.remove-image") }}', {
-            method: 'DELETE',
-            headers: {
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+    uploadBtn?.addEventListener('click', async () => {
+        if (!selectedFile) return;
+
+        const formData = new FormData();
+        // Backend expects profile_image (not avatar)
+        formData.append('profile_image', selectedFile);
+
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+        showError('');
+
+        try {
+            const response = await fetch(@json(route('franchising.profile.upload-image')), {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrf,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: formData,
+            });
+
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok || !data.success) {
+                const firstError = data.errors?.profile_image?.[0]
+                    || data.message
+                    || 'Error uploading avatar';
+                showError(firstError);
+                notify(firstError, 'error');
+                return;
             }
-        })
-        .then(response => response.json())
-        .then(data => {
+
+            notify('Avatar updated successfully!', 'success');
+            uploadBtn.style.display = 'none';
+            selectedFile = null;
+            setTimeout(() => location.reload(), 800);
+        } catch (error) {
+            console.error(error);
+            showError('Error uploading avatar');
+            notify('Error uploading avatar', 'error');
+        } finally {
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = 'Upload Avatar';
+        }
+    });
+
+    document.getElementById('removeAvatarBtn')?.addEventListener('click', async () => {
+        if (!confirm('Are you sure you want to remove your profile picture?')) return;
+
+        try {
+            const response = await fetch(@json(route('franchising.profile.remove-image')), {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': csrf,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            const data = await response.json().catch(() => ({}));
             if (data.success) {
+                notify('Profile picture removed', 'success');
                 location.reload();
+            } else {
+                notify('Could not remove profile picture', 'error');
             }
-        });
-    }
-});
-
-// Show toast function
-function showToast(message, type = 'success') {
-    const toast = document.createElement('div');
-    toast.className = 'toast';
-    toast.innerHTML = `
-        <div class="bg-white border border-${type === 'success' ? 'green' : 'red'}-200 rounded-lg shadow-lg p-4 flex items-center gap-3">
-            <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} text-${type === 'success' ? 'green' : 'red'}-500"></i>
-            <span class="text-sm text-gray-700">${message}</span>
-        </div>
-    `;
-    document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 3000);
-}
+        } catch (error) {
+            console.error(error);
+            notify('Could not remove profile picture', 'error');
+        }
+    });
+})();
 </script>
 @endpush
 @endsection

@@ -49,6 +49,16 @@ class Document extends Model
         return $this->belongsTo(User::class, 'uploaded_by');
     }
 
+    public function likes()
+    {
+        return $this->hasMany(DocumentLike::class);
+    }
+
+    public function comments()
+    {
+        return $this->hasMany(DocumentComment::class)->latest();
+    }
+
     /**
      * Check if a role can view this document.
      * ONLY ONE VERSION OF THIS METHOD SHOULD EXIST

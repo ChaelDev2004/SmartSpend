@@ -379,7 +379,7 @@ class ChatService
                 'instructor_admin' => route('instructor.chat'),
                 'franchising_admin' => route('franchisingAdmin.chat'),
                 'working' => route('working.chat'),
-                'cbma_student' => route('student.dashboard'),
+                'cbma_student' => route('student.chat'),
                 'non_working' => route('nonWorking.chat'),
                 default => url('/dashboard'),
             };

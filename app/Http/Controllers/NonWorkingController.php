@@ -155,6 +155,34 @@ public function dashboard()
     ));
 }
 
+/**
+ * Top-nav browse feed (content, events, documents).
+ */
+public function feed()
+{
+    $feed = \App\Support\BrowseFeed::build(['all', 'non_working']);
+
+    $stats = [
+        'contents' => Content::where('status', 'approved')->count(),
+        'events' => Event::where('status', 'approved')->whereNull('cancelled_at')->count(),
+        'documents' => Document::where('is_published', true)->count(),
+    ];
+
+    $browseNav = [
+        'brand' => 'SmartSpend',
+        'feed' => route('nonWorking.feed'),
+        'dashboard' => route('nonWorking.dashboard'),
+        'links' => [
+            ['label' => 'Feed', 'url' => route('nonWorking.feed'), 'active' => true],
+            ['label' => 'Content', 'url' => route('nonWorking.content.index'), 'active' => false],
+            ['label' => 'Events', 'url' => route('nonWorking.events.index'), 'active' => false],
+            ['label' => 'Docs', 'url' => route('nonWorking.documents.public.index'), 'active' => false],
+        ],
+    ];
+
+    return view('nonWorking.feed', compact('feed', 'stats', 'browseNav'));
+}
+
     /**
      * View Approved Content
      */
@@ -356,20 +384,26 @@ public function dashboard()
             'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:500',
             'profile_picture' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
-        // Handle profile picture upload
-        if ($request->hasFile('profile_picture')) {
-            // Delete old profile picture if exists
-            if ($user->profile_picture) {
-                \Storage::disk('public')->delete($user->profile_picture);
+        // Handle profile picture upload (accept either field name)
+        $imageFile = $request->file('profile_image') ?: $request->file('profile_picture');
+        if ($imageFile) {
+            if ($user->profile_image) {
+                \Storage::disk('public')->delete($user->profile_image);
             }
 
-            $imagePath = $request->file('profile_picture')->store('profile-pictures', 'public');
-            $validated['profile_picture'] = $imagePath;
+            $user->profile_image = $imageFile->store('profile_images', 'public');
         }
 
-        $user->update($validated);
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
+        $user->phone = $validated['phone'] ?? $user->phone;
+        if (array_key_exists('address', $validated) && \Illuminate\Support\Facades\Schema::hasColumn('users', 'address')) {
+            $user->address = $validated['address'];
+        }
+        $user->save();
 
         return back()->with('success', 'Profile updated successfully.');
     }

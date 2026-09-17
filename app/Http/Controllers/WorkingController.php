@@ -117,6 +117,34 @@ class WorkingController extends Controller
     }
 
     /**
+     * Top-nav browse feed (content, events, documents).
+     */
+    public function feed()
+    {
+        $feed = \App\Support\BrowseFeed::build(['all', 'working']);
+
+        $stats = [
+            'contents' => Content::where('status', 'approved')->count(),
+            'events' => Event::where('status', 'approved')->whereNull('cancelled_at')->count(),
+            'documents' => \App\Models\Document::where('is_published', true)->count(),
+        ];
+
+        $browseNav = [
+            'brand' => 'SmartSpend Working',
+            'feed' => route('working.feed'),
+            'dashboard' => route('working.dashboard'),
+            'links' => [
+                ['label' => 'Feed', 'url' => route('working.feed'), 'active' => true],
+                ['label' => 'Content', 'url' => route('working.ads.index'), 'active' => false],
+                ['label' => 'Events', 'url' => route('working.events.index'), 'active' => false],
+                ['label' => 'Saved', 'url' => route('working.ads.saved'), 'active' => false],
+            ],
+        ];
+
+        return view('working.feed', compact('feed', 'stats', 'browseNav'));
+    }
+
+    /**
      * Show all ads/content
      */
    public function adsIndex(Request $request)

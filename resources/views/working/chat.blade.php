@@ -8,7 +8,7 @@
 @section('title', 'Chat')
 
 @section('breadcrumb')
-    @if(($chatLayout ?? 'layouts.working') === 'layouts.nonworking')
+    @if(in_array(($chatLayout ?? 'layouts.working'), ['layouts.nonworking', 'layouts.student'], true))
         <li class="breadcrumb-item active" aria-current="page">Chat</li>
     @else
         <span class="sep">/</span>

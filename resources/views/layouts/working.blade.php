@@ -237,110 +237,339 @@
         .search-wrap button:hover { color: var(--text-primary); }
 
         /* ====================================================
-           MOBILE NAV (hamburger + slide-down panel)
+           MOBILE NAV (hamburger + side drawer)
         ==================================================== */
         .nav-toggle {
             display: none;
-            width: 40px;
-            height: 40px;
-            border-radius: var(--radius-md);
+            position: relative;
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
             border: 1.5px solid var(--border-strong);
             background: var(--white);
-            color: var(--text-secondary);
+            color: var(--ink);
             align-items: center;
             justify-content: center;
             cursor: pointer;
             flex-shrink: 0;
-            font-size: 1rem;
-            transition: all 0.2s var(--ease);
+            padding: 0;
+            transition: border-color 0.2s var(--ease), background 0.2s var(--ease), box-shadow 0.2s var(--ease);
         }
 
-        .nav-toggle:hover { color: var(--ink); border-color: var(--ink); }
+        .nav-toggle:hover {
+            border-color: var(--ink);
+            box-shadow: var(--shadow-sm);
+        }
+
         .nav-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+        .nav-toggle-bars {
+            position: relative;
+            width: 18px;
+            height: 14px;
+            display: block;
+        }
+
+        .nav-toggle-bars span {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            border-radius: 2px;
+            background: currentColor;
+            transition: transform 0.28s var(--ease), opacity 0.2s ease, top 0.28s var(--ease);
+        }
+
+        .nav-toggle-bars span:nth-child(1) { top: 0; }
+        .nav-toggle-bars span:nth-child(2) { top: 6px; width: 70%; }
+        .nav-toggle-bars span:nth-child(3) { top: 12px; }
+
+        .nav-toggle.is-open {
+            background: var(--ink);
+            border-color: var(--ink);
+            color: #fff;
+        }
+
+        .nav-toggle.is-open .nav-toggle-bars span:nth-child(1) {
+            top: 6px;
+            transform: rotate(45deg);
+        }
+
+        .nav-toggle.is-open .nav-toggle-bars span:nth-child(2) {
+            opacity: 0;
+            transform: translateX(6px);
+        }
+
+        .nav-toggle.is-open .nav-toggle-bars span:nth-child(3) {
+            top: 6px;
+            transform: rotate(-45deg);
+        }
+
+        .nav-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1090;
+            background: rgba(13, 15, 26, 0.48);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.28s var(--ease);
+        }
+
+        .nav-overlay.open { opacity: 1; pointer-events: auto; }
 
         .mobile-nav {
             position: fixed;
-            top: var(--nav-h);
+            top: 0;
             left: 0;
-            right: 0;
-            z-index: 1040;
+            bottom: 0;
+            z-index: 1100;
+            width: min(328px, 88vw);
             display: flex;
             flex-direction: column;
-            gap: 0.3rem;
-            padding: 1rem;
             background: var(--white);
-            border-bottom: 1px solid var(--border);
-            box-shadow: var(--shadow-lg);
-            max-height: calc(100vh - var(--nav-h));
-            max-height: calc(100dvh - var(--nav-h));
+            box-shadow: 16px 0 48px rgba(13, 15, 26, 0.18);
+            transform: translateX(-105%);
+            opacity: 1;
+            pointer-events: none;
+            transition: transform 0.32s var(--ease);
+            overflow: hidden;
+        }
+
+        .mobile-nav.open {
+            transform: translateX(0);
+            pointer-events: auto;
+        }
+
+        .mobile-nav-head {
+            padding: 1.15rem 1.15rem 1rem;
+            background:
+                radial-gradient(120% 100% at 100% 0%, rgba(255, 85, 51, 0.18), transparent 55%),
+                linear-gradient(160deg, #121526 0%, #1a1f33 100%);
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        .mobile-nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            margin-bottom: 1rem;
+        }
+
+        .mobile-nav-brand .brand-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.12);
+            border: 1px solid rgba(255,255,255,0.16);
+        }
+
+        .mobile-nav-brand strong {
+            font-family: 'Syne', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            display: block;
+            line-height: 1.1;
+        }
+
+        .mobile-nav-brand span {
+            font-size: 0.72rem;
+            opacity: 0.65;
+            font-weight: 500;
+        }
+
+        .mobile-nav-user {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            border-radius: 14px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .mobile-nav-user .avatar {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.85rem;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .mobile-nav-user .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .mobile-nav-user .meta { min-width: 0; flex: 1; }
+        .mobile-nav-user .meta strong {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mobile-nav-user .meta small {
+            display: block;
+            font-size: 0.72rem;
+            opacity: 0.65;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .mobile-nav-body {
+            flex: 1;
             overflow-y: auto;
             -webkit-overflow-scrolling: touch;
-            opacity: 0;
-            transform: translateY(-10px);
-            pointer-events: none;
-            transition: opacity 0.22s var(--ease), transform 0.22s var(--ease);
+            padding: 1rem 0.9rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
         }
 
-        .mobile-nav.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
-
-        .mobile-nav .nav-link-item {
-            padding: 0.8rem 0.9rem;
-            font-size: 0.95rem;
-            border-radius: var(--radius-md);
+        .mobile-nav-search {
+            position: relative;
+            margin-bottom: 0.75rem;
         }
-
-        .mobile-nav .nav-link-item i { width: 18px; text-align: center; font-size: 0.9rem; }
-
-        .mobile-nav-search { position: relative; margin-bottom: 0.6rem; }
 
         .mobile-nav-search input {
             width: 100%;
             font-family: 'DM Sans', sans-serif;
             font-size: 0.9rem;
             color: var(--text-primary);
-            padding: 0.7rem 2.75rem 0.7rem 1rem;
+            padding: 0.75rem 2.75rem 0.75rem 1rem;
             border: 1.5px solid var(--border-strong);
-            border-radius: var(--radius-pill);
+            border-radius: 14px;
             background: var(--surface);
             outline: none;
-            transition: all 0.2s var(--ease);
+            transition: border-color 0.2s var(--ease), background 0.2s var(--ease), box-shadow 0.2s var(--ease);
         }
 
-        .mobile-nav-search input:focus { border-color: var(--ink); background: var(--white); }
+        .mobile-nav-search input:focus {
+            border-color: var(--ink);
+            background: var(--white);
+            box-shadow: 0 0 0 3px rgba(13, 15, 26, 0.08);
+        }
 
         .mobile-nav-search button {
             position: absolute;
             right: 8px;
             top: 50%;
             transform: translateY(-50%);
-            width: 32px;
-            height: 32px;
+            width: 34px;
+            height: 34px;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: none;
+            background: var(--ink);
+            color: #fff;
             border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+
+        .mobile-nav-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
             color: var(--text-muted);
+            padding: 0.35rem 0.55rem 0.45rem;
+            margin-top: 0.35rem;
+        }
+
+        .mobile-nav .nav-link-item {
+            padding: 0.72rem 0.7rem;
+            font-size: 0.92rem;
+            font-weight: 600;
+            border-radius: 14px;
+            color: var(--text-primary) !important;
+            gap: 0.75rem;
+        }
+
+        .mobile-nav .nav-link-item .mn-ico {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            background: var(--surface-2);
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .mobile-nav .nav-link-item:hover {
+            background: var(--surface);
+        }
+
+        .mobile-nav .nav-link-item.active {
+            background: rgba(255, 85, 51, 0.08);
+            color: var(--ink) !important;
+            box-shadow: inset 0 0 0 1px rgba(255, 85, 51, 0.18);
+        }
+
+        .mobile-nav .nav-link-item.active .mn-ico {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .mobile-nav-foot {
+            padding: 0.85rem 0.9rem 1.1rem;
+            border-top: 1px solid var(--border);
+            background: var(--surface);
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .mobile-nav-foot .nav-link-item {
+            margin: 0;
+        }
+
+        .mobile-nav-foot .nav-link-item.danger {
+            color: #c53030 !important;
+        }
+
+        .mobile-nav-foot .nav-link-item.danger .mn-ico {
+            background: #fff5f5;
+            color: #c53030;
+        }
+
+        .mobile-nav-close {
+            position: absolute;
+            top: 0.85rem;
+            right: 0.85rem;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             cursor: pointer;
         }
-
-        .mobile-nav-search button:hover { color: var(--ink); }
-
-        .nav-overlay {
-            position: fixed;
-            top: var(--nav-h);
-            left: 0;
-            right: 0;
-            bottom: 0;
-            z-index: 1039;
-            background: rgba(13,15,26,0.35);
-            backdrop-filter: blur(2px);
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.22s var(--ease);
-        }
-
-        .nav-overlay.open { opacity: 1; pointer-events: auto; }
 
         /* Icon buttons (notifications, messages) */
         .nav-icon-btn {
@@ -397,6 +626,13 @@
             border: 2px solid var(--white);
         }
 
+        .navbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+
         /* User chip */
         .user-chip {
             display: flex;
@@ -431,6 +667,13 @@
             font-weight: 700;
             font-family: 'Syne', sans-serif;
             flex-shrink: 0;
+            overflow: hidden;
+        }
+        .user-chip .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
         }
 
         .user-chip .name {
@@ -1308,40 +1551,60 @@
         ==================================================== */
         @media (min-width: 992px) {
             .mobile-nav,
-            .nav-overlay { display: none; }
+            .nav-overlay,
+            .nav-toggle { display: none !important; }
         }
 
         @media (max-width: 991px) {
-            /* Desktop link row and inline search move into the mobile panel. */
             .nav-links { display: none; }
             .search-wrap { display: none; }
-            .nav-toggle { display: inline-flex; margin-left: auto; }
-            .navbar { padding: 0 1.25rem; gap: 0.6rem; }
+            .nav-toggle { display: inline-flex; order: 5; margin-left: 0; }
+            .navbar {
+                padding: 0 0.9rem;
+                gap: 0.45rem;
+            }
+            .navbar-brand { order: 1; }
+            .navbar-actions {
+                order: 2;
+                margin-left: auto;
+                display: flex;
+                align-items: center;
+                gap: 0.4rem;
+            }
             .layout-wrapper { padding: 1rem; }
-            .page-header { padding: 1.5rem; }
-            .page-header h2 { font-size: 1.4rem; }
-            .content-card-body { padding: 1.5rem; }
+            .page-header {
+                padding: 1.25rem;
+                flex-wrap: wrap;
+                gap: 0.85rem;
+            }
+            .page-header h2 { font-size: 1.35rem; }
+            .content-card-body { padding: 1.25rem; }
             .msg-panel { width: 100%; }
             .compose-modal { width: calc(100vw - 2rem); right: 1rem; bottom: 1rem; }
         }
 
         @media (max-width: 576px) {
-            :root { --nav-h: 62px; }
-            .navbar { padding: 0 0.75rem; gap: 0.45rem; }
+            :root { --nav-h: 60px; }
+            .navbar { padding: 0 0.7rem; gap: 0.35rem; }
             .user-chip .name,
             .user-chip .chevron { display: none; }
-            .user-chip { padding: 0.3rem; border-radius: 50%; }
-            .navbar-brand { font-size: 1.05rem; }
-            .brand-icon { width: 32px; height: 32px; font-size: 0.8rem; }
+            .user-chip {
+                padding: 0.2rem;
+                border-radius: 12px;
+                border-width: 1.5px;
+            }
+            .user-chip .avatar { width: 32px; height: 32px; border-radius: 10px; font-size: 0.7rem; }
+            .navbar-brand { font-size: 1rem; gap: 0.45rem; }
+            .brand-icon { width: 30px; height: 30px; font-size: 0.75rem; border-radius: 9px; }
             .nav-toggle,
-            .nav-icon-btn { width: 38px; height: 38px; font-size: 0.9rem; }
-            .layout-wrapper { padding: 0.75rem; }
-            .page-header { padding: 1.15rem; border-radius: var(--radius-lg); }
-            .page-header h2 { font-size: 1.2rem; }
-            .page-header p { font-size: 0.85rem; }
+            .nav-icon-btn { width: 38px; height: 38px; border-radius: 11px; font-size: 0.88rem; }
+            .layout-wrapper { padding: 0.7rem; }
+            .page-header { padding: 1rem; border-radius: var(--radius-lg); }
+            .page-header h2 { font-size: 1.15rem; letter-spacing: -0.02em; }
+            .page-header p { font-size: 0.82rem; }
             .content-card { border-radius: var(--radius-lg); }
-            .content-card-body { padding: 1.1rem; }
-            .breadcrumb-wrap { margin-bottom: 0.85rem; font-size: 0.78rem; }
+            .content-card-body { padding: 1rem; }
+            .breadcrumb-wrap { margin-bottom: 0.75rem; font-size: 0.75rem; }
             .site-footer {
                 flex-direction: column;
                 gap: 0.4rem;
@@ -1349,12 +1612,24 @@
                 margin-top: 2.5rem;
                 padding: 1.5rem 1rem;
             }
+            .dropdown-menu,
+            .notif-dropdown {
+                width: min(100vw - 1rem, 360px) !important;
+                max-width: calc(100vw - 1rem);
+            }
+            table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            img { max-width: 100%; height: auto; }
+            .page-header .d-flex,
+            .page-actions {
+                flex-wrap: wrap;
+                gap: 0.5rem;
+            }
         }
 
         @media (max-width: 380px) {
-            /* Reclaim the wordmark so the action icons still fit. */
             .navbar-brand span { display: none; }
-            .navbar { gap: 0.35rem; }
+            .navbar { gap: 0.3rem; }
+            .nav-icon-btn { width: 36px; height: 36px; }
         }
 
         /* Dropdowns must never be wider than the viewport. */
@@ -1416,8 +1691,12 @@
                class="nav-link-item {{ request()->routeIs('working.dashboard') ? 'active' : '' }}">
                 <x-icon-dashboard /> Dashboard
             </a>
+            <a href="{{ route('working.feed') }}"
+               class="nav-link-item {{ request()->routeIs('working.feed') ? 'active' : '' }}">
+                <i class="fas fa-stream"></i> Feed
+            </a>
             <a href="{{ route('working.ads.index') }}"
-               class="nav-link-item {{ request()->routeIs('working.ads.*') ? 'active' : '' }}">
+               class="nav-link-item {{ request()->routeIs('working.ads.*') && ! request()->routeIs('working.ads.saved') ? 'active' : '' }}">
                 <i class="fas fa-bullhorn"></i> Ads & Content
             </a>
             <a href="{{ route('working.events.index') }}"
@@ -1436,159 +1715,235 @@
             <button type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
         </form>
 
-        <!-- Mobile menu toggle (replaces .nav-links below 992px) -->
-        <button class="nav-toggle" id="navToggle" type="button"
-                aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">
-            <i class="fas fa-bars" aria-hidden="true"></i>
-        </button>
-
-        <!-- Messages Button -->
-        <button class="nav-icon-btn" id="msgToggle" title="Messages">
-            <x-icon-message />
-            @if($totalUnreadMessages > 0)
-                <span class="badge-count">{{ $totalUnreadMessages > 99 ? '99+' : $totalUnreadMessages }}</span>
-            @endif
-        </button>
-
-        <!-- Notifications -->
-        <div class="dropdown">
-            <button class="nav-icon-btn" data-bs-toggle="dropdown" title="Notifications" aria-label="Notifications">
-                <i class="fas fa-bell" aria-hidden="true"></i>
-                <span class="badge-count" data-notif-count @if($unreadCount < 1) hidden @endif>{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
+        <div class="navbar-actions">
+            <!-- Messages Button -->
+            <button class="nav-icon-btn" id="msgToggle" title="Messages" type="button">
+                <x-icon-message />
+                @if($totalUnreadMessages > 0)
+                    <span class="badge-count">{{ $totalUnreadMessages > 99 ? '99+' : $totalUnreadMessages }}</span>
+                @endif
             </button>
-            <ul class="dropdown-menu dropdown-menu-end notif-dropdown">
-                <div class="notif-header">
-                    <span>Notifications</span>
-                    <button type="button" class="notif-mark-all" id="notifMarkAll">Mark all read</button>
-                </div>
-                <div class="notif-list">
-                    @forelse($notifications as $notification)
-                    @php
-                        $nData   = is_array($notification->data) ? $notification->data : [];
-                        $nLink   = $nData['action_url'] ?? $nData['link'] ?? null;
-                        $nIcon   = $nData['icon'] ?? 'bell';
-                        $nIconFa = [
-                            'check-circle' => 'fa-check-circle', 'x-circle' => 'fa-times-circle',
-                            'exclamation-triangle' => 'fa-exclamation-triangle', 'info-circle' => 'fa-info-circle',
-                            'calendar' => 'fa-calendar', 'file-text' => 'fa-file-alt', 'bullhorn' => 'fa-bullhorn',
-                            'user' => 'fa-user', 'clock' => 'fa-clock', 'check' => 'fa-check',
-                        ][$nIcon] ?? 'fa-bell';
-                    @endphp
-                    <{{ $nLink ? 'a' : 'div' }}
-                        class="notif-item {{ $notification->read_at ? '' : 'unread' }}"
-                        data-notification-id="{{ $notification->id }}"
-                        @if($nLink) href="{{ $nLink }}" @endif>
-                        <div class="n-icon"><i class="fas {{ $nIconFa }}" aria-hidden="true"></i></div>
-                        <div class="n-body">
-                            @if(!empty($nData['title']))
-                                <div class="n-title">{{ $nData['title'] }}</div>
-                            @endif
-                            <div class="n-text">
-                                {{ $nData['message'] ?? 'You have a new notification.' }}
-                            </div>
-                            <div class="n-time">{{ $notification->created_at->diffForHumans() }}</div>
-                        </div>
-                    </{{ $nLink ? 'a' : 'div' }}>
-                    @empty
-                    <div class="notif-item">
-                        <div class="n-body"><div class="n-text" style="color:var(--text-muted)">No notifications yet.</div></div>
-                    </div>
-                    @endforelse
-                </div>
-                <div class="notif-footer">
-                    <a href="{{ route('working.notifications') }}">View all notifications →</a>
-                </div>
-            </ul>
-        </div>
 
-        <!-- User Dropdown -->
-        <div class="dropdown">
-            <a class="user-chip" href="#" role="button" data-bs-toggle="dropdown" id="userChip">
-                <div class="avatar">{{ strtoupper(substr(Auth::user()->name, 0, 2)) }}</div>
-                <span class="name">{{ Auth::user()->name }}</span>
-                <i class="fas fa-chevron-down chevron"></i>
-            </a>
-            <ul class="dropdown-menu dropdown-menu-end">
-                <li>
-                    <a class="dropdown-item" href="{{ route('working.profile') }}">
-                        <x-icon-profile /> My Profile
-                    </a>
-                </li>
-                <li>
-                    <a class="dropdown-item" href="{{ route('account.profile') }}">
-                        <i class="fas fa-cog"></i> Settings
-                    </a>
-                </li>
-                <li>
-                    <a class="dropdown-item" href="{{ route('working.events.my-events') }}">
-                        <i class="fas fa-calendar-check"></i> My Events
-                    </a>
-                </li>
-                <li>
-                    <a class="dropdown-item" href="{{ route('working.notifications') }}">
-                        <i class="fas fa-bell"></i> Notifications
-                        <span data-notif-count
-                              style="margin-left:auto;background:var(--accent);color:white;font-size:0.7rem;font-weight:700;padding:2px 7px;border-radius:999px;"
-                              @if($unreadCount < 1) hidden @endif>{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
-                    </a>
-                </li>
-                <li><div class="dropdown-divider"></div></li>
-                <li>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="dropdown-item danger" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;">
-                            <i class="fas fa-sign-out-alt"></i> Sign Out
-                        </button>
-                    </form>
-                </li>
-            </ul>
+            <!-- Notifications -->
+            <div class="dropdown">
+                <button class="nav-icon-btn" data-bs-toggle="dropdown" title="Notifications" aria-label="Notifications" type="button">
+                    <i class="fas fa-bell" aria-hidden="true"></i>
+                    <span class="badge-count" data-notif-count @if($unreadCount < 1) hidden @endif>{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end notif-dropdown">
+                    <div class="notif-header">
+                        <span>Notifications</span>
+                        <button type="button" class="notif-mark-all" id="notifMarkAll">Mark all read</button>
+                    </div>
+                    <div class="notif-list">
+                        @forelse($notifications as $notification)
+                        @php
+                            $nData   = is_array($notification->data) ? $notification->data : [];
+                            $nLink   = $nData['action_url'] ?? $nData['link'] ?? null;
+                            $nIcon   = $nData['icon'] ?? 'bell';
+                            $nIconFa = [
+                                'check-circle' => 'fa-check-circle', 'x-circle' => 'fa-times-circle',
+                                'exclamation-triangle' => 'fa-exclamation-triangle', 'info-circle' => 'fa-info-circle',
+                                'calendar' => 'fa-calendar', 'file-text' => 'fa-file-alt', 'bullhorn' => 'fa-bullhorn',
+                                'user' => 'fa-user', 'clock' => 'fa-clock', 'check' => 'fa-check',
+                            ][$nIcon] ?? 'fa-bell';
+                        @endphp
+                        <{{ $nLink ? 'a' : 'div' }}
+                            class="notif-item {{ $notification->read_at ? '' : 'unread' }}"
+                            data-notification-id="{{ $notification->id }}"
+                            @if($nLink) href="{{ $nLink }}" @endif>
+                            <div class="n-icon"><i class="fas {{ $nIconFa }}" aria-hidden="true"></i></div>
+                            <div class="n-body">
+                                @if(!empty($nData['title']))
+                                    <div class="n-title">{{ $nData['title'] }}</div>
+                                @endif
+                                <div class="n-text">
+                                    {{ $nData['message'] ?? 'You have a new notification.' }}
+                                </div>
+                                <div class="n-time">{{ $notification->created_at->diffForHumans() }}</div>
+                            </div>
+                        </{{ $nLink ? 'a' : 'div' }}>
+                        @empty
+                        <div class="notif-item">
+                            <div class="n-body"><div class="n-text" style="color:var(--text-muted)">No notifications yet.</div></div>
+                        </div>
+                        @endforelse
+                    </div>
+                    <div class="notif-footer">
+                        <a href="{{ route('working.notifications') }}">View all notifications →</a>
+                    </div>
+                </ul>
+            </div>
+
+            <!-- User Dropdown -->
+            <div class="dropdown">
+                <a class="user-chip" href="#" role="button" data-bs-toggle="dropdown" id="userChip">
+                    <div class="avatar">
+                        @if(Auth::user()->avatar_url)
+                            <img src="{{ Auth::user()->avatar_url }}" alt="{{ Auth::user()->name }}">
+                        @else
+                            {{ Auth::user()->initials }}
+                        @endif
+                    </div>
+                    <span class="name">{{ Auth::user()->name }}</span>
+                    <i class="fas fa-chevron-down chevron"></i>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <a class="dropdown-item" href="{{ route('working.profile') }}">
+                            <x-icon-profile /> My Profile
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('account.profile') }}">
+                            <i class="fas fa-cog"></i> Settings
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('working.events.my-events') }}">
+                            <i class="fas fa-calendar-check"></i> My Events
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ route('working.notifications') }}">
+                            <i class="fas fa-bell"></i> Notifications
+                            <span data-notif-count
+                                  style="margin-left:auto;background:var(--accent);color:white;font-size:0.7rem;font-weight:700;padding:2px 7px;border-radius:999px;"
+                                  @if($unreadCount < 1) hidden @endif>{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
+                        </a>
+                    </li>
+                    <li><div class="dropdown-divider"></div></li>
+                    <li>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="dropdown-item danger" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;">
+                                <i class="fas fa-sign-out-alt"></i> Sign Out
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Mobile menu toggle -->
+            <button class="nav-toggle" id="navToggle" type="button"
+                    aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">
+                <span class="nav-toggle-bars" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </span>
+            </button>
         </div>
     </nav>
 
     <!-- ============================================================
-         MOBILE NAV PANEL (mirrors .nav-links, shown below 992px)
+         MOBILE NAV DRAWER
     ============================================================ -->
     <div class="nav-overlay" id="navOverlay"></div>
 
     <nav class="mobile-nav" id="mobileNav" aria-label="Main menu">
-        <form class="mobile-nav-search" action="{{ route('working.ads.search') }}" method="GET">
-            <label for="mobileSearch" class="visually-hidden">Search</label>
-            <input type="text" id="mobileSearch" name="search" placeholder="Search anything…" value="{{ request('search') }}">
-            <button type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
-        </form>
+        <div class="mobile-nav-head">
+            <button type="button" class="mobile-nav-close" id="mobileNavClose" aria-label="Close menu">
+                <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+            <div class="mobile-nav-brand">
+                <div class="brand-icon"><i class="fas fa-briefcase"></i></div>
+                <div>
+                    <strong>WorkHub</strong>
+                    <span>Working member</span>
+                </div>
+            </div>
+            <div class="mobile-nav-user">
+                <div class="avatar">
+                    @if(Auth::user()->avatar_url)
+                        <img src="{{ Auth::user()->avatar_url }}" alt="{{ Auth::user()->name }}">
+                    @else
+                        {{ Auth::user()->initials }}
+                    @endif
+                </div>
+                <div class="meta">
+                    <strong>{{ Auth::user()->name }}</strong>
+                    <small>{{ Auth::user()->email }}</small>
+                </div>
+            </div>
+        </div>
 
-        <a href="{{ route('working.pages.index') }}"
-           class="nav-link-item {{ request()->routeIs('working.pages.index') ? 'active' : '' }}">
-            <i class="fas fa-home" aria-hidden="true"></i> Pages
-        </a>
-        <a href="{{ route('working.dashboard') }}"
-           class="nav-link-item {{ request()->routeIs('working.dashboard') ? 'active' : '' }}">
-            <x-icon-dashboard aria-hidden="true" /> Dashboard
-        </a>
-        <a href="{{ route('working.ads.index') }}"
-           class="nav-link-item {{ request()->routeIs('working.ads.*') && ! request()->routeIs('working.ads.saved') ? 'active' : '' }}">
-            <i class="fas fa-bullhorn" aria-hidden="true"></i> Ads &amp; Content
-        </a>
-        <a href="{{ route('working.events.index') }}"
-           class="nav-link-item {{ request()->routeIs('working.events.*') ? 'active' : '' }}">
-            <i class="fas fa-calendar-alt" aria-hidden="true"></i> Events
-        </a>
-        <a href="{{ route('working.ads.saved') }}"
-           class="nav-link-item {{ request()->routeIs('working.ads.saved') ? 'active' : '' }}">
-            <i class="fas fa-bookmark" aria-hidden="true"></i> Saved
-        </a>
-        <a href="{{ route('working.chat') }}"
-           class="nav-link-item {{ request()->routeIs('working.chat') ? 'active' : '' }}">
-            <x-icon-message aria-hidden="true" /> Messages
-        </a>
-        <a href="{{ route('working.notifications') }}"
-           class="nav-link-item {{ request()->routeIs('working.notifications') ? 'active' : '' }}">
-            <i class="fas fa-bell" aria-hidden="true"></i> Notifications
-        </a>
-        <a href="{{ route('working.profile') }}"
-           class="nav-link-item {{ request()->routeIs('working.profile') ? 'active' : '' }}">
-            <x-icon-profile aria-hidden="true" /> My Profile
-        </a>
+        <div class="mobile-nav-body">
+            <form class="mobile-nav-search" action="{{ route('working.ads.search') }}" method="GET">
+                <label for="mobileSearch" class="visually-hidden">Search</label>
+                <input type="text" id="mobileSearch" name="search" placeholder="Search ads & content…" value="{{ request('search') }}">
+                <button type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
+            </form>
+
+            <div class="mobile-nav-label">Navigate</div>
+
+            <a href="{{ route('working.pages.index') }}"
+               class="nav-link-item {{ request()->routeIs('working.pages.index') ? 'active' : '' }}">
+                <span class="mn-ico"><i class="fas fa-home" aria-hidden="true"></i></span>
+                Pages
+            </a>
+            <a href="{{ route('working.dashboard') }}"
+               class="nav-link-item {{ request()->routeIs('working.dashboard') ? 'active' : '' }}">
+                <span class="mn-ico"><x-icon-dashboard aria-hidden="true" /></span>
+                Dashboard
+            </a>
+            <a href="{{ route('working.feed') }}"
+               class="nav-link-item {{ request()->routeIs('working.feed') ? 'active' : '' }}">
+                <span class="mn-ico"><i class="fas fa-stream" aria-hidden="true"></i></span>
+                Feed
+            </a>
+            <a href="{{ route('working.ads.index') }}"
+               class="nav-link-item {{ request()->routeIs('working.ads.*') && ! request()->routeIs('working.ads.saved') ? 'active' : '' }}">
+                <span class="mn-ico"><i class="fas fa-bullhorn" aria-hidden="true"></i></span>
+                Ads &amp; Content
+            </a>
+            <a href="{{ route('working.events.index') }}"
+               class="nav-link-item {{ request()->routeIs('working.events.*') ? 'active' : '' }}">
+                <span class="mn-ico"><i class="fas fa-calendar-alt" aria-hidden="true"></i></span>
+                Events
+            </a>
+            <a href="{{ route('working.ads.saved') }}"
+               class="nav-link-item {{ request()->routeIs('working.ads.saved') ? 'active' : '' }}">
+                <span class="mn-ico"><i class="fas fa-bookmark" aria-hidden="true"></i></span>
+                Saved
+            </a>
+
+            <div class="mobile-nav-label">Inbox</div>
+
+            <a href="{{ route('working.chat') }}"
+               class="nav-link-item {{ request()->routeIs('working.chat') ? 'active' : '' }}">
+                <span class="mn-ico"><x-icon-message aria-hidden="true" /></span>
+                Messages
+                @if($totalUnreadMessages > 0)
+                    <span style="margin-left:auto;background:var(--accent);color:#fff;font-size:0.68rem;font-weight:700;padding:0.15rem 0.45rem;border-radius:999px;">{{ $totalUnreadMessages > 99 ? '99+' : $totalUnreadMessages }}</span>
+                @endif
+            </a>
+            <a href="{{ route('working.notifications') }}"
+               class="nav-link-item {{ request()->routeIs('working.notifications') ? 'active' : '' }}">
+                <span class="mn-ico"><i class="fas fa-bell" aria-hidden="true"></i></span>
+                Notifications
+                @if($unreadCount > 0)
+                    <span style="margin-left:auto;background:var(--accent);color:#fff;font-size:0.68rem;font-weight:700;padding:0.15rem 0.45rem;border-radius:999px;">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
+                @endif
+            </a>
+        </div>
+
+        <div class="mobile-nav-foot">
+            <a href="{{ route('working.profile') }}"
+               class="nav-link-item {{ request()->routeIs('working.profile') ? 'active' : '' }}">
+                <span class="mn-ico"><x-icon-profile aria-hidden="true" /></span>
+                My Profile
+            </a>
+            <a href="{{ route('account.profile') }}" class="nav-link-item">
+                <span class="mn-ico"><i class="fas fa-cog" aria-hidden="true"></i></span>
+                Settings
+            </a>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="nav-link-item danger" style="width:100%;background:none;border:none;text-align:left;cursor:pointer;">
+                    <span class="mn-ico"><i class="fas fa-sign-out-alt" aria-hidden="true"></i></span>
+                    Sign Out
+                </button>
+            </form>
+        </div>
     </nav>
 
     <!-- ============================================================
@@ -1847,13 +2202,14 @@
         const navToggle  = document.getElementById('navToggle');
         const mobileNav  = document.getElementById('mobileNav');
         const navOverlay = document.getElementById('navOverlay');
+        const mobileNavClose = document.getElementById('mobileNavClose');
 
         function openNav() {
             mobileNav?.classList.add('open');
             navOverlay?.classList.add('open');
+            navToggle?.classList.add('is-open');
             navToggle?.setAttribute('aria-expanded', 'true');
             navToggle?.setAttribute('aria-label', 'Close menu');
-            navToggle?.querySelector('i')?.classList.replace('fa-bars', 'fa-times');
             document.body.style.overflow = 'hidden';
         }
 
@@ -1861,9 +2217,9 @@
             if (!mobileNav?.classList.contains('open')) return;
             mobileNav.classList.remove('open');
             navOverlay?.classList.remove('open');
+            navToggle?.classList.remove('is-open');
             navToggle?.setAttribute('aria-expanded', 'false');
             navToggle?.setAttribute('aria-label', 'Open menu');
-            navToggle?.querySelector('i')?.classList.replace('fa-times', 'fa-bars');
             document.body.style.overflow = '';
         }
 
@@ -1872,13 +2228,13 @@
         });
 
         navOverlay?.addEventListener('click', closeNav);
+        mobileNavClose?.addEventListener('click', closeNav);
         mobileNav?.querySelectorAll('a').forEach(link => link.addEventListener('click', closeNav));
 
         document.addEventListener('keydown', e => {
             if (e.key === 'Escape') closeNav();
         });
 
-        /* Rotating the phone into landscape must not strand an open panel. */
         window.addEventListener('resize', () => {
             if (window.innerWidth >= 992) closeNav();
         });

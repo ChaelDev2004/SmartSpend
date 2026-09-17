@@ -3,9 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Content;
+use App\Models\ContentComment;
+use App\Models\ContentLike;
+use App\Models\Document;
+use App\Models\DocumentComment;
+use App\Models\DocumentLike;
 use App\Models\Event;
+use App\Models\EventComment;
+use App\Models\EventLike;
 use App\Models\User;
 use App\Models\Notification;
+use App\Services\ContentEngagementService;
+use App\Services\DocumentEngagementService;
+use App\Services\EventEngagementService;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -90,7 +100,9 @@ class FranchisingAdminController extends Controller
      */
     public function contentIndex(Request $request)
     {
-        $query = Content::with('user')->latest();
+        $query = Content::with('user')
+            ->withCount(['likes', 'comments'])
+            ->latest();
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -113,12 +125,170 @@ class FranchisingAdminController extends Controller
     }
 
     /**
-     * Show single content with approval options
+     * Show single content with approval options and engagement moderation.
      */
-    public function showContent(Content $content)
+    public function showContent(Content $content, ContentEngagementService $engagement)
     {
-        $content->load('user');
-        return view('franchisingAdmin.content.show', compact('content'));
+        $content->load([
+            'user',
+            'likes' => fn ($q) => $q->with('user')->latest(),
+            'comments' => fn ($q) => $q->with('user')->latest(),
+        ]);
+
+        $admin = Auth::user();
+        $likers = $engagement->likers($content);
+        $comments = $engagement->comments($content, $admin);
+        $summary = $engagement->summary($content, $admin);
+
+        return view('franchisingAdmin.content.show', compact(
+            'content',
+            'likers',
+            'comments',
+            'summary'
+        ));
+    }
+
+    /** @see showContent */
+    public function show(Content $content, ContentEngagementService $engagement)
+    {
+        return $this->showContent($content, $engagement);
+    }
+
+    public function destroyContentComment(ContentComment $comment, ContentEngagementService $engagement)
+    {
+        $content = $comment->content;
+        $engagement->destroyComment(Auth::user(), $comment);
+
+        return back()->with('success', 'Comment removed.');
+    }
+
+    public function destroyContentLike(ContentLike $like, ContentEngagementService $engagement)
+    {
+        $engagement->destroyLike(Auth::user(), $like);
+
+        return back()->with('success', 'Like removed.');
+    }
+
+    public function destroyEventComment(EventComment $comment, EventEngagementService $engagement)
+    {
+        $engagement->destroyComment(Auth::user(), $comment);
+
+        return back()->with('success', 'Comment removed.');
+    }
+
+    public function destroyEventLike(EventLike $like, EventEngagementService $engagement)
+    {
+        $engagement->destroyLike(Auth::user(), $like);
+
+        return back()->with('success', 'Like removed.');
+    }
+
+    public function destroyDocumentComment(DocumentComment $comment, DocumentEngagementService $engagement)
+    {
+        $engagement->destroyComment(Auth::user(), $comment);
+
+        return back()->with('success', 'Comment removed.');
+    }
+
+    public function destroyDocumentLike(DocumentLike $like, DocumentEngagementService $engagement)
+    {
+        $engagement->destroyLike(Auth::user(), $like);
+
+        return back()->with('success', 'Like removed.');
+    }
+
+    public function engagementIndex(Request $request)
+    {
+        $tab = $request->get('tab', 'contents');
+        if (! in_array($tab, ['contents', 'events', 'documents'], true)) {
+            $tab = 'contents';
+        }
+
+        $contents = Content::with('user')
+            ->withCount(['likes', 'comments'])
+            ->latest()
+            ->paginate(12, ['*'], 'contents_page')
+            ->withQueryString();
+
+        $events = Event::with('creator')
+            ->withCount(['likes', 'comments'])
+            ->latest()
+            ->paginate(12, ['*'], 'events_page')
+            ->withQueryString();
+
+        $documents = Document::with('uploader')
+            ->withCount(['likes', 'comments'])
+            ->latest()
+            ->paginate(12, ['*'], 'documents_page')
+            ->withQueryString();
+
+        $stats = [
+            'contents' => [
+                'likes' => ContentLike::count(),
+                'comments' => ContentComment::count(),
+                'items' => Content::count(),
+            ],
+            'events' => [
+                'likes' => EventLike::count(),
+                'comments' => EventComment::count(),
+                'items' => Event::count(),
+            ],
+            'documents' => [
+                'likes' => DocumentLike::count(),
+                'comments' => DocumentComment::count(),
+                'items' => Document::count(),
+            ],
+        ];
+
+        return view('franchisingAdmin.engagement.index', compact(
+            'tab',
+            'contents',
+            'events',
+            'documents',
+            'stats'
+        ));
+    }
+
+    public function engagementShowEvent(Event $event, EventEngagementService $engagement)
+    {
+        $event->load([
+            'creator',
+            'likes' => fn ($q) => $q->with('user')->latest(),
+            'comments' => fn ($q) => $q->with('user')->latest(),
+        ]);
+
+        $admin = Auth::user();
+        $likers = $engagement->likers($event);
+        $comments = $engagement->comments($event, $admin);
+        $summary = $engagement->summary($event, $admin);
+
+        return view('franchisingAdmin.engagement.event-show', compact(
+            'event',
+            'likers',
+            'comments',
+            'summary'
+        ));
+    }
+
+    public function engagementShowDocument(Document $document, DocumentEngagementService $engagement)
+    {
+        $document->load([
+            'uploader',
+            'likes' => fn ($q) => $q->with('user')->latest(),
+            'comments' => fn ($q) => $q->with('user')->latest(),
+        ]);
+
+        $admin = Auth::user();
+        $likers = $engagement->likers($document);
+        $comments = $engagement->comments($document, $admin);
+        $summary = $engagement->summary($document, $admin);
+
+        return view('franchisingAdmin.engagement.document-show', compact(
+            'document',
+            'likers',
+            'comments',
+            'summary'
+        ));
     }
 
     /**
@@ -170,6 +340,12 @@ class FranchisingAdminController extends Controller
             ->with('success', 'Content approved successfully.');
     }
 
+    /** @see approveContent */
+    public function approve(Request $request, Content $content)
+    {
+        return $this->approveContent($request, $content);
+    }
+
     /**
      * Reject content with reason
      */
@@ -218,6 +394,12 @@ class FranchisingAdminController extends Controller
 
         return redirect()->route('franchisingAdmin.content.index')
             ->with('success', 'Content rejected successfully.');
+    }
+
+    /** @see rejectContent */
+    public function reject(Request $request, Content $content)
+    {
+        return $this->rejectContent($request, $content);
     }
 
     /**
@@ -753,7 +935,23 @@ class FranchisingAdminController extends Controller
      */
     public function notifications()
     {
-        $notifications = NotificationService::getRecent(Auth::id(), 50);
+        $notifications = Notification::where('notifiable_type', User::class)
+            ->where('notifiable_id', Auth::id())
+            ->latest()
+            ->paginate(20)
+            ->through(function ($notification) {
+                $data = is_array($notification->data)
+                    ? $notification->data
+                    : (json_decode($notification->data ?? '', true) ?? []);
+
+                $notification->title = $data['title'] ?? 'Notification';
+                $notification->message = $data['message'] ?? '';
+                $notification->created_at_diff = optional($notification->created_at)->diffForHumans();
+                $notification->is_unread = is_null($notification->read_at);
+
+                return $notification;
+            });
+
         $unreadCount = NotificationService::getUnreadCount(Auth::id());
 
         return view('franchisingAdmin.notifications.index', compact('notifications', 'unreadCount'));
@@ -1028,18 +1226,21 @@ public function profile()
      */
     public function uploadProfileImage(Request $request)
     {
+        // Prefer profile_image; accept legacy "avatar" field from older frontends.
+        if (! $request->hasFile('profile_image') && $request->hasFile('avatar')) {
+            $request->files->set('profile_image', $request->file('avatar'));
+        }
+
         $request->validate([
-            'profile_image' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048'
+            'profile_image' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
         $user = Auth::user();
 
-        // Delete old profile image
         if ($user->profile_image && Storage::disk('public')->exists($user->profile_image)) {
             Storage::disk('public')->delete($user->profile_image);
         }
 
-        // Upload new profile image
         $imagePath = $request->file('profile_image')->store('profile_images', 'public');
         $user->profile_image = $imagePath;
         $user->save();
@@ -1047,7 +1248,7 @@ public function profile()
         return response()->json([
             'success' => true,
             'profile_image_url' => Storage::url($imagePath),
-            'message' => 'Profile image updated successfully'
+            'message' => 'Profile image updated successfully',
         ]);
     }
 

@@ -31,6 +31,8 @@ use App\Http\Controllers\SubAdminContentController;
 use App\Http\Controllers\FranchisingAdminController;
 use App\Http\Controllers\WorkingController;
 use App\Http\Controllers\ContentEngagementController;
+use App\Http\Controllers\EventEngagementController;
+use App\Http\Controllers\DocumentEngagementController;
 use App\Http\Controllers\UserAnnouncementController;
 use App\Http\Controllers\NonWorkingController;
 use App\Http\Controllers\DocumentController;
@@ -161,9 +163,8 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(fun
     Route::get('/users/create', [SuperAdminController::class, 'createUser'])->name('superadmin.add-user');
     Route::post('/users', [SuperAdminController::class, 'storeUser'])->name('superadmin.store-user');
 
-    // Edit user role
+    // Edit user role (form POST is registered below as superadmin.assign-role)
      Route::get('/users/{user}/edit-role', [SuperAdminController::class, 'editRole'])->name('superadmin.edit-role');
-    Route::post('/users/{user}/assign-role', [SuperAdminController::class, 'assignRole'])->name('superadmin.assign-role');
 
     // Archive users
     Route::get('/users-archive', [SuperAdminController::class, 'archivedUsers'])->name('superadmin.users.archive');
@@ -437,7 +438,7 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('sup
     Route::get('/users/{user}/change-password', [SuperAdminController::class, 'showChangePasswordForm'])->name('user.change-password');
     Route::put('/users/{user}/change-password', [SuperAdminController::class, 'changePassword'])->name('user.update-password');
     Route::get('/users/{user}/assign-role', [SuperAdminController::class, 'showAssignRole'])->name('assign-role.form');
-    Route::post('/users/{user}/assign-role', [SuperAdminController::class, 'assignRole'])->name('assign-role.update');
+    Route::post('/users/{user}/assign-role', [SuperAdminController::class, 'assignRole'])->name('assign-role');
 
     Route::get('/notifications', [SuperAdminController::class, 'notifications'])->name('notifications.index');
     Route::get('/notifications/counts', [SuperAdminController::class, 'getNotificationCounts'])->name('notifications.counts');
@@ -825,6 +826,36 @@ Route::middleware(['auth', 'role:franchising_admin'])
         Route::post('/content/{content}/reject', [FranchisingAdminController::class, 'rejectContent'])
             ->name('content.reject');
 
+        Route::delete('/content/comments/{comment}', [FranchisingAdminController::class, 'destroyContentComment'])
+            ->name('content.comments.destroy');
+
+        Route::delete('/content/likes/{like}', [FranchisingAdminController::class, 'destroyContentLike'])
+            ->name('content.likes.destroy');
+
+        Route::delete('/events/comments/{comment}', [FranchisingAdminController::class, 'destroyEventComment'])
+            ->name('events.comments.destroy');
+
+        Route::delete('/events/likes/{like}', [FranchisingAdminController::class, 'destroyEventLike'])
+            ->name('events.likes.destroy');
+
+        Route::delete('/documents/comments/{comment}', [FranchisingAdminController::class, 'destroyDocumentComment'])
+            ->name('documents.comments.destroy');
+
+        Route::delete('/documents/likes/{like}', [FranchisingAdminController::class, 'destroyDocumentLike'])
+            ->name('documents.likes.destroy');
+
+        Route::get('/engagement', [FranchisingAdminController::class, 'engagementIndex'])
+            ->name('engagement.index');
+
+        Route::get('/engagement/events/{event}', [FranchisingAdminController::class, 'engagementShowEvent'])
+            ->name('engagement.events.show');
+
+        Route::get('/engagement/documents/{document}', [FranchisingAdminController::class, 'engagementShowDocument'])
+            ->name('engagement.documents.show');
+
+        Route::get('/engagement/contents/{content}', [FranchisingAdminController::class, 'showContent'])
+            ->name('engagement.contents.show');
+
         Route::post('/content/bulk-approve', [FranchisingAdminController::class, 'bulkApproveContent'])
             ->name('content.bulk.approve');
 
@@ -852,6 +883,9 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
     // Dashboard
     Route::get('/dashboard', [WorkingController::class, 'dashboard'])->name('dashboard');
 
+    // Top-nav browse feed
+    Route::get('/feed', [WorkingController::class, 'feed'])->name('feed');
+
     // Ads/Content
     Route::get('/ads', [WorkingController::class, 'adsIndex'])->name('ads.index');
     Route::get('/ads/search', [WorkingController::class, 'searchAds'])->name('ads.search');
@@ -869,6 +903,9 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
     Route::get('/events/{event}', [WorkingController::class, 'showEvent'])->name('events.show');
     Route::post('/events/{event}/register', [WorkingController::class, 'registerEvent'])->name('events.register');
     Route::get('/my-events', [WorkingController::class, 'myEvents'])->name('events.my-events');
+    Route::post('/events/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('events.like');
+    Route::post('/events/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('events.comments.store');
+    Route::delete('/events/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('events.comments.destroy');
 
     // Profile
     Route::get('/profile', [WorkingController::class, 'profile'])->name('profile');
@@ -1043,6 +1080,9 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
 Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('nonWorking.')->group(function () {
     Route::get('/dashboard', [NonWorkingController::class, 'dashboard'])->name('dashboard');
 
+    // Top-nav browse feed
+    Route::get('/feed', [NonWorkingController::class, 'feed'])->name('feed');
+
     // Content Routes
     Route::get('/content', [NonWorkingController::class, 'contentIndex'])->name('content.index');
     Route::get('/content/{content}', [NonWorkingController::class, 'showContent'])->name('content.show');
@@ -1053,6 +1093,9 @@ Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('no
     // Event Routes
     Route::get('/events', [NonWorkingController::class, 'eventsIndex'])->name('events.index');
     Route::get('/events/{event}', [NonWorkingController::class, 'showEvent'])->name('events.show');
+    Route::post('/events/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('events.like');
+    Route::post('/events/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('events.comments.store');
+    Route::delete('/events/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('events.comments.destroy');
 
     // Profile Routes
     Route::get('/profile', [NonWorkingController::class, 'profile'])->name('profile');
@@ -1073,6 +1116,7 @@ Route::get('/documents', [DocumentController::class, 'index'])->name('documents.
 Route::get('/documents/{document}', [DocumentController::class, 'show'])->name('documents.public.show');
 Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.public.download');
 Route::get('/documents/{document}/view', [DocumentController::class, 'view'])->name('documents.public.view');
+Route::post('/documents/{document}/verify-password', [DocumentController::class, 'verifyPassword'])->name('documents.public.verify-password');
 
 
 
@@ -1230,6 +1274,22 @@ Route::get('/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
 
     });
 
+    Route::middleware(['auth', 'role:cbma_student'])->prefix('student')->name('student.')->group(function () {
+        Route::get('/chat', [ChatController::class, 'StudentIndex'])->name('chat');
+        Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
+
+        Route::prefix('chat')->name('chat.')->group(function () {
+            Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
+            Route::get('/messages/{userId}', [ChatController::class, 'getMessages'])->name('messages');
+            Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages'])->name('group.messages');
+            Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
+            Route::post('/group/create', [ChatController::class, 'createGroup'])->name('group.create');
+            Route::post('/mark-read', [ChatController::class, 'markAsRead'])->name('mark.read');
+            Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage'])->name('delete');
+            Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread');
+        });
+    });
+
 
 
     Route::middleware(['auth', 'role:instructor_admin'])->prefix('instructor')->name('instructor.')->group(function () {
@@ -1275,6 +1335,25 @@ Route::get('/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
         Route::get('/{content}/download', [GuestController::class, 'downloadContent'])->name('download');
     });
 
+    // Events + engagement (authenticated guests)
+    Route::middleware(['auth', 'role:guest'])->group(function () {
+        Route::prefix('events')->name('events.')->group(function () {
+            Route::get('/', [GuestController::class, 'eventsIndex'])->name('index');
+            Route::get('/{event}', [GuestController::class, 'showEvent'])->name('show');
+            Route::post('/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('like');
+            Route::post('/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('comments.store');
+            Route::delete('/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('comments.destroy');
+        });
+
+        Route::post('/contents/{content}/like', [ContentEngagementController::class, 'toggleLike'])->name('contents.like');
+        Route::post('/contents/{content}/comments', [ContentEngagementController::class, 'storeComment'])->name('contents.comments.store');
+        Route::delete('/contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment'])->name('contents.comments.destroy');
+
+        Route::post('/documents/{document}/like', [DocumentEngagementController::class, 'toggleLike'])->name('documents.like');
+        Route::post('/documents/{document}/comments', [DocumentEngagementController::class, 'storeComment'])->name('documents.comments.store');
+        Route::delete('/documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment'])->name('documents.comments.destroy');
+    });
+
     // Notification Routes
     Route::prefix('notifications')->name('notifications.')->group(function () {
         Route::get('/', [GuestController::class, 'notifications'])->name('index');
@@ -1295,6 +1374,12 @@ Route::get('/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
 
 Route::get('/documents/{id}', [DocumentController::class, 'show'])
     ->name('documents.show');
+
+Route::middleware('auth')->group(function () {
+    Route::post('/documents/{document}/like', [DocumentEngagementController::class, 'toggleLike'])->name('documents.like');
+    Route::post('/documents/{document}/comments', [DocumentEngagementController::class, 'storeComment'])->name('documents.comments.store');
+    Route::delete('/documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment'])->name('documents.comments.destroy');
+});
 
 
 // Add this POST route (keep it)
@@ -1334,7 +1419,7 @@ Route::post('/login', function (\Illuminate\Http\Request $request) {
     }
 
     $redirect = match ($user->role) {
-        'guest' => route('welcome'),
+        'guest' => route('guest.dashboard'),
         'instructor_admin' => route('instructor.dashboard'),
         'cbma_student' => route('student.dashboard'),
         'sub_admin' => route('subadmin.franchise.dashboard'),
@@ -1343,9 +1428,50 @@ Route::post('/login', function (\Illuminate\Http\Request $request) {
         'non_working' => route('nonWorking.dashboard'),
         'super_admin' => route('dashboard'),
         'admin' => route('admin.dashboard'),
-        default => route('welcome'),
+        default => route('guest.dashboard'),
     };
 
     return redirect()->intended($redirect)
         ->with('success', 'Welcome back, ' . $user->name . '!');
 })->middleware('guest')->name('login.post');
+
+Route::post('/register', function (\Illuminate\Http\Request $request) {
+    $validated = $request->validate(
+        [
+            'name' => 'required|min:3|max:100',
+            'email' => 'required|email|unique:users,email',
+            'password' => 'required|min:6|confirmed',
+            'terms' => 'accepted',
+        ],
+        [
+            'terms.accepted' => 'You must agree to the Terms and Conditions.',
+            'password.confirmed' => 'Password confirmation does not match.',
+        ]
+    );
+
+    try {
+        $user = \App\Models\User::create([
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'password' => $validated['password'],
+            'role' => 'guest',
+            'status' => 'active',
+            'is_active' => true,
+        ]);
+
+        $user->forceFill(['email_verified_at' => now()])->save();
+    } catch (\Throwable $e) {
+        report($e);
+
+        return back()
+            ->withInput($request->except('password', 'password_confirmation'))
+            ->withErrors(['email' => 'Could not create your account. Please try again.'])
+            ->with('error', 'Could not create your account. Please try again.');
+    }
+
+    auth()->login($user);
+    $request->session()->regenerate();
+
+    return redirect()->route('guest.dashboard')
+        ->with('success', 'Account created successfully. Awaiting role assignment by an administrator.');
+})->middleware('guest')->name('register.post');

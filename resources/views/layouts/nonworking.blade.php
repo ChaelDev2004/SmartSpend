@@ -510,28 +510,28 @@
             border: 2px solid #fff;
         }
 
-        /* Mobile Toggle */
+        /* Mobile Toggle — lives in the top bar on small screens */
         .mobile-toggle {
             display: none;
-            position: fixed;
-            top: 15px;
-            left: 15px;
-            z-index: 1050;
-            width: 45px;
-            height: 45px;
-            border-radius: 50%;
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
             background: var(--nw-ink);
             border: none;
             color: #fff;
-            font-size: 1.2rem;
+            font-size: 1.05rem;
             cursor: pointer;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
         }
 
         /* Content Area */
         .content-area {
             padding: 30px;
             flex: 1;
+            min-width: 0;
         }
 
         /* Alert Messages */
@@ -618,7 +618,7 @@
         @media (max-width: 768px) {
             .sidebar {
                 transform: translateX(-100%);
-                width: var(--sidebar-width) !important;
+                width: min(var(--sidebar-width), 86vw) !important;
             }
 
             .sidebar.active {
@@ -626,7 +626,7 @@
             }
 
             .sidebar.collapsed {
-                width: var(--sidebar-width) !important;
+                width: min(var(--sidebar-width), 86vw) !important;
             }
 
             .sidebar.collapsed .brand-copy,
@@ -659,27 +659,49 @@
             }
 
             .mobile-toggle {
-                display: block;
+                display: inline-flex;
             }
 
             .top-bar {
-                padding: 15px;
-                flex-direction: column;
-                gap: 15px;
-                align-items: flex-start;
+                padding: 12px 14px;
+                flex-direction: row;
+                flex-wrap: wrap;
+                gap: 10px;
+                align-items: center;
             }
 
-            .page-title {
-                font-size: 1.2rem;
+            .top-bar .page-title {
+                flex: 1;
+                min-width: 0;
+                font-size: 1.05rem;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .top-bar .quick-actions {
+                width: 100%;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
             }
 
             .content-area {
-                padding: 15px;
+                padding: 14px 12px 24px;
             }
 
             .collapse-toggle {
                 display: none;
             }
+
+            table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            img { max-width: 100%; height: auto; }
+        }
+
+        @media (max-width: 480px) {
+            .top-bar { padding: 10px 12px; }
+            .page-title { font-size: 0.98rem; }
+            .content-area { padding: 12px 10px 20px; }
         }
 
         /* Loading Spinner */
@@ -731,11 +753,6 @@
             ->count();
         $nwAvatar = $nwUser->avatar_url ?: asset('images/default-avatar.png');
     @endphp
-    <!-- Mobile Menu Toggle -->
-    <button class="mobile-toggle" onclick="toggleMobileSidebar()" aria-label="Toggle Menu">
-        <i class="fas fa-bars"></i>
-    </button>
-
     <!-- Overlay for mobile -->
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
 
@@ -778,6 +795,13 @@
                        href="{{ route('nonWorking.dashboard') }}" data-tip="Dashboard">
                         <span class="nav-ico"><x-icon-dashboard /></span>
                         <span class="nav-label">Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('nonWorking.feed') ? 'active' : '' }}"
+                       href="{{ route('nonWorking.feed') }}" data-tip="Feed">
+                        <span class="nav-ico"><i class="fas fa-stream"></i></span>
+                        <span class="nav-label">Feed</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -853,7 +877,10 @@
     <main class="main-content" id="mainContent">
         <!-- Top Bar -->
         <div class="top-bar">
-            <div>
+            <button class="mobile-toggle" type="button" onclick="toggleMobileSidebar()" aria-label="Toggle Menu">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div style="min-width:0; flex:1;">
                 <h1 class="page-title">
                     <i class="fas fa-{{ $icon ?? 'home' }}"></i>
                     @yield('page-title', 'Dashboard')

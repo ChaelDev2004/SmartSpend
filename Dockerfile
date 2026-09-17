@@ -128,9 +128,9 @@ RUN mkdir -p \
 
 RUN chmod -R 775 storage bootstrap/cache
 
-# Never ship a stale route cache from the build host (case-sensitive class names).
+# Never ship a stale route/config cache from the build host (case-sensitive class names).
 RUN rm -f bootstrap/cache/routes*.php bootstrap/cache/config.php
 
 EXPOSE 8080
 
-CMD php artisan route:clear >/dev/null 2>&1; php artisan serve --host=0.0.0.0 --port=${PORT:-8080}
+CMD php artisan optimize:clear >/dev/null 2>&1; php artisan serve --host=0.0.0.0 --port=${PORT:-8080}

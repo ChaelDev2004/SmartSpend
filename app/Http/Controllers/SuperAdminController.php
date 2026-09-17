@@ -90,12 +90,19 @@ class SuperAdminController extends Controller
             'is_active'   => true,
         ]);
 
-        Mail::to($user->email)->send(new SendUserCredentials($user, $password));
+        try {
+            Mail::to($user->email)->send(new SendUserCredentials($user, $password));
+            $emailStatus = "Login credentials sent to {$user->email}.";
+        } catch (\Throwable $e) {
+            \Log::error('Credential email failed: ' . $e->getMessage());
+            $emailStatus = "Email could not be sent (check MAIL_* settings). Temporary password: {$password}";
+        }
+
         $this->notifySuperAdminAboutNewUser($user, Auth::user());
 
         return redirect()
             ->route('user-management')
-            ->with('success', "User created successfully. Login credentials sent to {$user->email}.");
+            ->with('success', "User created successfully. {$emailStatus}");
     }
 
     /**
@@ -866,10 +873,20 @@ class SuperAdminController extends Controller
             'password' => Hash::make($password),
         ]);
 
-        Mail::to($user->email)->send(new SendUserCredentials($user, $password));
-        $this->notifyUserAboutPasswordChange($user, Auth::user());
+        try {
+            Mail::to($user->email)->send(new SendUserCredentials($user, $password));
+            $this->notifyUserAboutPasswordChange($user, Auth::user());
 
-        return back()->with('success', 'New password sent to user\'s email.');
+            return back()->with('success', 'New password sent to user\'s email.');
+        } catch (\Throwable $e) {
+            \Log::error('Password reset email failed: ' . $e->getMessage());
+            $this->notifyUserAboutPasswordChange($user, Auth::user());
+
+            return back()->with(
+                'warning',
+                "Password was reset but email failed (check MAIL_* settings). Temporary password: {$password}"
+            );
+        }
     }
 
     public function showUser(User $user)

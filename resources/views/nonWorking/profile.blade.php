@@ -13,7 +13,7 @@
             </div>
             <div class="card-body text-center">
                 <img id="profile-preview"
-                     src="{{ Auth::user()->profile_picture ? asset('storage/' . Auth::user()->profile_picture) : 'https://ui-avatars.com/api/?name=' . urlencode(Auth::user()->name) . '&background=3498db&color=fff&size=200' }}"
+                     src="{{ Auth::user()->avatar_url ?: 'https://ui-avatars.com/api/?name=' . urlencode(Auth::user()->name) . '&background=3498db&color=fff&size=200' }}"
                      alt="Profile"
                      class="rounded-circle img-fluid mb-3"
                      style="width: 150px; height: 150px; object-fit: cover;">
@@ -22,7 +22,7 @@
                     <label for="profile_picture" class="btn btn-outline-primary">
                         <i class="fas fa-camera me-1"></i> Change Photo
                     </label>
-                    @if(Auth::user()->profile_picture)
+                    @if(Auth::user()->avatar_url)
                         <button type="button"
                                 class="btn btn-outline-danger remove-photo"
                                 data-bs-toggle="modal"

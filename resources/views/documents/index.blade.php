@@ -168,7 +168,7 @@
                                         <h5 class="modal-title">Enter Password</h5>
                                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                     </div>
-                                    <form action="{{ route('documents.public.verify-password', $document) }}" method="POST">
+                                    <form action="{{ route('nonWorking.documents.public.verify-password', $document) }}" method="POST">
                                         @csrf
                                         <div class="modal-body">
                                             <p class="text-muted">This document is password protected. Please enter the password to access it.</p>
@@ -539,7 +539,7 @@
                                                     <h5 class="modal-title">Enter Password</h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                 </div>
-                                                <form action="{{ route('documents.public.verify-password', $document) }}" method="POST">
+                                                <form action="{{ route('nonWorking.documents.public.verify-password', $document) }}" method="POST">
                                                     @csrf
                                                     <div class="modal-body">
                                                         <p class="text-muted">This document is password protected. Please enter the password to access it.</p>

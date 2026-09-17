@@ -77,4 +77,23 @@ class Event extends Model
                 ->withTimestamps();
 }
 
+    public function likes()
+    {
+        return $this->hasMany(EventLike::class);
+    }
+
+    public function comments()
+    {
+        return $this->hasMany(EventComment::class)->latest();
+    }
+
+    public function isEngageable(): bool
+    {
+        if (! empty($this->cancelled_at)) {
+            return false;
+        }
+
+        return in_array($this->status, [self::STATUS_APPROVED, 'approved'], true);
+    }
+
 }

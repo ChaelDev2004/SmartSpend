@@ -17,6 +17,13 @@ class Register extends Component
     public string $password_confirmation = '';
     public bool $terms = false;
 
+    public function mount(): void
+    {
+        $this->name = (string) old('name', '');
+        $this->email = (string) old('email', '');
+        $this->terms = (bool) old('terms', false);
+    }
+
     protected function rules(): array
     {
         return [
@@ -72,7 +79,7 @@ class Register extends Component
 
         session()->flash('success', 'Account created successfully. Awaiting role assignment by an administrator.');
 
-        return redirect()->route('welcome');
+        return redirect()->route('guest.dashboard');
     }
 
     public function render()

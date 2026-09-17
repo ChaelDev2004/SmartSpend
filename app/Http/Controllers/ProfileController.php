@@ -31,6 +31,14 @@ class ProfileController extends Controller
     public function settings()
     {
         $user = Auth::user();
+
+        // Guests only browse content/events/docs — no profile management.
+        if (($user->role ?? null) === 'guest') {
+            return redirect()
+                ->route('guest.dashboard')
+                ->with('warning', 'Profile settings are unavailable for guest accounts.');
+        }
+
         $user->loadMissing('profile');
 
         return view('account.profile', [
@@ -54,6 +62,12 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         $user = Auth::user();
+
+        if (($user->role ?? null) === 'guest') {
+            return redirect()
+                ->route('guest.dashboard')
+                ->with('warning', 'Profile settings are unavailable for guest accounts.');
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],

@@ -13,6 +13,21 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Linux autoloading is case-sensitive. Stale route/config caches may still
+        // ask for App\Http\Controllers\student\* (lowercase). PHP class names are
+        // case-insensitive once loaded, so preload the canonical classes early.
+        foreach ([
+            \App\Http\Controllers\Student\ActivityController::class,
+            \App\Http\Controllers\Student\StudentActivityController::class,
+            \App\Http\Controllers\Student\StudentClassController::class,
+            \App\Http\Controllers\Student\StudentDashboardController::class,
+            \App\Http\Controllers\Student\SubmissionController::class,
+            \App\Http\Controllers\Instructor\ActivityController::class,
+            \App\Http\Controllers\Instructor\InstructorDashboardController::class,
+            \App\Http\Controllers\Instructor\ProfileController::class,
+        ] as $class) {
+            class_exists($class);
+        }
     }
 
     public function boot()
@@ -54,4 +69,3 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 }
-

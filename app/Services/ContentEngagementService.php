@@ -27,10 +27,19 @@ class ContentEngagementService
         return $this->canView($user, $content);
     }
 
+    public function canModerate(?User $user): bool
+    {
+        return $user && $user->role === 'franchising_admin';
+    }
+
     public function canDeleteComment(?User $user, ContentComment $comment): bool
     {
         if (!$user) {
             return false;
+        }
+
+        if ($this->canModerate($user)) {
+            return true;
         }
 
         $content = $comment->relationLoaded('content') ? $comment->content : $comment->content()->first();
@@ -43,6 +52,60 @@ class ContentEngagementService
         }
 
         return $this->canEngage($user, $content) && (int) $comment->user_id === (int) $user->id;
+    }
+
+    public function canDeleteLike(?User $user, ContentLike $like): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if ($this->canModerate($user)) {
+            return true;
+        }
+
+        return (int) $like->user_id === (int) $user->id;
+    }
+
+    public function destroyLike(User $user, ContentLike $like): array
+    {
+        if (!$like->relationLoaded('content')) {
+            $like->load('content');
+        }
+
+        if (!$this->canDeleteLike($user, $like)) {
+            abort(403, 'You cannot remove this like.');
+        }
+
+        $content = $like->content;
+        $like->delete();
+
+        return $this->summary($content, $user);
+    }
+
+    public function likers(Content $content): Collection
+    {
+        $likes = $content->relationLoaded('likes')
+            ? $content->likes
+            : $content->likes()->with('user')->latest()->get();
+
+        return $likes->map(function (ContentLike $like) {
+            $author = $like->user;
+
+            return [
+                'id' => $like->id,
+                'created_at' => optional($like->created_at)?->toIso8601String(),
+                'created_at_human' => optional($like->created_at)?->diffForHumans(),
+                'user' => [
+                    'id' => $author?->id,
+                    'name' => $author?->name ?? 'Member',
+                    'email' => $author?->email,
+                    'role' => $author?->role_label ?? User::formatRoleLabel($author?->role),
+                    'avatar_url' => $author?->avatar_url,
+                    'initials' => $author?->initials ?? 'M',
+                ],
+            ];
+        });
     }
 
     public function likedBy(?User $user, Content $content): bool
@@ -183,6 +246,8 @@ class ContentEngagementService
             'user' => [
                 'id' => $author?->id,
                 'name' => $author?->name ?? 'Member',
+                'email' => $author?->email,
+                'role' => $author?->role_label ?? User::formatRoleLabel($author?->role),
                 'avatar_url' => $author?->avatar_url,
                 'initials' => $author?->initials ?? 'M',
             ],

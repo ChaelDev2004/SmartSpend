@@ -30,6 +30,8 @@ class UserResource extends JsonResource
             'is_online' => $this->last_login_at ? now()->diffInMinutes($this->last_login_at) < 5 : false,
             'last_active' => $this->last_login_at,
             'unread_count' => $this->unread_count ?? 0,
+            'last_message' => $this->when(isset($this->last_message), $this->last_message),
+            'last_message_time' => $this->when(isset($this->last_message_time), $this->last_message_time),
             'created_at' => $this->created_at,
 
             // Profile Images

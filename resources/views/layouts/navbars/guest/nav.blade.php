@@ -37,17 +37,9 @@
                     <li>
                         <a class="flex items-center px-4 py-2 mr-2 font-normal transition-all lg-max:opacity-0 duration-250 ease-soft-in-out text-size-sm lg:px-2
                             {{ Request::is('static-sign-up') || Request::is('register') ? 'text-white' : 'text-slate-700' }}"
-                            aria-current="page" href="{{ url('dashboard') }}">
+                            aria-current="page" href="{{ auth()->user()->role === 'guest' ? route('guest.dashboard') : url('dashboard') }}">
                             <i class="mr-1 opacity-60"><x-icon-dashboard /></i>
-                            Dashboard
-                        </a>
-                    </li>
-                    <li>
-                        <a class="block px-4 py-2 mr-2 font-normal transition-all lg-max:opacity-0 duration-250 ease-soft-in-out text-size-sm lg:px-2
-                            {{ Request::is('static-sign-up') || Request::is('register') ? 'text-white' : 'text-slate-700' }}"
-                            href="{{ url('profile') }}">
-                            <i class="mr-1 opacity-60"><x-icon-profile /></i>
-                            Profile
+                            {{ auth()->user()->role === 'guest' ? 'Guest hub' : 'Dashboard' }}
                         </a>
                     </li>
                     @endif

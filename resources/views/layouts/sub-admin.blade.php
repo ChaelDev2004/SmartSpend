@@ -581,21 +581,39 @@
         :root { --sbw:0px; --sbwc:0px; }
         #sidebar { transform:translateX(-258px); width:258px!important; }
         #sidebar.show { transform:translateX(0); box-shadow:12px 0 40px rgba(0,0,0,.45); }
-        #main { margin-left:0!important; }
+        #main { margin-left:0!important; padding:16px 12px 28px; }
         #sbToggle { display:flex; }
         .topbar-ctx { display:none; }
         .brand-block { width:auto; border-right:none; padding-right:10px; }
-        /* restore labels on mobile open */
+        #widthBtn { display:none !important; }
+        .brand-name { max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .u-name { display:none !important; }
+        .np { width:min(380px, calc(100vw - 16px)) !important; max-width:calc(100vw - 16px); }
+        .ss-toast { min-width:0; width:min(360px, calc(100vw - 24px)); max-width:calc(100vw - 24px); }
+        .toast-stack { right:12px; left:12px; align-items:stretch; }
         #sidebar.show .nl,
         #sidebar.show .nb,
         #sidebar.show .nst { display:flex!important; }
         #sidebar.show .nav-link { justify-content:flex-start!important; padding:8px 10px!important; }
         #sidebar.show .sb-stats { display:block!important; }
+
+        #sbOverlay {
+            display:none; position:fixed; inset:0;
+            background:rgba(0,0,0,.45); z-index:1035;
+            backdrop-filter:blur(2px);
+        }
+        #sbOverlay.show { display:block; }
     }
     @media (max-width:575.98px) {
-        #main { padding:16px; }
-        .page-title { font-size:1.15rem; }
-        .np { width:320px; }
+        #main { padding:12px 10px 24px; }
+        .page-title { font-size:1.05rem; }
+        .np { width:calc(100vw - 16px); }
+        #topbar { padding:0 10px; gap:6px; }
+        table { display:block; width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        img { max-width:100%; height:auto; }
+    }
+    @media (min-width:992px) {
+        #sbOverlay { display:none !important; }
     }
     </style>
 
@@ -604,6 +622,7 @@
 <body>
 
 <div class="toast-stack" id="toastStack"></div>
+<div id="sbOverlay" aria-hidden="true"></div>
 
 {{-- ══════════════════════════════════════
      TOPBAR
@@ -746,10 +765,10 @@
                 <a href="#" class="user-pill dropdown-toggle" id="userBtn"
                    data-bs-toggle="dropdown" data-bs-auto-close="outside">
                     <div class="u-avatar">
-                        @if(Auth::user()->profile_image)
-                            <img src="{{ asset('storage/'.Auth::user()->profile_image) }}" alt="{{ Auth::user()->name }}">
+                        @if(Auth::user()->avatar_url)
+                            <img src="{{ Auth::user()->avatar_url }}" alt="{{ Auth::user()->name }}">
                         @else
-                            {{ strtoupper(substr(Auth::user()->name,0,1)) }}
+                            {{ Auth::user()->initials }}
                         @endif
                     </div>
                     <span class="u-name d-none d-md-block">{{ Auth::user()->name }}</span>
@@ -760,10 +779,10 @@
                     <li>
                         <div style="padding:12px 14px 10px; border-bottom:1px solid var(--bdr); display:flex; align-items:center; gap:10px;">
                             <div class="av-lg">
-                                @if(Auth::user()->profile_image)
-                                    <img src="{{ asset('storage/'.Auth::user()->profile_image) }}" alt="{{ Auth::user()->name }}">
+                                @if(Auth::user()->avatar_url)
+                                    <img src="{{ Auth::user()->avatar_url }}" alt="{{ Auth::user()->name }}">
                                 @else
-                                    {{ strtoupper(substr(Auth::user()->name,0,1)) }}
+                                    {{ Auth::user()->initials }}
                                 @endif
                             </div>
                             <div>
@@ -1058,15 +1077,26 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /* ── Mobile sidebar ── */
+    const sb = document.getElementById('sidebar');
+    const sbOverlay = document.getElementById('sbOverlay');
+    const closeMobileSb = () => {
+        sb?.classList.remove('show');
+        sbOverlay?.classList.remove('show');
+    };
     document.getElementById('sbToggle').addEventListener('click', function () {
-        document.getElementById('sidebar').classList.toggle('show');
+        const open = sb.classList.toggle('show');
+        sbOverlay?.classList.toggle('show', open);
     });
+    sbOverlay?.addEventListener('click', closeMobileSb);
     document.addEventListener('click', function (e) {
         if (window.innerWidth < 992 &&
             !e.target.closest('#sidebar') &&
             !e.target.closest('#sbToggle')) {
-            document.getElementById('sidebar').classList.remove('show');
+            closeMobileSb();
         }
+    });
+    window.addEventListener('resize', () => {
+        if (window.innerWidth >= 992) closeMobileSb();
     });
 });
 

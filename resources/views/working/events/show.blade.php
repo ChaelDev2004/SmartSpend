@@ -299,6 +299,11 @@
                 </div>
             </div>
 
+            <div class="wes-section">
+                <h5>Engagement</h5>
+                <x-event-engagement :event="$event" />
+            </div>
+
             <!-- Details -->
             <div class="wes-section">
                 <h5>Details</h5>

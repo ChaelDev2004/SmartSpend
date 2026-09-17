@@ -219,13 +219,13 @@
             <div class="user-info">
               <!-- User Avatar -->
               <div class="user-avatar">
-                @if(auth()->user()->profile_image)
-                  <img src="{{ asset('storage/' . auth()->user()->profile_image) }}"
+                @if(auth()->user()->avatar_url)
+                  <img src="{{ auth()->user()->avatar_url }}"
                        alt="{{ auth()->user()->name }}"
                        class="avatar-image">
                 @else
                   <div class="avatar-fallback">
-                    {{ substr(auth()->user()->name, 0, 1) }}
+                    {{ auth()->user()->initials }}
                   </div>
                 @endif
               </div>
@@ -243,13 +243,13 @@
             <li class="dropdown-header">
               <div class="profile-info">
                 <div class="profile-avatar">
-                  @if(auth()->user()->profile_image)
-                    <img src="{{ asset('storage/' . auth()->user()->profile_image) }}"
+                  @if(auth()->user()->avatar_url)
+                    <img src="{{ auth()->user()->avatar_url }}"
                          alt="{{ auth()->user()->name }}"
                          class="profile-image">
                   @else
                     <div class="profile-fallback">
-                      {{ substr(auth()->user()->name, 0, 1) }}
+                      {{ auth()->user()->initials }}
                     </div>
                   @endif
                 </div>

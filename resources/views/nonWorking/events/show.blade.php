@@ -77,6 +77,11 @@
                     </div>
                 </div>
 
+                <div class="mb-4">
+                    <h5 class="text-muted mb-3">Engagement</h5>
+                    <x-event-engagement :event="$event" />
+                </div>
+
                 <hr>
 
                 <!-- Event Metadata -->
