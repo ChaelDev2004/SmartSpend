@@ -61,8 +61,17 @@ RUN composer install \
     --no-dev \
     --no-interaction \
     --prefer-dist \
-    --optimize-autoloader \
-    --no-scripts
+    --no-scripts \
+    --no-autoloader
+
+# App sources must exist before generating the classmap (PSR-4 / case-sensitive paths).
+COPY app ./app
+COPY bootstrap ./bootstrap
+COPY config ./config
+COPY database ./database
+COPY routes ./routes
+
+RUN composer dump-autoload --optimize --no-dev --classmap-authoritative
 
 
 # ============================================
