@@ -255,14 +255,18 @@
             <h2>Sign up</h2>
             <p class="sub">Fill in your details to get started.</p>
 
-            <form wire:submit="register">
+            @if ($errors->any())
+                <div class="auth-error" style="margin-bottom:14px;" role="alert">{{ $errors->first() }}</div>
+            @endif
+
+            <form wire:submit.prevent="register">
                 <div class="auth-field">
                     <label for="reg-name">Full name</label>
                     <input
                         id="reg-name"
                         type="text"
                         class="auth-input @error('name') is-invalid @enderror"
-                        wire:model.blur="name"
+                        wire:model="name"
                         placeholder="Jane Doe"
                         autocomplete="name"
                         required
@@ -277,7 +281,7 @@
                         id="reg-email"
                         type="email"
                         class="auth-input @error('email') is-invalid @enderror"
-                        wire:model.blur="email"
+                        wire:model="email"
                         placeholder="you@example.com"
                         autocomplete="email"
                         required
@@ -291,7 +295,7 @@
                         id="reg-password"
                         type="password"
                         class="auth-input @error('password') is-invalid @enderror"
-                        wire:model.blur="password"
+                        wire:model="password"
                         placeholder="At least 6 characters"
                         autocomplete="new-password"
                         required
@@ -305,7 +309,7 @@
                         id="reg-password-confirm"
                         type="password"
                         class="auth-input @error('password_confirmation') is-invalid @enderror"
-                        wire:model.blur="password_confirmation"
+                        wire:model="password_confirmation"
                         placeholder="Repeat password"
                         autocomplete="new-password"
                         required
@@ -318,7 +322,7 @@
                 </label>
                 @error('terms') <div class="auth-error" style="margin-top:-8px;margin-bottom:12px;">{{ $message }}</div> @enderror
 
-                <button type="submit" class="auth-btn" wire:loading.attr="disabled">
+                <button type="submit" class="auth-btn" wire:loading.attr="disabled" wire:target="register">
                     <span wire:loading.remove wire:target="register">Create account</span>
                     <span wire:loading wire:target="register">Creating account...</span>
                 </button>

@@ -50,9 +50,10 @@
     @endauth
 
     @guest
-        @if (in_array(request()->route()->getName(), ['login', 'register', 'forgot-password', 'reset-password'], true))
+        @php($routeName = optional(request()->route())->getName())
+        @if (in_array($routeName, ['login', 'register', 'forgot-password', 'reset-password', 'login.post'], true) || request()->is('livewire/*'))
             {{ $slot }}
-        @elseif (in_array(request()->route()->getName(),['static-sign-up', 'register']))
+        @elseif (in_array($routeName, ['static-sign-up'], true))
             <div class="flex flex-wrap -mx-3">
                 <div class="w-full max-w-full px-3 flex-0">
                     @include('layouts.navbars.guest.nav')
@@ -60,7 +61,7 @@
             </div>
             {{ $slot }}
             @include('layouts.footers.guest.footer')
-        @elseif (in_array(request()->route()->getName(),['static-sign-in', 'login', 'forgot-password', 'reset-password']))
+        @elseif (in_array($routeName, ['static-sign-in'], true))
             <div class="container sticky top-0 z-sticky">
                 <div class="flex flex-wrap -mx-3">
                     <div class="w-full max-w-full px-3 flex-0">

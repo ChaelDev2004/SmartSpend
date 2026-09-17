@@ -3,9 +3,12 @@
 namespace App\Http\Livewire\Auth;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
 use Livewire\Component;
 
+#[Layout('layouts.app')]
 class Register extends Component
 {
     public string $name = '';
@@ -34,29 +37,37 @@ class Register extends Component
 
     public function register()
     {
+        $this->resetErrorBag();
+
         try {
             $this->validate();
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $first = collect($e->errors())->flatten()->first() ?? 'Please check the form and try again.';
-            $this->dispatch('swal', [
-                'icon' => 'error',
-                'title' => 'Sign up failed',
-                'text' => $first,
-            ]);
+            $this->dispatch('swal', icon: 'error', title: 'Sign up failed', text: $first, showConfirmButton: true);
             throw $e;
         }
 
-        $user = User::create([
-            'name' => $this->name,
-            'email' => $this->email,
-            'password' => Hash::make($this->password),
-            'role' => 'guest',
-            'status' => 'active',
-            'is_active' => true,
-            'email_verified_at' => now(),
-        ]);
+        try {
+            // Plain password — User model casts password with "hashed"
+            $user = User::create([
+                'name' => trim($this->name),
+                'email' => strtolower(trim($this->email)),
+                'password' => $this->password,
+                'role' => 'guest',
+                'status' => 'active',
+                'is_active' => true,
+            ]);
 
-        auth()->login($user);
+            $user->forceFill(['email_verified_at' => now()])->save();
+        } catch (\Throwable $e) {
+            report($e);
+            $message = 'Could not create your account. Please try again.';
+            $this->addError('email', $message);
+            $this->dispatch('swal', icon: 'error', title: 'Sign up failed', text: $message, showConfirmButton: true);
+            return;
+        }
+
+        Auth::login($user);
         request()->session()->regenerate();
 
         session()->flash('success', 'Account created successfully. Awaiting role assignment by an administrator.');
