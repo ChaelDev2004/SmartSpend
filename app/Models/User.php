@@ -437,17 +437,11 @@ public function chatGroups()
             return null;
         }
 
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return $path;
+        if (! \App\Support\FilePreview::exists($path)) {
+            return null;
         }
 
-        $path = ltrim($path, '/');
-
-        if (str_starts_with($path, 'storage/')) {
-            return asset($path);
-        }
-
-        return asset('storage/' . $path);
+        return \App\Support\FilePreview::storageUrl($path);
     }
 
     /**

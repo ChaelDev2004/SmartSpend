@@ -56,8 +56,8 @@ class Event extends Model
     }
     public function getImageUrlAttribute()
     {
-        if ($this->image) {
-            return asset('storage/' . $this->image);
+        if ($this->image && \App\Support\FilePreview::exists($this->image)) {
+            return \App\Support\FilePreview::storageUrl($this->image);
         }
 
         return null;

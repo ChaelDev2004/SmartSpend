@@ -39,8 +39,8 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            // Root-relative so images keep working even if APP_URL is wrong.
-            'url' => '/storage',
+            // Served by StorageFileController at /media/{path}.
+            'url' => '/media',
             'visibility' => 'public',
             'throw' => false,
         ],

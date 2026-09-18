@@ -122,11 +122,11 @@
                         <tr class="hover:bg-gray-50 transition-colors">
                             <td class="px-6 py-4">
                                 <div class="flex items-center">
-                                @if($content->file_path && $content->type === 'image')
+                                @if($content->file_path && $content->type === 'image' && \App\Support\FilePreview::exists($content->file_path))
     <div class="flex-shrink-0 h-10 w-10 mr-3">
         <img
             class="h-10 w-10 rounded-lg object-cover"
-            src="{{ asset('storage/' . $content->file_path) }}"
+            src="{{ \App\Support\FilePreview::storageUrl($content->file_path) }}"
             alt="{{ $content->title }}"
             loading="lazy"
         >

@@ -27,17 +27,17 @@ public function toArray($request)
 
         // ✅ FIXED IMAGE URL
         'image_url' => $this->file_path
-            ? asset('storage/' . $this->file_path)
+            ? \App\Support\FilePreview::storageUrl($this->file_path)
             : null,
 
         // ✅ VIDEO URL (if type = video)
         'video_url' => $this->type === 'video' && $this->file_path
-            ? asset('storage/' . $this->file_path)
+            ? \App\Support\FilePreview::storageUrl($this->file_path)
             : null,
 
         // ✅ MULTIPLE IMAGES SUPPORT
         'images' => $this->images
-            ? array_map(fn($img) => asset('storage/' . $img), (array) $this->images)
+            ? array_map(fn($img) => \App\Support\FilePreview::storageUrl($img), (array) $this->images)
             : [],
 
         'view_count' => $this->view_count,

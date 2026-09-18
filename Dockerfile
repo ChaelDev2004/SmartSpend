@@ -142,7 +142,9 @@ EXPOSE 8080
 # Start Laravel
 # ============================================
 # Recreate the public/storage -> storage/app/public link every boot.
-# Without this link, uploaded images 404 in the content viewer.
+# Without this link, older /storage/... URLs 404. New URLs use /media/...
+# IMPORTANT: uploaded files live in storage/app/public. On Railway/Docker
+# that folder is wiped on every redeploy unless you attach a persistent volume.
 CMD php artisan optimize:clear && \
     rm -rf public/storage && \
     php artisan storage:link && \

@@ -43,6 +43,22 @@ use App\Http\Controllers\Instructor\ProfileController as InstructorProfileContro
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\GuestController;
+use App\Http\Controllers\StorageFileController;
+
+/*
+|--------------------------------------------------------------------------
+| Public uploaded files (works even when public/storage symlink is broken)
+|--------------------------------------------------------------------------
+*/
+Route::get('/media/{path}', [StorageFileController::class, 'show'])
+    ->where('path', '.*')
+    ->name('media.show');
+
+// Fallback for older /storage/... links when the symlink cannot serve the file.
+Route::get('/storage/{path}', [StorageFileController::class, 'show'])
+    ->where('path', '.*')
+    ->name('storage.show');
+
 /*
 |--------------------------------------------------------------------------
 | Web Routes

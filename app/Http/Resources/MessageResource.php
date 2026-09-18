@@ -13,7 +13,7 @@ class MessageResource extends JsonResource
             'id' => $this->id,
             'message' => $this->message,
             'type' => $this->type,
-            'file_path' => $this->file_path ? asset('storage/' . $this->file_path) : null,
+            'file_path' => $this->file_path ? \App\Support\FilePreview::storageUrl($this->file_path) : null,
             'file_name' => $this->file_name ?: ($this->file_path ? basename($this->file_path) : null),
             'file_size' => $this->file_size,
             'is_read' => (bool) $this->is_read,
@@ -26,7 +26,7 @@ class MessageResource extends JsonResource
                     'name' => $this->sender->name,
                     'role' => $this->sender->role,
                     'role_display' => \App\Services\ChatService::getRoleDisplayName($this->sender->role),
-                    'profile_image' => $this->sender->profile_image ? asset('storage/' . $this->sender->profile_image) : null
+                    'profile_image' => $this->sender->avatar_url
                 ];
             }),
             'receiver' => $this->whenLoaded('receiver', function() {

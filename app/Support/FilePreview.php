@@ -110,19 +110,58 @@ class FilePreview
             return '';
         }
 
-        // Already a full or root-relative URL.
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, '/storage/')) {
+        // Already an absolute URL — leave as-is.
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
             return $path;
         }
 
-        // Paths sometimes stored as "storage/..." without a leading slash.
+        // Normalize older /storage/... or storage/... links to /media/...
+        if (str_starts_with($path, '/storage/')) {
+            return '/media/'.ltrim(substr($path, strlen('/storage/')), '/');
+        }
+        if (str_starts_with($path, '/media/')) {
+            return $path;
+        }
         if (str_starts_with($path, 'storage/')) {
+            return '/media/'.substr($path, strlen('storage/'));
+        }
+        if (str_starts_with($path, 'media/')) {
             return '/'.$path;
         }
 
-        // Always use a root-relative URL so a wrong APP_URL (e.g. localhost in
-        // production) does not break <img src> in the content viewer.
-        return '/storage/'.ltrim($path, '/');
+        // Served by StorageFileController (does not depend on public/storage symlink).
+        return '/media/'.ltrim($path, '/');
+    }
+
+    public static function storagePath(?string $path): string
+    {
+        $path = trim((string) $path);
+        if ($path === '') {
+            return '';
+        }
+
+        foreach (['/storage/', '/media/', 'storage/', 'media/'] as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                return ltrim(substr($path, strlen($prefix)), '/');
+            }
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            $parsed = parse_url($path, PHP_URL_PATH) ?: '';
+            return static::storagePath($parsed);
+        }
+
+        return ltrim($path, '/');
+    }
+
+    public static function exists(?string $path): bool
+    {
+        $relative = static::storagePath($path);
+        if ($relative === '' || str_starts_with((string) $path, 'http://') || str_starts_with((string) $path, 'https://')) {
+            return $relative !== '' || str_starts_with((string) $path, 'http');
+        }
+
+        return Storage::disk('public')->exists($relative);
     }
 
     public static function fromStorage(?string $path, ?string $name = null, ?string $type = null, ?string $view = null, ?string $download = null): ?array
@@ -132,10 +171,16 @@ class FilePreview
             return null;
         }
 
+        // Do not render a broken <img> when the file is gone from disk
+        // (common after Docker/Railway redeploys wipe ephemeral storage).
+        if ($view === null && ! static::exists($path)) {
+            return null;
+        }
+
         $url = $view ?: static::storageUrl($path);
 
         return static::item([
-            'name' => $name ?: basename($path),
+            'name' => $name ?: basename(static::storagePath($path) ?: $path),
             'type' => $type ?: '',
             'view' => $url,
             'download' => $download ?: $url,
