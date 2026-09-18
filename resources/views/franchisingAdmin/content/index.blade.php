@@ -196,7 +196,7 @@
                                 </span>
                                 @if($content->approved_at && $content->status == 'approved')
                                     <div class="text-xs text-gray-500 mt-1">
-                                        Approved: {{ $content->approved_at->format('M d') }}
+                                        Approved: {{ \Illuminate\Support\Carbon::parse($content->approved_at)->format('M d') }}
                                     </div>
                                 @endif
                             </td>
