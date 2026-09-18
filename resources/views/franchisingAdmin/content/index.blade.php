@@ -122,13 +122,16 @@
                         <tr class="hover:bg-gray-50 transition-colors">
                             <td class="px-6 py-4">
                                 <div class="flex items-center">
-                                    @if($content->image)
-                                        <div class="flex-shrink-0 h-10 w-10 mr-3">
-                                            <img class="h-10 w-10 rounded-lg object-cover"
-                                                 src="{{ asset('storage/' . $content->image) }}"
-                                                 alt="{{ $content->title }}">
-                                        </div>
-                                    @endif
+                                @if($content->file_path && $content->type === 'image')
+    <div class="flex-shrink-0 h-10 w-10 mr-3">
+        <img
+            class="h-10 w-10 rounded-lg object-cover"
+            src="{{ asset('storage/' . $content->file_path) }}"
+            alt="{{ $content->title }}"
+            loading="lazy"
+        >
+    </div>
+@endif
                                     <div>
                                         <div class="font-medium text-gray-900">
                                             <a href="{{ route('franchising.content.show', $content) }}"
@@ -137,8 +140,8 @@
                                             </a>
                                         </div>
                                         <div class="text-sm text-gray-500 mt-1">
-                                            {{ Str::limit($content->description, 70) }}
-                                        </div>
+    {{ Str::limit(strip_tags($content->body ?? ''), 70) }}
+</div>
                                     </div>
                                 </div>
                             </td>

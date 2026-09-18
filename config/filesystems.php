@@ -39,7 +39,8 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => env('APP_URL').'/storage',
+            // Root-relative so images keep working even if APP_URL is wrong.
+            'url' => '/storage',
             'visibility' => 'public',
             'throw' => false,
         ],

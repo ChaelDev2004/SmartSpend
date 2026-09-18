@@ -115,11 +115,21 @@ RUN echo "=== LOWERCASE STUDENT CHECK ===" && \
 # Laravel storage directories
 # ============================================
 RUN mkdir -p \
+    storage/app/public/contents \
+    storage/app/public/events \
+    storage/app/public/documents \
+    storage/app/public/chat/files \
+    storage/app/public/profiles \
+    storage/app/public/profile_images \
     storage/framework/cache \
     storage/framework/sessions \
     storage/framework/views \
     storage/logs \
     bootstrap/cache
+
+# Do not bake a Windows junction / broken public/storage into the image.
+# The real link is created at container start.
+RUN rm -rf public/storage
 
 RUN chmod -R 775 storage bootstrap/cache
 
@@ -131,6 +141,9 @@ EXPOSE 8080
 # ============================================
 # Start Laravel
 # ============================================
+# Recreate the public/storage -> storage/app/public link every boot.
+# Without this link, uploaded images 404 in the content viewer.
 CMD php artisan optimize:clear && \
+    rm -rf public/storage && \
     php artisan storage:link && \
     php artisan serve --host=0.0.0.0 --port=${PORT:-8080}

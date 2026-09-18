@@ -105,16 +105,24 @@ class FilePreview
 
     public static function storageUrl(?string $path): string
     {
-        $path = ltrim((string) $path, '/');
+        $path = trim((string) $path);
         if ($path === '') {
             return '';
         }
 
+        // Already a full or root-relative URL.
         if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, '/storage/')) {
             return $path;
         }
 
-        return Storage::disk('public')->url($path);
+        // Paths sometimes stored as "storage/..." without a leading slash.
+        if (str_starts_with($path, 'storage/')) {
+            return '/'.$path;
+        }
+
+        // Always use a root-relative URL so a wrong APP_URL (e.g. localhost in
+        // production) does not break <img src> in the content viewer.
+        return '/storage/'.ltrim($path, '/');
     }
 
     public static function fromStorage(?string $path, ?string $name = null, ?string $type = null, ?string $view = null, ?string $download = null): ?array
