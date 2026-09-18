@@ -64,7 +64,7 @@ RUN composer install \
     --no-scripts \
     --no-autoloader
 
-# App sources must exist before generating the classmap (PSR-4 / case-sensitive paths).
+# Copy Laravel source required for Composer autoload generation
 COPY app ./app
 COPY bootstrap ./bootstrap
 COPY config ./config
@@ -73,6 +73,10 @@ COPY routes ./routes
 
 RUN composer dump-autoload --optimize --no-dev
 
+# Verify Linux filesystem + Composer autoload
+RUN echo "=== STUDENT CONTROLLER CHECK ===" && \
+    ls -la app/Http/Controllers/Student/ && \
+    php -r "require 'vendor/autoload.php'; var_dump(class_exists('App\\\\Http\\\\Controllers\\\\Student\\\\StudentDashboardController'));"
 
 # ============================================
 # Stage 3: Laravel production
@@ -109,7 +113,7 @@ RUN docker-php-ext-install -j$(nproc) \
     intl \
     curl
 
-# Install Imagick for BaconQrCode / SimpleQRCode
+# Install Imagick
 RUN pecl install imagick \
     && docker-php-ext-enable imagick
 
@@ -128,9 +132,10 @@ RUN mkdir -p \
 
 RUN chmod -R 775 storage bootstrap/cache
 
-# Never ship a stale route/config cache from the build host (case-sensitive class names).
-RUN rm -f bootstrap/cache/routes*.php bootstrap/cache/config.php
+# Remove ALL generated Laravel cache files
+RUN rm -f bootstrap/cache/*.php
 
 EXPOSE 8080
 
-CMD php artisan optimize:clear >/dev/null 2>&1; php artisan serve --host=0.0.0.0 --port=${PORT:-8080}
+CMD php artisan optimize:clear && \
+    php artisan serve --host=0.0.0.0 --port=${PORT:-8080}
