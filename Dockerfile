@@ -15,75 +15,15 @@ RUN npm run build
 
 
 # ============================================
-# Stage 2: PHP + Composer dependencies
-# ============================================
-FROM php:8.3-cli-bookworm AS composer
-
-WORKDIR /app
-
-RUN apt-get update && apt-get install -y \
-    libpng-dev \
-    libjpeg62-turbo-dev \
-    libfreetype6-dev \
-    libzip-dev \
-    libicu-dev \
-    libonig-dev \
-    libcurl4-openssl-dev \
-    libmagickwand-dev \
-    imagemagick \
-    unzip \
-    git \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN docker-php-ext-configure gd \
-    --with-freetype \
-    --with-jpeg
-
-RUN docker-php-ext-install -j$(nproc) \
-    pdo_mysql \
-    mbstring \
-    zip \
-    gd \
-    bcmath \
-    intl \
-    curl
-
-RUN pecl install imagick \
-    && docker-php-ext-enable imagick
-
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
-COPY composer.json composer.lock ./
-
-RUN composer install \
-    --no-dev \
-    --no-interaction \
-    --prefer-dist \
-    --no-scripts \
-    --no-autoloader
-
-# Copy Laravel source required for Composer autoload generation
-COPY app ./app
-COPY bootstrap ./bootstrap
-COPY config ./config
-COPY database ./database
-COPY routes ./routes
-
-RUN composer dump-autoload --optimize --no-dev
-
-# Verify Linux filesystem + Composer autoload
-RUN echo "=== STUDENT CONTROLLER CHECK ===" && \
-    ls -la app/Http/Controllers/Student/ && \
-    php -r "require 'vendor/autoload.php'; var_dump(class_exists('App\\Http\\Controllers\\Student\\StudentDashboardController'));"
-
-# ============================================
-# Stage 3: Laravel production
+# Stage 2: Laravel production
 # ============================================
 FROM php:8.3-cli-bookworm
 
 WORKDIR /var/www/html
 
+# ============================================
+# System dependencies
+# ============================================
 RUN apt-get update && apt-get install -y \
     libpng-dev \
     libjpeg62-turbo-dev \
@@ -99,6 +39,9 @@ RUN apt-get update && apt-get install -y \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
+# ============================================
+# PHP extensions
+# ============================================
 RUN docker-php-ext-configure gd \
     --with-freetype \
     --with-jpeg
@@ -112,15 +55,65 @@ RUN docker-php-ext-install -j$(nproc) \
     intl \
     curl
 
+# Imagick
 RUN pecl install imagick \
     && docker-php-ext-enable imagick
 
-COPY --from=composer /app/vendor ./vendor
+# ============================================
+# Composer
+# ============================================
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# ============================================
+# Copy entire Laravel application
+# ============================================
 COPY . .
 
+# ============================================
+# Frontend build
+# ============================================
 COPY --from=frontend /app/public/build ./public/build
 
+# ============================================
+# Remove any cached Laravel files
+# ============================================
+RUN rm -f bootstrap/cache/*.php
+
+# ============================================
+# Install PHP dependencies AFTER application
+# is copied into the final image
+# ============================================
+RUN composer install \
+    --no-dev \
+    --no-interaction \
+    --prefer-dist \
+    --optimize-autoloader \
+    --no-scripts
+
+# ============================================
+# Generate optimized autoload from FINAL image
+# ============================================
+RUN composer dump-autoload \
+    --optimize \
+    --no-dev \
+    --no-scripts
+
+# ============================================
+# Verify Student controller
+# ============================================
+RUN echo "=== STUDENT CONTROLLER CHECK ===" && \
+    ls -la app/Http/Controllers/Student/ && \
+    php -r "require 'vendor/autoload.php'; var_dump(class_exists('App\\Http\\Controllers\\Student\\StudentDashboardController'));"
+
+# ============================================
+# Verify no lowercase Student controller exists
+# ============================================
+RUN echo "=== LOWERCASE STUDENT CHECK ===" && \
+    find app/Http/Controllers -type f | grep -i "studentdashboardcontroller" || true
+
+# ============================================
+# Laravel storage directories
+# ============================================
 RUN mkdir -p \
     storage/framework/cache \
     storage/framework/sessions \
@@ -130,10 +123,13 @@ RUN mkdir -p \
 
 RUN chmod -R 775 storage bootstrap/cache
 
-# Remove all generated Laravel cache files
+# Remove generated Laravel cache
 RUN rm -f bootstrap/cache/*.php
 
 EXPOSE 8080
 
+# ============================================
+# Start Laravel
+# ============================================
 CMD php artisan optimize:clear && \
     php artisan serve --host=0.0.0.0 --port=${PORT:-8080}
