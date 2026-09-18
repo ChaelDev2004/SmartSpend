@@ -1,3 +1,4 @@
+// Railway deployment verification
 <?php
 
 namespace App\Providers;
