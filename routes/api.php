@@ -210,13 +210,17 @@ Route::prefix('franchising-admin')
         // Content Management
         Route::prefix('content')->group(function () {
             Route::get('/', [FranchisingAdminController::class, 'contentIndex']);
+            Route::post('/', [FranchisingAdminController::class, 'storeContent']);
             Route::get('/pending', [FranchisingAdminController::class, 'pendingContent']);
-            Route::get('/{content}', [FranchisingAdminController::class, 'showContent']);
-            Route::post('/{content}/approve', [FranchisingAdminController::class, 'approveContent']);
-            Route::post('/{content}/reject', [FranchisingAdminController::class, 'rejectContent']);
+            Route::get('/export/csv', [FranchisingAdminController::class, 'exportContent']);
             Route::post('/bulk-approve', [FranchisingAdminController::class, 'bulkApproveContent']);
             Route::post('/bulk-reject', [FranchisingAdminController::class, 'bulkRejectContent']);
-            Route::get('/export/csv', [FranchisingAdminController::class, 'exportContent']);
+            Route::get('/{content}', [FranchisingAdminController::class, 'showContent']);
+            Route::post('/{content}', [FranchisingAdminController::class, 'updateContent']); // multipart update
+            Route::put('/{content}', [FranchisingAdminController::class, 'updateContent']);
+            Route::delete('/{content}', [FranchisingAdminController::class, 'destroyContent']);
+            Route::post('/{content}/approve', [FranchisingAdminController::class, 'approveContent']);
+            Route::post('/{content}/reject', [FranchisingAdminController::class, 'rejectContent']);
         });
 
         // Event Management

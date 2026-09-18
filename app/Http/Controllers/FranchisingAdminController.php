@@ -120,8 +120,245 @@ class FranchisingAdminController extends Controller
         }
 
         $contents = $query->paginate(15)->withQueryString();
+        $pendingCount = Content::where('status', 'pending')->count();
 
-        return view('franchisingAdmin.content.index', compact('contents'));
+        return view('franchisingAdmin.content.index', compact('contents', 'pendingCount'));
+    }
+
+    /**
+     * Show create content/ad form.
+     */
+    public function createContent()
+    {
+        $types = [
+            'text' => 'Text / Ad Copy',
+            'image' => 'Image Ad',
+            'video' => 'Video',
+            'pdf' => 'PDF Document',
+        ];
+
+        return view('franchisingAdmin.content.create', compact('types'));
+    }
+
+    /**
+     * Store new content/ad. Franchise admin may publish immediately.
+     */
+    public function storeContent(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'body' => 'required|string',
+            'type' => 'required|in:text,image,video,pdf',
+            'category' => 'nullable|string|max:255',
+            'file' => 'nullable|file|max:10240',
+            'video_url' => 'nullable|url|required_if:type,video',
+            'status' => 'nullable|in:pending,approved',
+        ]);
+
+        try {
+            $filePath = null;
+            $fileType = null;
+
+            if ($request->hasFile('file')) {
+                $file = $request->file('file');
+                $filePath = $request->type === 'video'
+                    ? $file->store('contents/videos', 'public')
+                    : $file->store('contents', 'public');
+                $fileType = $file->getClientOriginalExtension();
+            }
+
+            $status = $validated['status'] ?? 'approved';
+            $payload = [
+                'title' => $validated['title'],
+                'body' => $validated['body'],
+                'type' => $validated['type'],
+                'created_by' => Auth::id(),
+                'status' => $status,
+            ];
+
+            if (\Schema::hasColumn('contents', 'category')) {
+                $payload['category'] = $validated['category'] ?? 'general';
+            }
+            if (\Schema::hasColumn('contents', 'file_path')) {
+                $payload['file_path'] = $filePath;
+            }
+            if (\Schema::hasColumn('contents', 'file_type')) {
+                $payload['file_type'] = $fileType;
+            }
+            if (\Schema::hasColumn('contents', 'video_url')) {
+                $payload['video_url'] = $request->type === 'video' ? ($request->video_url ?: null) : null;
+            }
+            if (\Schema::hasColumn('contents', 'view_count')) {
+                $payload['view_count'] = 0;
+            }
+
+            if ($status === 'approved') {
+                if (\Schema::hasColumn('contents', 'approved_by')) {
+                    $payload['approved_by'] = Auth::id();
+                }
+                if (\Schema::hasColumn('contents', 'approved_at')) {
+                    $payload['approved_at'] = now();
+                }
+            }
+
+            $content = Content::create($payload);
+            $content->load('user', 'approver', 'rejector');
+
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Content created successfully.',
+                    'data' => $this->formatContentPayload($content),
+                ], 201);
+            }
+
+            return redirect()->route('franchising.content.show', $content)
+                ->with('success', 'Content & ad created successfully.');
+        } catch (\Exception $e) {
+            \Log::error('Franchise content creation failed: ' . $e->getMessage());
+
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to create content.',
+                ], 500);
+            }
+
+            return redirect()->back()->withInput()
+                ->with('error', 'Failed to create content. Please try again.');
+        }
+    }
+
+    /**
+     * Edit content/ad form.
+     */
+    public function editContent(Content $content)
+    {
+        $types = [
+            'text' => 'Text / Ad Copy',
+            'image' => 'Image Ad',
+            'video' => 'Video',
+            'pdf' => 'PDF Document',
+        ];
+
+        return view('franchisingAdmin.content.edit', compact('content', 'types'));
+    }
+
+    /**
+     * Update content/ad.
+     */
+    public function updateContent(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'body' => 'required|string',
+            'type' => 'required|in:text,image,video,pdf',
+            'category' => 'nullable|string|max:255',
+            'file' => 'nullable|file|max:10240',
+            'video_url' => 'nullable|url',
+            'status' => 'required|in:pending,approved,rejected',
+            'remove_file' => 'nullable|boolean',
+        ]);
+
+        try {
+            $payload = [
+                'title' => $validated['title'],
+                'body' => $validated['body'],
+                'type' => $validated['type'],
+                'category' => $validated['category'] ?? 'general',
+                'status' => $validated['status'],
+            ];
+
+            if ($request->type === 'video' && $request->filled('video_url')) {
+                $payload['video_url'] = $request->video_url;
+            }
+
+            if ($request->boolean('remove_file') && $content->file_path) {
+                if (Storage::disk('public')->exists($content->file_path)) {
+                    Storage::disk('public')->delete($content->file_path);
+                }
+                $payload['file_path'] = null;
+                $payload['file_type'] = null;
+            }
+
+            if ($request->hasFile('file')) {
+                if ($content->file_path && Storage::disk('public')->exists($content->file_path)) {
+                    Storage::disk('public')->delete($content->file_path);
+                }
+                $file = $request->file('file');
+                $payload['file_path'] = $request->type === 'video'
+                    ? $file->store('contents/videos', 'public')
+                    : $file->store('contents', 'public');
+                $payload['file_type'] = $file->getClientOriginalExtension();
+            }
+
+            if ($validated['status'] === 'approved' && $content->status !== 'approved') {
+                $payload['approved_by'] = Auth::id();
+                $payload['approved_at'] = now();
+                $payload['rejected_by'] = null;
+                $payload['rejected_at'] = null;
+                $payload['rejection_reason'] = null;
+            }
+
+            $content->update($payload);
+            $content->load('user', 'approver', 'rejector');
+
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Content updated successfully.',
+                    'data' => $this->formatContentPayload($content),
+                ]);
+            }
+
+            return redirect()->route('franchising.content.show', $content)
+                ->with('success', 'Content & ad updated successfully.');
+        } catch (\Exception $e) {
+            \Log::error('Franchise content update failed: ' . $e->getMessage());
+
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to update content.',
+                ], 500);
+            }
+
+            return redirect()->back()->withInput()
+                ->with('error', 'Failed to update content.');
+        }
+    }
+
+    /**
+     * Delete content/ad.
+     */
+    public function destroyContent(Content $content)
+    {
+        if ($content->file_path && Storage::disk('public')->exists($content->file_path)) {
+            Storage::disk('public')->delete($content->file_path);
+        }
+
+        $content->delete();
+
+        if (request()->expectsJson() || request()->is('api/*')) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Content deleted successfully.',
+            ]);
+        }
+
+        return redirect()->route('franchisingAdmin.content.index')
+            ->with('success', 'Content & ad deleted successfully.');
+    }
+
+    /**
+     * Normalize content payload for mobile (maps body → description).
+     */
+    protected function formatContentPayload(Content $content): array
+    {
+        $data = $content->toArray();
+        $data['description'] = $content->body;
+
+        return $data;
     }
 
     /**

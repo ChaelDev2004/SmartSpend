@@ -6,6 +6,10 @@
 
 @section('header-actions')
     <div class="flex space-x-2">
+        <a href="{{ route('franchisingAdmin.content.create') }}" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-all">
+            <i class="fas fa-plus mr-2"></i>
+            Create Content / Ad
+        </a>
         <a href="{{ route('franchisingAdmin.pending') }}" class="inline-flex items-center px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg transition-all">
             <i class="fas fa-clock mr-2"></i>
             Pending Approvals
@@ -16,7 +20,7 @@
             @endif
         </a>
         <a href="{{ route('franchisingAdmin.events.create') }}" class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-all">
-            <i class="fas fa-plus mr-2"></i>
+            <i class="fas fa-calendar-plus mr-2"></i>
             Create Event
         </a>
     </div>

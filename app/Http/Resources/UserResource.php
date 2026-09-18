@@ -154,6 +154,11 @@ class UserResource extends JsonResource
                 'view_franchise_applications' => true,
                 'approve_franchise' => true,
                 'view_franchise_reports' => true,
+                'manage_ads' => true,
+                'manage_content' => true,
+                'approve_content' => true,
+                'manage_events' => true,
+                'view_reports' => true,
             ],
             'instructor_admin' => [
                 'view_attendance' => true,

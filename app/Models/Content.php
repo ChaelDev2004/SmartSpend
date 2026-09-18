@@ -14,9 +14,18 @@ class Content extends Model
         'body',
         'type',
         'file_path',
+        'file_type',
+        'video_url',
         'status',
         'created_by',
         'category',
+        'view_count',
+        'approved_by',
+        'approved_at',
+        'rejected_by',
+        'rejected_at',
+        'rejection_reason',
+        'remarks',
     ];
 
     public function creator()

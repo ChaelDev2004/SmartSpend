@@ -430,9 +430,14 @@
 
         <div class="nav-section">Content</div>
         <a href="{{ route('franchisingAdmin.content.index') }}"
-           class="nav-item {{ request()->routeIs('franchisingAdmin.content.index') ? 'active' : '' }}">
+           class="nav-item {{ request()->routeIs('franchisingAdmin.content.index') || request()->routeIs('franchising.content.index') ? 'active' : '' }}">
             <span class="icon"><i class="fas fa-file-alt"></i></span>
             All Content & Ads
+        </a>
+        <a href="{{ route('franchisingAdmin.content.create') }}"
+           class="nav-item {{ request()->routeIs('franchisingAdmin.content.create') || request()->routeIs('franchising.content.create') ? 'active' : '' }}">
+            <span class="icon"><i class="fas fa-plus-circle"></i></span>
+            Create Content / Ad
         </a>
         <a href="{{ route('franchising.engagement.index') }}"
            class="nav-item {{ request()->routeIs('franchising.engagement.*') ? 'active' : '' }}">

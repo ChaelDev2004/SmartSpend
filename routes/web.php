@@ -759,6 +759,21 @@ Route::middleware(['auth', 'role:franchising_admin'])
             Route::get('/contents', [FranchisingAdminController::class, 'index'])
     ->name('content.index');
 
+        Route::get('/contents/create', [FranchisingAdminController::class, 'createContent'])
+            ->name('content.create');
+
+        Route::post('/contents', [FranchisingAdminController::class, 'storeContent'])
+            ->name('content.store');
+
+        Route::get('/contents/{content}/edit', [FranchisingAdminController::class, 'editContent'])
+            ->name('content.edit');
+
+        Route::put('/contents/{content}', [FranchisingAdminController::class, 'updateContent'])
+            ->name('content.update');
+
+        Route::delete('/contents/{content}', [FranchisingAdminController::class, 'destroyContent'])
+            ->name('content.destroy');
+
         Route::get('/contents/{content}', [FranchisingAdminController::class, 'show'])
             ->name('contents.show');
 
@@ -816,9 +831,24 @@ Route::middleware(['auth', 'role:franchising_admin'])
         Route::get('/content/pending', [FranchisingAdminController::class, 'pendingContent'])
             ->name('content.pending');
 
+        Route::get('/content/create', [FranchisingAdminController::class, 'createContent'])
+            ->name('content.create');
+
+        Route::post('/content', [FranchisingAdminController::class, 'storeContent'])
+            ->name('content.store');
+
         // ✅ SHOW CONTENT (FIX)
         Route::get('/content/{content}', [FranchisingAdminController::class, 'showContent'])
             ->name('content.show');
+
+        Route::get('/content/{content}/edit', [FranchisingAdminController::class, 'editContent'])
+            ->name('content.edit');
+
+        Route::put('/content/{content}', [FranchisingAdminController::class, 'updateContent'])
+            ->name('content.update');
+
+        Route::delete('/content/{content}', [FranchisingAdminController::class, 'destroyContent'])
+            ->name('content.destroy');
 
         Route::post('/content/{content}/approve', [FranchisingAdminController::class, 'approveContent'])
             ->name('content.approve');

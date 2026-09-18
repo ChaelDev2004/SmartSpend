@@ -16,11 +16,28 @@
 @endsection
 
 @section('header-actions')
-    <a href="{{ route('franchisingAdmin.content.index') }}"
-       class="inline-flex items-center px-4 py-2 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 rounded-xl transition-all text-sm font-semibold">
-        <i class="fas fa-arrow-left mr-2 text-gray-400"></i>
-        Back to list
-    </a>
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ route('franchisingAdmin.content.edit', $content) }}"
+           class="inline-flex items-center px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl transition-all text-sm font-semibold">
+            <i class="fas fa-edit mr-2"></i>
+            Edit
+        </a>
+        <form action="{{ route('franchisingAdmin.content.destroy', $content) }}" method="POST" class="inline"
+              onsubmit="return confirm('Delete this content/ad permanently?');">
+            @csrf
+            @method('DELETE')
+            <button type="submit"
+                    class="inline-flex items-center px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition-all text-sm font-semibold">
+                <i class="fas fa-trash mr-2"></i>
+                Delete
+            </button>
+        </form>
+        <a href="{{ route('franchisingAdmin.content.index') }}"
+           class="inline-flex items-center px-4 py-2 border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 rounded-xl transition-all text-sm font-semibold">
+            <i class="fas fa-arrow-left mr-2 text-gray-400"></i>
+            Back to list
+        </a>
+    </div>
 @endsection
 
 @section('content')

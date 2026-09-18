@@ -2,7 +2,7 @@
 
 @section('title', 'Content Management')
 @section('icon', 'file-alt')
-@section('subtitle', 'Review and manage all content submissions')
+@section('subtitle', 'Create, edit, delete, and publish content & ads')
 
 @section('breadcrumbs')
     <li class="inline-flex items-center">
@@ -13,6 +13,10 @@
 
 @section('header-actions')
     <div class="flex space-x-2">
+        <a href="{{ route('franchisingAdmin.content.create') }}" class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-all">
+            <i class="fas fa-plus mr-2"></i>
+            Create Content / Ad
+        </a>
         <a href="{{ route('franchisingAdmin.pending') }}" class="inline-flex items-center px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg transition-all">
             <i class="fas fa-clock mr-2"></i>
             Pending Approvals
@@ -32,7 +36,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between">
             <div>
                 <h2 class="text-xl font-bold text-gray-800">Content Management</h2>
-                <p class="text-gray-600 mt-1">Review and manage content submissions</p>
+                <p class="text-gray-600 mt-1">Create, edit, delete, and publish content &amp; ads</p>
             </div>
             <div class="mt-3 md:mt-0">
                 <div class="flex items-center space-x-3">
@@ -231,12 +235,25 @@
                                     @endif
 
                                     <!-- Edit Button -->
-                                    <a href="#"
+                                    <a href="{{ route('franchisingAdmin.content.edit', $content) }}"
                                        class="text-yellow-600 hover:text-yellow-900 p-1 rounded hover:bg-yellow-50"
-                                       title="Edit"
-                                       onclick="alert('Edit functionality coming soon!')">
+                                       title="Edit">
                                         <i class="fas fa-edit"></i>
                                     </a>
+
+                                    <!-- Delete Button -->
+                                    <form action="{{ route('franchisingAdmin.content.destroy', $content) }}"
+                                          method="POST"
+                                          class="inline"
+                                          onsubmit="return confirm('Delete this content/ad permanently?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="text-rose-600 hover:text-rose-900 p-1 rounded hover:bg-rose-50"
+                                                title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
 
                                     <!-- Quick Actions Dropdown -->
                                     <div class="relative inline-block">
@@ -248,6 +265,10 @@
                                         <div id="dropdown-{{ $content->id }}"
                                              class="hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
                                             <div class="py-1">
+                                                <a href="{{ route('franchisingAdmin.content.edit', $content) }}"
+                                                   class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                                    <i class="fas fa-edit mr-2"></i> Edit Content / Ad
+                                                </a>
                                                 <a href="#"
                                                    class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
                                                    onclick="event.preventDefault(); copyToClipboard('{{ $content->title }}')">
@@ -274,7 +295,7 @@
                                                         <i class="fas fa-trash mr-2"></i> Delete Content
                                                     </a>
                                                     <form id="delete-form-{{ $content->id }}"
-                                                          action=""
+                                                          action="{{ route('franchisingAdmin.content.destroy', $content) }}"
                                                           method="POST"
                                                           class="hidden">
                                                         @csrf
@@ -312,12 +333,12 @@
             </p>
             <div class="flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-3">
                 @if(request()->hasAny(['search', 'status']))
-                    <a href="{{ route('franchising.content.index') }}" class="inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg">
+                    <a href="{{ route('franchisingAdmin.content.index') }}" class="inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg">
                         <i class="fas fa-times mr-2"></i> Clear Filters
                     </a>
                 @endif
-                <a href="{{ route('franchisingAdmin.dashboard') }}" class="inline-flex items-center justify-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg">
-                    <i class="fas fa-tachometer-alt mr-2"></i> Go to Dashboard
+                <a href="{{ route('franchisingAdmin.content.create') }}" class="inline-flex items-center justify-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg">
+                    <i class="fas fa-plus mr-2"></i> Create Content / Ad
                 </a>
             </div>
         </div>
