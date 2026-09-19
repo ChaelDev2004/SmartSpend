@@ -134,7 +134,7 @@
      class="inline h-full max-w-full transition-all duration-200 ease-nav-brand max-h-8 main-logo"
      alt="main_logo">
         <span
-          class="sa-sidenav-brand-text {{ (Request::is('rtl') ? 'mr-1' : 'ml-1') }} font-semibold transition-all duration-200 ease-nav-brand dark-mode:text-white">{{ config('app.name', 'Laravel') }}</span>
+          class="sa-sidenav-brand-text {{ (Request::is('rtl') ? 'mr-1' : 'ml-1') }} font-semibold transition-all duration-200 ease-nav-brand dark-mode:text-white">{{ config('app.name', 'SmartSpend') }}</span>
       </a>
     </div>
 

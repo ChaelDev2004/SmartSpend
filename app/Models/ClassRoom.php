@@ -79,10 +79,26 @@ class ClassRoom extends Model
 
     /**
      * Absolute URL students open when scanning the class QR.
+     * Uses the live request host when available so QR codes are not
+     * baked with APP_URL=http://127.0.0.1:8000 from local .env.
      */
     public function joinUrl(): string
     {
-        return url('/student/join/qr/' . strtoupper($this->join_code));
+        $path = '/student/join/qr/' . strtoupper((string) $this->join_code);
+
+        if (! app()->runningInConsole()) {
+            $root = rtrim((string) request()->getSchemeAndHttpHost(), '/');
+            if ($root !== '') {
+                return $root . $path;
+            }
+        }
+
+        $appUrl = rtrim((string) config('app.url'), '/');
+        if ($appUrl !== '' && ! str_contains($appUrl, '127.0.0.1') && ! str_contains($appUrl, 'localhost')) {
+            return $appUrl . $path;
+        }
+
+        return url($path);
     }
 
     /**

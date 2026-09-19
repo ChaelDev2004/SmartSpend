@@ -70,7 +70,12 @@ class Login extends Component
             session()->flash('success', 'Welcome back, ' . $user->name . '!');
         }
 
-        return redirect()->to($this->redirectForRole($user->role));
+        $pendingJoin = session()->pull('pending_class_join_code');
+        if ($pendingJoin && $user->role === 'cbma_student') {
+            return redirect()->to(url('/student/join/qr/' . strtoupper((string) $pendingJoin)));
+        }
+
+        return redirect()->intended($this->redirectForRole($user->role));
     }
 
     protected function redirectForRole(?string $role): string

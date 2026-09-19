@@ -19,10 +19,16 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Keep generated asset/storage URLs on the real host the browser used.
-        // Fixes broken images when APP_URL is still localhost after deploy.
-        if (! $this->app->runningInConsole() && request()->getSchemeAndHttpHost()) {
-            URL::forceRootUrl(request()->getSchemeAndHttpHost());
+        // Keep generated URLs on the real host the browser used.
+        // Fixes login/join redirects when APP_URL is still http://127.0.0.1:8000.
+        if (! $this->app->runningInConsole()) {
+            $root = request()->getSchemeAndHttpHost();
+            if ($root) {
+                URL::forceRootUrl($root);
+                if (request()->isSecure() || str_starts_with($root, 'https://')) {
+                    URL::forceScheme('https');
+                }
+            }
         }
 
         // Instructor layout data

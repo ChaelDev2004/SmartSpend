@@ -9,7 +9,7 @@
 @endsection
 
 @section('page-title', 'Smart Advertising Platform')
-@section('page-description', 'Advertisers, publishers, content and events — everything ' . config('app.name', 'Laravel') . ' offers, in one place.')
+@section('page-description', 'Advertisers, publishers, content and events — everything ' . config('app.name', 'SmartSpend') . ' offers, in one place.')
 
 @section('page-actions')
     <a href="{{ route('working.franchise.apply') }}" class="btn btn-primary">
@@ -1127,7 +1127,7 @@
         <div class="wpi-section-head wpi-reveal">
             <span class="wpi-eyebrow">Support</span>
             <h3 class="wpi-section-title" id="wpi-faq-title">Frequently asked questions</h3>
-            <p class="wpi-section-sub">Everything you need to know about {{ config('app.name', 'Laravel') }}.</p>
+            <p class="wpi-section-sub">Everything you need to know about {{ config('app.name', 'SmartSpend') }}.</p>
         </div>
 
         <div class="wpi-faq">
@@ -1146,12 +1146,12 @@
             @else
                 <div class="wpi-faq-item wpi-reveal">
                     <button type="button" class="wpi-faq-q" aria-expanded="false" aria-controls="wpi-faq-a-default-1">
-                        <span>How does {{ config('app.name', 'Laravel') }} work?</span>
+                        <span>How does {{ config('app.name', 'SmartSpend') }} work?</span>
                         <span class="wpi-faq-icon" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
                     </button>
                     <div class="wpi-faq-a" id="wpi-faq-a-default-1" role="region">
                         <div class="wpi-faq-a-inner">
-                            {{ config('app.name', 'Laravel') }} connects advertisers with publishers through an intelligent matching system.
+                            {{ config('app.name', 'SmartSpend') }} connects advertisers with publishers through an intelligent matching system.
                         </div>
                     </div>
                 </div>

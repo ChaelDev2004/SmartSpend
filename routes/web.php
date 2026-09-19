@@ -466,6 +466,10 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('sup
 });
 
 // Student class QR join (camera scan opens this URL)
+// Public GET so guests can land here, then be sent to /login on the same host.
+Route::get('/student/join/qr/{join_code}', [StudentClassController::class, 'joinFromQr'])
+    ->name('student.join.qr');
+
 Route::middleware(['auth'])->group(function () {
     Route::get('/student/scan-qr', [StudentClassController::class, 'showScanner'])
         ->name('student.scan-qr')
@@ -474,9 +478,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/student/join-qr', [StudentClassController::class, 'joinViaQr'])
         ->name('student.join.qr.submit')
         ->middleware('role:cbma_student');
-
-    Route::get('/student/join/qr/{join_code}', [StudentClassController::class, 'joinFromQr'])
-        ->name('student.join.qr');
 });
 
 // Instructor
@@ -1462,6 +1463,12 @@ Route::post('/login', function (\Illuminate\Http\Request $request) {
 
     if (method_exists($user, 'recordLogin')) {
         $user->recordLogin();
+    }
+
+    $pendingJoin = $request->session()->pull('pending_class_join_code');
+    if ($pendingJoin && $user->role === 'cbma_student') {
+        return redirect()->to(url('/student/join/qr/' . strtoupper((string) $pendingJoin)))
+            ->with('success', 'Welcome back, ' . $user->name . '!');
     }
 
     $redirect = match ($user->role) {

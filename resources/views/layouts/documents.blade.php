@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Document Library') - {{ config('app.name', 'Laravel') }}</title>
+    <title>@yield('title', 'Document Library') - {{ config('app.name', 'SmartSpend') }}</title>
 
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -187,7 +187,7 @@
         <div class="container">
             <a class="navbar-brand d-flex align-items-center" href="{{ url('/') }}">
                 <i class="fas fa-folder-open me-2"></i>
-                <strong>{{ config('app.name', 'Document Library') }}</strong>
+                <strong>{{ config('app.name', 'SmartSpend') }}</strong>
             </a>
 
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
@@ -284,7 +284,7 @@
             </div>
             <hr class="bg-light">
             <div class="text-center pt-3">
-                <p class="mb-0">&copy; {{ date('Y') }} {{ config('app.name', 'Document Library') }}. All rights reserved.</p>
+                <p class="mb-0">&copy; {{ date('Y') }} {{ config('app.name', 'SmartSpend') }}. All rights reserved.</p>
             </div>
         </div>
     </footer>

@@ -312,14 +312,20 @@ public function removeStudent(ClassRoom $class, User $student)
 public function classList()
 {
     $classes = ClassRoom::where('instructor_id', auth()->id())
-        ->withCount('students')
+        ->withCount(['students', 'activities'])
         ->latest()
         ->get();
+
+    // Refresh QR payloads so they use the live site host, not 127.0.0.1 from local APP_URL.
+    foreach ($classes as $class) {
+        if ($class->join_code) {
+            $class->generateJoinQr(true);
+        }
+    }
 
     $firstClass = $classes->first();
 
     return view('instructor.class.list', compact('classes', 'firstClass'));
 }
-
 
 }

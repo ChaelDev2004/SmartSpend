@@ -7,6 +7,7 @@
 @php
     $totalClasses = $classes->count();
     $totalStudents = $classes->sum('students_count');
+    $totalActivities = $classes->sum('activities_count');
     $avgSize = $totalClasses > 0 ? (int) round($totalStudents / $totalClasses) : 0;
 @endphp
 
@@ -104,7 +105,7 @@
 
 .cl-kpis {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 14px;
     margin-bottom: 22px;
 }
@@ -133,6 +134,13 @@
 
 .cl-kpi:nth-child(2)::after { background: var(--ok); }
 .cl-kpi:nth-child(3)::after { background: #0ea5e9; }
+.cl-kpi:nth-child(4)::after { background: #8b5cf6; }
+
+.cl-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
 
 .cl-kpi-icon {
     width: 44px;
@@ -447,12 +455,14 @@
 }
 
 @media (max-width: 980px) {
+    .cl-kpis { grid-template-columns: repeat(2, 1fr); }
     .cl-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 720px) {
     .cl-kpis { grid-template-columns: 1fr; }
     .cl-grid { grid-template-columns: 1fr; }
+    .cl-stats { grid-template-columns: 1fr; }
 }
 </style>
 
@@ -489,6 +499,13 @@
                 <div>
                     <div class="cl-kpi-val">{{ $avgSize }}</div>
                     <div class="cl-kpi-lbl">Avg. class size</div>
+                </div>
+            </div>
+            <div class="cl-kpi">
+                <div class="cl-kpi-icon"><i class="fas fa-tasks"></i></div>
+                <div>
+                    <div class="cl-kpi-val">{{ $totalActivities }}</div>
+                    <div class="cl-kpi-lbl">Activities posted</div>
                 </div>
             </div>
         </div>
@@ -539,17 +556,29 @@
                             </button>
                         </div>
 
-                        <div class="cl-stat">
-                            <div class="cl-stat-icon"><i class="fas fa-users"></i></div>
-                            <div>
-                                <strong>{{ $class->students_count }}</strong>
-                                <span>Enrolled students</span>
+                        <div class="cl-stats">
+                            <div class="cl-stat">
+                                <div class="cl-stat-icon"><i class="fas fa-users"></i></div>
+                                <div>
+                                    <strong>{{ $class->students_count }}</strong>
+                                    <span>Enrolled students</span>
+                                </div>
+                            </div>
+                            <div class="cl-stat">
+                                <div class="cl-stat-icon"><i class="fas fa-tasks"></i></div>
+                                <div>
+                                    <strong>{{ $class->activities_count ?? 0 }}</strong>
+                                    <span>{{ \Illuminate\Support\Str::plural('Activity', $class->activities_count ?? 0) }} posted</span>
+                                </div>
                             </div>
                         </div>
 
                         <div class="cl-actions">
                             <a href="{{ route('instructor.class.students', $class->id) }}" class="cl-btn cl-btn-primary">
                                 <i class="fas fa-eye"></i> View students
+                            </a>
+                            <a href="{{ route('instructor.class.activities.index', $class) }}" class="cl-btn cl-btn-ghost">
+                                <i class="fas fa-clipboard-list"></i> Activities
                             </a>
 
                             @if($hasQr)

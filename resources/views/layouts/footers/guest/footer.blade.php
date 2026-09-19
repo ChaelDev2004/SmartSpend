@@ -34,7 +34,7 @@
           <script>
             document.write(new Date().getFullYear());
           </script>
-          Soft by <a class="font-semibold text-slate-700" href="https://www.creative-tim.com" target="_blank">{{ config('app.name', 'Laravel') }}</a>
+          Soft by <a class="font-semibold text-slate-700" href="{{ url('/') }}">{{ config('app.name', 'SmartSpend') }}</a>
         </p>
       </div>
     </div>

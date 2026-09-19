@@ -112,25 +112,36 @@ public function joinViaQr(Request $request)
 
 public function joinFromQr($join_code)
 {
+    $join_code = strtoupper((string) $join_code);
     $user = Auth::user();
 
-    if (!$user || $user->role !== 'cbma_student') {
-        return redirect()
-            ->route('login')
+    // Guests: remember this join link, then send them to /login on THIS host.
+    if (! $user) {
+        session(['url.intended' => url('/student/join/qr/' . $join_code)]);
+        session(['pending_class_join_code' => $join_code]);
+
+        return redirect('/login')
             ->with('error', 'Please log in as a student to join a class.');
     }
 
-    $class = ClassRoom::where('join_code', strtoupper($join_code))->first();
+    if ($user->role !== 'cbma_student') {
+        return redirect('/login')
+            ->with('error', 'Please log in as a student to join a class.');
+    }
 
-    if (!$class) {
+    $class = ClassRoom::where('join_code', $join_code)->first();
+
+    if (! $class) {
         return redirect()
             ->route('student.class.list')
             ->with('error', 'Invalid QR code.');
     }
 
-    if (!$class->students()->where('users.id', $user->id)->exists()) {
+    if (! $class->students()->where('users.id', $user->id)->exists()) {
         $class->students()->attach($user->id);
     }
+
+    session()->forget('pending_class_join_code');
 
     return redirect()
         ->route('student.class.list')

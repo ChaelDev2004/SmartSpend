@@ -20,7 +20,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Working Dashboard') - {{ config('app.name', 'Franchising System') }}</title>
+    <title>@yield('title', 'Working Dashboard') - {{ config('app.name', 'SmartSpend') }}</title>
  <link rel="icon" type="image/png" href="{{ asset('images/default-avatar.png') }}">
 
     <!-- Bootstrap 5 CSS -->
@@ -2164,7 +2164,7 @@
 
     <!-- Footer -->
     <footer class="site-footer">
-        <span class="footer-brand">{{ config('app.name', 'Franchising System') }}</span>
+        <span class="footer-brand">{{ config('app.name', 'SmartSpend') }}</span>
         <span>&copy; {{ date('Y') }} All rights reserved. &nbsp;·&nbsp; Working Dashboard</span>
     </footer>
 
