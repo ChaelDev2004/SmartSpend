@@ -25,6 +25,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Student\StudentDashboardController;
 use App\Http\Controllers\Student\StudentClassController;
 use App\Http\Controllers\Instructor\ActivityController;
+use App\Http\Controllers\Instructor\GradesController;
 use App\Http\Controllers\Student\StudentActivityController;
 use App\Http\Controllers\SubAdminController;
 use App\Http\Controllers\SubAdminContentController;
@@ -273,6 +274,9 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
 Route::middleware(['auth', 'role:instructor_admin'])
     ->prefix('instructor')
     ->group(function () {
+        Route::get('/grades', [GradesController::class, 'index'])
+            ->name('instructor.grades.index');
+
         Route::get('/instructorQr', [InstructorDashboardController::class, 'qrCode'])
             ->name('instructor.qr');
 

@@ -1,0 +1,256 @@
+@extends('layouts.instructor')
+
+@section('title', 'Student Grades')
+@section('subtitle', 'All graded and submitted work across your classes')
+
+@section('content')
+@php
+    $filters = request()->only(['class_id', 'status', 'search']);
+@endphp
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+.ig {
+    --ink: #0f241f;
+    --muted: #6b7f79;
+    --line: rgba(14,124,107,.14);
+    --surface: #fff;
+    --soft: #f3f8f6;
+    --accent: #0e7c6b;
+    --ok: #059669;
+    --warn: #d97706;
+    font-family: Manrope, system-ui, sans-serif;
+    color: var(--ink);
+}
+
+.ig-head {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 18px;
+}
+.ig-kicker {
+    font-size: .72rem; font-weight: 800; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 6px;
+}
+.ig-head h1 {
+    font-family: Fraunces, Georgia, serif;
+    font-size: clamp(1.55rem, 2.4vw, 2rem);
+    margin: 0 0 6px; letter-spacing: -.03em;
+}
+.ig-head p { margin: 0; color: var(--muted); font-size: .92rem; max-width: 46ch; }
+
+.ig-kpis {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px;
+}
+.ig-kpi {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px 16px; box-shadow: 0 8px 22px rgba(15,23,42,.04);
+}
+.ig-kpi strong { display: block; font-size: 1.35rem; font-weight: 800; letter-spacing: -.03em; }
+.ig-kpi span { font-size: .75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+
+.ig-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: 0 10px 28px rgba(15,23,42,.05); overflow: hidden;
+}
+.ig-filters {
+    display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px; background: var(--soft);
+    border-bottom: 1px solid var(--line); align-items: center;
+}
+.ig-filters input, .ig-filters select {
+    border: 1px solid var(--line); border-radius: 12px; background: #fff;
+    padding: 9px 12px; font: inherit; font-weight: 600; color: var(--ink); min-width: 0;
+}
+.ig-filters input { flex: 1 1 180px; }
+.ig-filters select { flex: 0 1 160px; }
+.ig-btn {
+    display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 999px;
+    padding: 9px 14px; font: inherit; font-weight: 800; cursor: pointer; text-decoration: none;
+    background: var(--accent); color: #fff;
+}
+.ig-btn.is-ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+
+.ig-table-wrap { overflow: auto; }
+.ig-table { width: 100%; border-collapse: collapse; min-width: 860px; }
+.ig-table th {
+    text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--line); background: #fafcfb;
+}
+.ig-table td {
+    padding: 13px 14px; border-bottom: 1px solid var(--line); vertical-align: middle;
+    font-size: .9rem;
+}
+.ig-table tr:hover td { background: rgba(14,124,107,.03); }
+
+.ig-student { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ig-avatar {
+    width: 36px; height: 36px; border-radius: 12px; overflow: hidden; flex-shrink: 0;
+    background: rgba(14,124,107,.12); color: var(--accent);
+    display: grid; place-items: center; font-weight: 800; font-size: .8rem;
+}
+.ig-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ig-student strong { display: block; font-size: .9rem; }
+.ig-student span { display: block; font-size: .75rem; color: var(--muted); }
+
+.ig-badge {
+    display: inline-flex; align-items: center; border-radius: 999px;
+    padding: 4px 10px; font-size: .72rem; font-weight: 800;
+}
+.ig-badge.is-graded { background: rgba(5,150,105,.12); color: var(--ok); }
+.ig-badge.is-pending { background: rgba(217,119,6,.12); color: var(--warn); }
+
+.ig-score { font-weight: 800; letter-spacing: -.02em; }
+.ig-score em { font-style: normal; color: var(--muted); font-weight: 600; }
+
+.ig-empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+.ig-empty strong { display: block; color: var(--ink); font-size: 1.05rem; margin-bottom: 6px; }
+
+.ig-pager { padding: 14px 16px; border-top: 1px solid var(--line); }
+
+@media (max-width: 900px) {
+    .ig-kpis { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+    .ig-kpis { grid-template-columns: 1fr; }
+}
+</style>
+
+<div class="ig">
+    <div class="ig-head">
+        <div>
+            <div class="ig-kicker">Instructor · Grades</div>
+            <h1>Student grades</h1>
+            <p>See every submitted and graded activity for students in your classes on one page.</p>
+        </div>
+    </div>
+
+    <div class="ig-kpis">
+        <div class="ig-kpi">
+            <strong>{{ $stats['graded'] }}</strong>
+            <span>Graded</span>
+        </div>
+        <div class="ig-kpi">
+            <strong>{{ $stats['pending'] }}</strong>
+            <span>Awaiting grade</span>
+        </div>
+        <div class="ig-kpi">
+            <strong>{{ $stats['students'] }}</strong>
+            <span>Students graded</span>
+        </div>
+        <div class="ig-kpi">
+            <strong>{{ $stats['avg_score'] }}</strong>
+            <span>Average score</span>
+        </div>
+    </div>
+
+    <div class="ig-card">
+        <form method="GET" class="ig-filters">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search student or activity…">
+            <select name="class_id">
+                <option value="">All classes</option>
+                @foreach($classes as $class)
+                    <option value="{{ $class->id }}" @selected((string) request('class_id') === (string) $class->id)>
+                        {{ $class->name }}
+                    </option>
+                @endforeach
+            </select>
+            <select name="status">
+                <option value="">All statuses</option>
+                <option value="graded" @selected(request('status') === 'graded')>Graded</option>
+                <option value="submitted" @selected(request('status') === 'submitted')>Submitted</option>
+                <option value="reviewing" @selected(request('status') === 'reviewing')>Reviewing</option>
+            </select>
+            <button type="submit" class="ig-btn"><i class="fas fa-filter"></i> Filter</button>
+            @if(request()->hasAny(['search', 'class_id', 'status']))
+                <a href="{{ route('instructor.grades.index') }}" class="ig-btn is-ghost">Clear</a>
+            @endif
+        </form>
+
+        @if($submissions->count())
+            <div class="ig-table-wrap">
+                <table class="ig-table">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Class</th>
+                            <th>Activity</th>
+                            <th>Score</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($submissions as $submission)
+                            @php
+                                $student = $submission->user;
+                                $activity = $submission->activity;
+                                $class = $activity?->classRoom;
+                                $max = $activity->points ?? 100;
+                                $isGraded = $submission->status === 'graded';
+                                $initials = strtoupper(substr($student->name ?? 'U', 0, 1));
+                            @endphp
+                            <tr>
+                                <td>
+                                    <div class="ig-student">
+                                        <div class="ig-avatar">
+                                            @if($student?->avatar_url)
+                                                <img src="{{ $student->avatar_url }}" alt="{{ $student->name }}">
+                                            @else
+                                                {{ $initials }}
+                                            @endif
+                                        </div>
+                                        <div>
+                                            <strong>{{ $student->name ?? 'Unknown' }}</strong>
+                                            <span>{{ $student->email ?? '—' }}</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ $class->name ?? '—' }}</td>
+                                <td>{{ $activity->title ?? '—' }}</td>
+                                <td class="ig-score">
+                                    @if($isGraded && $submission->score !== null)
+                                        {{ rtrim(rtrim(number_format((float) $submission->score, 2), '0'), '.') }}
+                                        <em>/ {{ $max }}</em>
+                                    @else
+                                        <em>—</em>
+                                    @endif
+                                </td>
+                                <td>
+                                    <span class="ig-badge {{ $isGraded ? 'is-graded' : 'is-pending' }}">
+                                        {{ ucfirst($submission->status) }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {{ optional($submission->graded_at ?? $submission->submitted_at)->format('M d, Y') ?? '—' }}
+                                </td>
+                                <td>
+                                    @if($activity)
+                                        @if($isGraded)
+                                            <a class="ig-btn is-ghost" href="{{ route('instructor.activities.view-submission', [$activity->id, $submission->id]) }}">
+                                                View
+                                            </a>
+                                        @else
+                                            <a class="ig-btn" href="{{ route('instructor.activities.grade-submission', [$activity->id, $submission->id]) }}">
+                                                Grade
+                                            </a>
+                                        @endif
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="ig-pager">
+                {{ $submissions->links() }}
+            </div>
+        @else
+            <div class="ig-empty">
+                <strong>No grades yet</strong>
+                <span>When students submit work and you grade it, everything appears here.</span>
+            </div>
+        @endif
+    </div>
+</div>
+@endsection

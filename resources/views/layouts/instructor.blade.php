@@ -1017,6 +1017,12 @@
                 My Classes
             </a>
 
+            <a href="{{ route('instructor.grades.index') }}"
+               class="sb-item {{ request()->routeIs('instructor.grades.*') ? 'active' : '' }}">
+                <span class="sb-item-icon"><i class="ri-medal-line"></i></span>
+                Grades
+            </a>
+
             <a href="{{ route('instructor.activities.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}"
                class="sb-item {{ request()->is('instructor/activities*') || request()->is('instructor/class/*/activities') ? 'active' : '' }}">
                 <span class="sb-item-icon"><i class="ri-folder-line"></i></span>
@@ -1292,6 +1298,14 @@
                                 <div>
                                     My Classes
                                     <div class="dd-label-sub">Manage your classes</div>
+                                </div>
+                            </a>
+
+                            <a href="{{ route('instructor.grades.index') }}" class="dd-item" role="menuitem">
+                                <span class="dd-icon emerald"><i class="ri-medal-line"></i></span>
+                                <div>
+                                    Grades
+                                    <div class="dd-label-sub">All student scores</div>
                                 </div>
                             </a>
 
