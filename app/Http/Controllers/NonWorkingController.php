@@ -482,6 +482,7 @@ public function notifications(Request $request)
 
     // Get notification types with counts
     $types = $user->notifications()
+        ->reorder()
         ->select('type')
         ->selectRaw('COUNT(*) as count')
         ->groupBy('type')
