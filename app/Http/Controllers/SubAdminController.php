@@ -986,7 +986,7 @@ public function toggleUserStatus(Request $request, User $user)
 
         $users = $query->paginate(15)->withQueryString();
 
-        return view('subAdmin.users.archive', compact('users', 'settings', 'days'));
+        return view('subadmin.users.archive', compact('users', 'settings', 'days'));
     }
 
     public function restoreArchivedUser(User $user)
@@ -3330,7 +3330,7 @@ public function chatWithUser(User $user)
 
     public function androidApp()
     {
-        return view('subAdmin.settings.android-app', [
+        return view('subadmin.settings.android-app', [
             'apkReady' => AndroidApp::isAvailable(),
             'apkVersion' => AndroidApp::version(),
             'apkSize' => AndroidApp::size(),
