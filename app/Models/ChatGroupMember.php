@@ -12,7 +12,7 @@ class ChatGroupMember extends Model
     protected $table = 'chat_group_members';
 
     protected $fillable = [
-        'group_id',
+        'chat_group_id',
         'user_id',
         'is_admin'
     ];
@@ -23,7 +23,7 @@ class ChatGroupMember extends Model
 
     public function group()
     {
-        return $this->belongsTo(ChatGroup::class);
+        return $this->belongsTo(ChatGroup::class, 'chat_group_id');
     }
 
     public function user()

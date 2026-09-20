@@ -27,7 +27,7 @@ class ChatGroup extends Model
 
     public function members()
     {
-        return $this->belongsToMany(User::class, 'chat_group_members')
+        return $this->belongsToMany(User::class, 'chat_group_members', 'chat_group_id', 'user_id')
                     ->withPivot('is_admin')
                     ->withTimestamps();
     }

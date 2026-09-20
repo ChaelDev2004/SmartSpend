@@ -13,7 +13,7 @@
         ->count();
 
     $chatUnreadTotal += \App\Models\Message::whereIn('group_id', function ($query) use ($user) {
-            $query->select('group_id')
+            $query->select('chat_group_id')
                   ->from('chat_group_members')
                   ->where('user_id', $user->id);
         })

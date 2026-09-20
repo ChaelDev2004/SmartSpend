@@ -159,7 +159,12 @@
                                 <div class="text-sm text-gray-900">
                                     {{ $event->location ? Str::limit($event->location, 30) : 'Online' }}
                                 </div>
-                                @if($event->max_attendees)
+                                @if($event->isPaid())
+                                    <div class="text-xs text-green-700 mt-1 font-semibold">
+                                        <i class="fas fa-qrcode mr-1"></i> ₱{{ number_format($event->payment_amount, 2) }}
+                                        · {{ $event->paid_slots }} slots
+                                    </div>
+                                @elseif($event->max_attendees)
                                     <div class="text-xs text-gray-500 mt-1">
                                         <i class="fas fa-users mr-1"></i> Max: {{ $event->max_attendees }}
                                     </div>

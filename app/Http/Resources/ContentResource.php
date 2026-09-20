@@ -9,83 +9,76 @@ class ContentResource extends JsonResource
     /**
      * Transform the resource into an array.
      */
-public function toArray($request)
-{
-    return [
-        'id' => $this->id,
-        'title' => $this->title,
-        'description' => $this->description,
-        'type' => $this->type,
-
-        'category' => $this->category,
-        'category_id' => $this->category_id,
-        'category_name' => optional($this->category)->name,
-
-        'status' => $this->status,
-        'price' => $this->price,
-        'contact_info' => $this->contact_info,
-
-        // ✅ FIXED IMAGE URL
-        'image_url' => $this->file_path
-            ? \App\Support\FilePreview::storageUrl($this->file_path)
-            : null,
-
-        // ✅ VIDEO URL (if type = video)
-        'video_url' => $this->type === 'video' && $this->file_path
-            ? \App\Support\FilePreview::storageUrl($this->file_path)
-            : null,
-
-        // ✅ MULTIPLE IMAGES SUPPORT
-        'images' => $this->images
-            ? array_map(fn($img) => \App\Support\FilePreview::storageUrl($img), (array) $this->images)
-            : [],
-
-        'view_count' => $this->view_count,
-
-        'likes_count' => $this->likes_count ?? $this->likes()->count(),
-        'comments_count' => $this->comments_count ?? $this->comments()->count(),
-        'is_liked' => (bool) ($this->is_liked ?? (
-            $request->user()
-                ? $this->likes()->where('user_id', $request->user()->id)->exists()
-                : false
-        )),
-
-        'created_at' => optional($this->created_at)->toISOString(),
-        'updated_at' => optional($this->updated_at)->toISOString(),
-
-        'created_at_formatted' => optional($this->created_at)->format('M d, Y'),
-        'created_at_diff' => optional($this->created_at)->diffForHumans(),
-
-        // Relationships
-        'creator' => new UserResource($this->whenLoaded('creator')),
-        'user' => new UserResource($this->whenLoaded('user')),
-
-        // Stats
-        'stats' => [
-            'view_count' => $this->view_count ?? 0,
-            'save_count' => $this->saved_count ?? 0,
-            'likes_count' => $this->likes_count ?? $this->likes()->count(),
-            'comments_count' => $this->comments_count ?? $this->comments()->count(),
-        ],
-
-        // Flags
-        'is_saved' => $request->user()
-    ? optional($this->savedBy)->contains($request->user()->id) ?? false
-    : false,
-
-        'is_owner' => $request->user()
-            ? $this->user_id === $request->user()->id
-            : false,
-    ];
-}
-
-    /**
-     * Add extra data
-     */
-    public function with($request)
+    public function toArray($request)
     {
+        $category = $this->category;
+        $categoryName = null;
+        if (is_object($category) && isset($category->name)) {
+            $categoryName = $category->name;
+        } elseif (is_string($category) && $category !== '') {
+            $categoryName = $category;
+        }
+
+        $fileUrl = $this->file_path
+            ? \App\Support\FilePreview::storageUrl($this->file_path)
+            : null;
+
         return [
-            'success' => true,
+            'id' => $this->id,
+            'title' => $this->title,
+            'description' => $this->body ?? $this->description,
+            'body' => $this->body,
+            'type' => $this->type,
+
+            'category' => is_string($category) ? $category : ($categoryName ?? 'general'),
+            'category_id' => $this->category_id ?? null,
+            'category_name' => $categoryName,
+
+            'status' => $this->status,
+            'price' => $this->price ?? null,
+            'contact_info' => $this->contact_info ?? null,
+
+            'image_url' => $fileUrl,
+            'video_url' => $this->type === 'video'
+                ? ($this->video_url ?: $fileUrl)
+                : null,
+
+            'images' => !empty($this->images)
+                ? array_map(
+                    fn ($img) => \App\Support\FilePreview::storageUrl($img),
+                    (array) $this->images
+                )
+                : ($fileUrl && $this->type === 'image' ? [$fileUrl] : []),
+
+            'view_count' => $this->view_count ?? 0,
+            'likes_count' => $this->likes_count ?? 0,
+            'comments_count' => $this->comments_count ?? 0,
+            'is_liked' => (bool) ($this->is_liked ?? false),
+
+            'created_at' => optional($this->created_at)->toISOString(),
+            'updated_at' => optional($this->updated_at)->toISOString(),
+            'created_at_formatted' => optional($this->created_at)->format('M d, Y'),
+            'created_at_diff' => optional($this->created_at)->diffForHumans(),
+
+            'creator' => $this->whenLoaded('creator', fn () => new UserResource($this->creator)),
+            'user' => $this->whenLoaded('user', fn () => new UserResource($this->user)),
+
+            'stats' => [
+                'view_count' => $this->view_count ?? 0,
+                'save_count' => $this->saved_count ?? 0,
+                'likes_count' => $this->likes_count ?? 0,
+                'comments_count' => $this->comments_count ?? 0,
+            ],
+
+            'is_saved' => $request->user()
+                ? ($this->relationLoaded('savedByUsers')
+                    ? $this->savedByUsers->contains('id', $request->user()->id)
+                    : $this->savedByUsers()->where('users.id', $request->user()->id)->exists())
+                : false,
+
+            'is_owner' => $request->user()
+                ? (int) $this->created_by === (int) $request->user()->id
+                : false,
         ];
     }
 }

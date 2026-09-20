@@ -33,9 +33,20 @@ class EventResource extends JsonResource
             'max_attendees' => $this->max_attendees,
             'current_attendees' => $this->when(isset($this->attendees_count), $this->attendees_count, 0),
             'is_full' => $this->max_attendees ? ($this->attendees_count >= $this->max_attendees) : false,
-            'image_url' => $this->image_url ? asset('storage/' . $this->image_url) : null,
-            'banner_url' => $this->banner_url ? asset('storage/' . $this->banner_url) : null,
+            'image_url' => $this->image_url,
+            'banner_url' => $this->banner_url ?? null,
             'view_count' => $this->view_count ?? 0,
+
+            // Paid registration (GCash)
+            'payment_enabled' => (bool) $this->payment_enabled,
+            'is_paid' => $this->isPaid(),
+            'payment_amount' => $this->payment_amount !== null ? (float) $this->payment_amount : null,
+            'paid_slots' => $this->paid_slots,
+            'paid_slots_remaining' => $this->when($this->isPaid(), fn () => $this->paidSlotsRemaining()),
+            'payment_method' => $this->payment_method,
+            'payment_account_name' => $this->payment_account_name,
+            'payment_account_number' => $this->payment_account_number,
+            'payment_qr_url' => $this->payment_qr_url,
 
             // Event timing
             'is_upcoming' => $this->event_date ? $this->event_date->isFuture() : false,
@@ -57,12 +68,33 @@ class EventResource extends JsonResource
                     : false;
             }),
 
+            'my_registration' => $this->when(
+                $request->user() && $this->relationLoaded('registrations'),
+                function () use ($request) {
+                    $reg = $this->registrations
+                        ->where('user_id', $request->user()->id)
+                        ->sortByDesc('id')
+                        ->first()
+                        ?? $this->registrations
+                            ->filter(fn ($r) => strtolower((string) $r->email) === strtolower((string) $request->user()->email))
+                            ->sortByDesc('id')
+                            ->first();
+
+                    return $reg ? new EventRegistrationResource($reg) : null;
+                }
+            ),
+
             'can_register' => $this->when($request->user(), function() {
-                return $this->status === 'approved'
-                    && $this->event_date
-                    && $this->event_date->isFuture()
-                    && (!$this->max_attendees || $this->attendees_count < $this->max_attendees);
+                if ($this->status !== 'approved' || ! $this->event_date || ! $this->event_date->isFuture()) {
+                    return false;
+                }
+                if ($this->isPaid()) {
+                    return $this->paidSlotsRemaining() > 0;
+                }
+                return ! $this->max_attendees || $this->attendees_count < $this->max_attendees;
             }),
+
+            'requires_payment' => $this->isPaid(),
 
             // Timestamps
             'created_at' => $this->created_at ? $this->created_at->toISOString() : null,

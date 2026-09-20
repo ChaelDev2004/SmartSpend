@@ -20,6 +20,19 @@ class EventEngagementController extends Controller
         return $this->respond($request, $summary, $summary['liked'] ? 'Liked.' : 'Like removed.');
     }
 
+    public function indexComments(Request $request, Event $event)
+    {
+        $this->engagement->ensureCanEngage($request->user(), $event);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'comments' => $this->engagement->comments($event, $request->user())->values(),
+                'summary' => $this->engagement->summary($event, $request->user()),
+            ],
+        ]);
+    }
+
     public function storeComment(Request $request, Event $event)
     {
         $data = $request->validate([

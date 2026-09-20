@@ -17,15 +17,18 @@ use Illuminate\Support\Facades\Log;
 use App\Services\NotificationService;
 use App\Http\Resources\ContentResource;
 use App\Http\Resources\EventResource;
+use App\Http\Resources\EventRegistrationResource;
 use App\Http\Resources\UserResource;
 use App\Http\Resources\FranchiseApplicationResource;
 use App\Http\Resources\NotificationResource;
+use App\Models\EventRegistration;
 
 class WorkingApiController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth:api', 'role:working']);
+        // Auth + role are applied on the route group (auth:sanctum, role:working).
+        // Do not re-apply auth:api here — it breaks Bearer-token API clients.
     }
 
     /**
@@ -113,8 +116,9 @@ class WorkingApiController extends Controller
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%")
-                  ->orWhere('type', 'like', "%{$search}%");
+                  ->orWhere('body', 'like', "%{$search}%")
+                  ->orWhere('type', 'like', "%{$search}%")
+                  ->orWhere('category', 'like', "%{$search}%");
             });
         }
 
@@ -123,8 +127,10 @@ class WorkingApiController extends Controller
             $query->where('type', $request->type);
         }
 
-        // Filter by category
-        if ($request->has('category_id')) {
+        // Filter by category (string column on contents)
+        if ($request->filled('category')) {
+            $query->where('category', $request->category);
+        } elseif ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
         }
 
@@ -133,7 +139,7 @@ class WorkingApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => ContentResource::collection($ads),
+            'data' => ContentResource::collection($ads->getCollection())->resolve(),
             'meta' => [
                 'current_page' => $ads->currentPage(),
                 'last_page' => $ads->lastPage(),
@@ -203,12 +209,12 @@ class WorkingApiController extends Controller
     {
         $query = Event::where('status', 'approved')->latest();
 
-        // Filter upcoming/past
+        // Filter upcoming/past (compare by calendar date so same-day events stay visible)
         if ($request->has('filter')) {
             if ($request->filter === 'upcoming') {
-                $query->where('event_date', '>=', now());
+                $query->whereDate('event_date', '>=', now()->toDateString());
             } elseif ($request->filter === 'past') {
-                $query->where('event_date', '<', now());
+                $query->whereDate('event_date', '<', now()->toDateString());
             }
         }
 
@@ -227,7 +233,7 @@ class WorkingApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => EventResource::collection($events),
+            'data' => EventResource::collection($events->getCollection())->resolve(),
             'meta' => [
                 'current_page' => $events->currentPage(),
                 'last_page' => $events->lastPage(),
@@ -248,13 +254,26 @@ class WorkingApiController extends Controller
         $canAttend = $this->canUserAttendEvent(Auth::user(), $event);
         $isRegistered = $event->attendees()->where('user_id', Auth::id())->exists();
 
+        $paidRegistration = EventRegistration::where('event_id', $event->id)
+            ->where(function ($q) {
+                $q->where('user_id', Auth::id())
+                    ->orWhere('email', strtolower((string) Auth::user()->email));
+            })
+            ->latest()
+            ->first();
+
         return response()->json([
             'success' => true,
             'data' => [
                 'event' => new EventResource($event),
                 'can_attend' => $canAttend,
-                'is_registered' => $isRegistered,
-                'current_attendees' => $event->attendees()->count()
+                'is_registered' => $isRegistered || ($paidRegistration && $paidRegistration->isApproved()),
+                'requires_payment' => $event->isPaid(),
+                'paid_slots_remaining' => $event->isPaid() ? $event->paidSlotsRemaining() : null,
+                'registration' => $paidRegistration
+                    ? new EventRegistrationResource($paidRegistration)
+                    : null,
+                'current_attendees' => $event->attendees()->count(),
             ]
         ]);
     }
@@ -267,6 +286,14 @@ class WorkingApiController extends Controller
     {
         $event = Event::findOrFail($id);
         $user = Auth::user();
+
+        if ($event->isPaid()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This event requires payment. Use POST /api/working/events/{id}/apply with payment proof.',
+                'requires_payment' => true,
+            ], 422);
+        }
 
         // Validation
         if ($event->status !== 'approved') {
@@ -978,7 +1005,7 @@ class WorkingApiController extends Controller
             'event_title' => $event->title,
             'user_name' => $user->name,
             'registered_at' => now()->toDateTimeString(),
-            'link' => route('admin.events.show', $event->id),
+            'link' => NotificationService::eventShowUrl($event) ?? route('subadmin.events.show', $event->id),
         ]);
     }
 

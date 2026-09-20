@@ -17,6 +17,13 @@ class Event extends Model
         'created_by',
         'status',
         'image',
+        'payment_enabled',
+        'payment_amount',
+        'paid_slots',
+        'payment_method',
+        'payment_account_name',
+        'payment_account_number',
+        'payment_qr_path',
         'cancelled_at',      // Add this
         'cancelled_by',      // Add this
         'cancel_reason',
@@ -26,6 +33,9 @@ class Event extends Model
     'event_date' => 'datetime',
     'is_featured' => 'boolean',
     'cancelled_at' => 'datetime',
+    'payment_enabled' => 'boolean',
+    'payment_amount' => 'decimal:2',
+    'paid_slots' => 'integer',
 ];
 
     const STATUS_PENDING  = 'pending';
@@ -85,6 +95,50 @@ class Event extends Model
     public function comments()
     {
         return $this->hasMany(EventComment::class)->latest();
+    }
+
+    public function registrations()
+    {
+        return $this->hasMany(EventRegistration::class);
+    }
+
+    public function isPaid(): bool
+    {
+        return (bool) $this->payment_enabled && $this->payment_amount !== null && (float) $this->payment_amount > 0;
+    }
+
+    public function occupiedPaidSlots(): int
+    {
+        return $this->registrations()
+            ->whereIn('status', [
+                EventRegistration::STATUS_PENDING,
+                EventRegistration::STATUS_APPROVED,
+            ])
+            ->count();
+    }
+
+    public function paidSlotsRemaining(): int
+    {
+        if (! $this->isPaid()) {
+            return 0;
+        }
+
+        $slots = (int) ($this->paid_slots ?: 0);
+
+        return max(0, $slots - $this->occupiedPaidSlots());
+    }
+
+    public function getPaymentQrUrlAttribute(): ?string
+    {
+        if (! $this->payment_qr_path) {
+            return null;
+        }
+
+        if (\App\Support\FilePreview::exists($this->payment_qr_path)) {
+            return \App\Support\FilePreview::storageUrl($this->payment_qr_path);
+        }
+
+        return asset('storage/' . ltrim($this->payment_qr_path, '/'));
     }
 
     public function isEngageable(): bool

@@ -20,6 +20,19 @@ class DocumentEngagementController extends Controller
         return $this->respond($request, $summary, $summary['liked'] ? 'Liked.' : 'Like removed.');
     }
 
+    public function indexComments(Request $request, Document $document)
+    {
+        $this->engagement->ensureCanEngage($request->user(), $document);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'comments' => $this->engagement->comments($document, $request->user())->values(),
+                'summary' => $this->engagement->summary($document, $request->user()),
+            ],
+        ]);
+    }
+
     public function storeComment(Request $request, Document $document)
     {
         $data = $request->validate([

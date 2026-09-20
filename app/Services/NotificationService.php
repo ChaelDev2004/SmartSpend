@@ -104,7 +104,7 @@ class NotificationService
             'working' => ['working.events.show'],
             'non_working' => ['nonWorking.events.show'],
             'super_admin' => ['subadmin.events.show', 'franchisingAdmin.events.show'],
-            'admin' => ['admin.events.show', 'subadmin.events.show'],
+            'admin' => ['subadmin.events.show', 'franchisingAdmin.events.show'],
         ];
 
         $fallbacks = [

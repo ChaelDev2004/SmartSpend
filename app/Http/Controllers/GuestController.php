@@ -539,7 +539,18 @@ class GuestController extends Controller
 
         $event->load('creator');
 
-        return view('guest.events.show', compact('event'));
+        $paidRegistration = null;
+        if (Auth::check()) {
+            $paidRegistration = \App\Models\EventRegistration::where('event_id', $event->id)
+                ->where(function ($q) {
+                    $q->where('user_id', Auth::id())
+                        ->orWhere('email', strtolower((string) Auth::user()->email));
+                })
+                ->latest()
+                ->first();
+        }
+
+        return view('guest.events.show', compact('event', 'paidRegistration'));
     }
 
     /**

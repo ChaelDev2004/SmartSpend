@@ -124,6 +124,109 @@
                     <p class="mt-1 text-sm text-gray-500">Supported formats: JPG, PNG, GIF. Max size: 2MB</p>
                 </div>
 
+                <!-- Paid registration -->
+                <div class="border border-green-100 rounded-xl p-4 bg-green-50/40 space-y-4">
+                    <div class="flex items-start gap-3">
+                        <input type="checkbox"
+                               id="payment_enabled"
+                               name="payment_enabled"
+                               value="1"
+                               {{ old('payment_enabled') ? 'checked' : '' }}
+                               class="mt-1 rounded border-gray-300 text-green-600 focus:ring-green-500"
+                               onchange="togglePaymentFields()">
+                        <div>
+                            <label for="payment_enabled" class="block text-sm font-semibold text-gray-800">
+                                Require payment for first N attendees
+                            </label>
+                            <p class="text-xs text-gray-500 mt-1">
+                                Upload your GCash QR. Guests, working, and non-working users will pay and submit proof before getting a ticket code.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="paymentFields" class="space-y-4 {{ old('payment_enabled') ? '' : 'hidden' }}">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="payment_amount" class="block text-sm font-medium text-gray-700 mb-2">
+                                    Amount (PHP) <span class="text-red-500">*</span>
+                                </label>
+                                <input type="number"
+                                       step="0.01"
+                                       min="1"
+                                       id="payment_amount"
+                                       name="payment_amount"
+                                       value="{{ old('payment_amount') }}"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 @error('payment_amount') border-red-500 @enderror"
+                                       placeholder="e.g. 150.00">
+                                @error('payment_amount')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                            <div>
+                                <label for="paid_slots" class="block text-sm font-medium text-gray-700 mb-2">
+                                    Paid slots (first N)
+                                </label>
+                                <input type="number"
+                                       min="1"
+                                       id="paid_slots"
+                                       name="paid_slots"
+                                       value="{{ old('paid_slots', 50) }}"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 @error('paid_slots') border-red-500 @enderror">
+                                @error('paid_slots')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="payment_method" class="block text-sm font-medium text-gray-700 mb-2">Payment method</label>
+                                <select id="payment_method" name="payment_method"
+                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500">
+                                    <option value="gcash" {{ old('payment_method', 'gcash') === 'gcash' ? 'selected' : '' }}>GCash</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="payment_account_name" class="block text-sm font-medium text-gray-700 mb-2">Account name</label>
+                                <input type="text"
+                                       id="payment_account_name"
+                                       name="payment_account_name"
+                                       value="{{ old('payment_account_name') }}"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                                       placeholder="Name on GCash">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="payment_account_number" class="block text-sm font-medium text-gray-700 mb-2">Account / mobile number</label>
+                            <input type="text"
+                                   id="payment_account_number"
+                                   name="payment_account_number"
+                                   value="{{ old('payment_account_number') }}"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                                   placeholder="09XXXXXXXXX">
+                        </div>
+
+                        <div>
+                            <label for="payment_qr" class="block text-sm font-medium text-gray-700 mb-2">
+                                GCash QR image <span class="text-red-500">*</span>
+                            </label>
+                            <input type="file"
+                                   id="payment_qr"
+                                   name="payment_qr"
+                                   accept="image/*"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg @error('payment_qr') border-red-500 @enderror"
+                                   onchange="previewPaymentQr(event)">
+                            @error('payment_qr')
+                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                            <div class="mt-2">
+                                <img id="paymentQrPreview" class="hidden max-w-xs h-auto rounded-lg border" alt="GCash QR preview">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Status -->
                 <div>
                     <label for="status" class="block text-sm font-medium text-gray-700 mb-2">
@@ -184,11 +287,30 @@ function previewImage(event) {
     }
 }
 
-// Set minimum date to today and auto-set default time
+function previewPaymentQr(event) {
+    const input = event.target;
+    const preview = document.getElementById('paymentQrPreview');
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            preview.src = e.target.result;
+            preview.classList.remove('hidden');
+        };
+        reader.readAsDataURL(input.files[0]);
+    } else {
+        preview.src = '';
+        preview.classList.add('hidden');
+    }
+}
+
+function togglePaymentFields() {
+    const enabled = document.getElementById('payment_enabled').checked;
+    document.getElementById('paymentFields').classList.toggle('hidden', !enabled);
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const now = new Date();
 
-    // Format to YYYY-MM-DDTHH:mm (datetime-local format)
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
@@ -201,10 +323,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const dateInput = document.getElementById('event_date');
     dateInput.min = minDateTime;
 
-    // Set default value to next hour if no existing value
     if (!dateInput.value) {
         dateInput.value = nextHourDateTime;
     }
+
+    togglePaymentFields();
 });
 </script>
 @endpush

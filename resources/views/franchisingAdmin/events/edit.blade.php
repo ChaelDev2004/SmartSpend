@@ -156,6 +156,90 @@
                 </div>
             </div>
 
+            {{-- Paid registration --}}
+            <div class="payment-card">
+                <label class="checkbox-label" style="margin-bottom: 1rem;">
+                    <input type="checkbox"
+                           id="payment_enabled"
+                           name="payment_enabled"
+                           value="1"
+                           {{ old('payment_enabled', $event->payment_enabled) ? 'checked' : '' }}
+                           onchange="togglePaymentFields()">
+                    <span class="checkbox-text"><strong>Require payment for first N attendees</strong></span>
+                </label>
+
+                <div id="paymentFields" style="{{ old('payment_enabled', $event->payment_enabled) ? '' : 'display:none;' }}">
+                    <div class="form-row">
+                        <div class="form-col">
+                            <div class="form-group">
+                                <label for="payment_amount" class="form-label">Amount (PHP) <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="1" class="form-control @error('payment_amount') is-invalid @enderror"
+                                       id="payment_amount" name="payment_amount"
+                                       value="{{ old('payment_amount', $event->payment_amount) }}">
+                                @error('payment_amount')<span class="error-message">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                        <div class="form-col">
+                            <div class="form-group">
+                                <label for="paid_slots" class="form-label">Paid slots (first N)</label>
+                                <input type="number" min="1" class="form-control @error('paid_slots') is-invalid @enderror"
+                                       id="paid_slots" name="paid_slots"
+                                       value="{{ old('paid_slots', $event->paid_slots ?? 50) }}">
+                                @error('paid_slots')<span class="error-message">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-col">
+                            <div class="form-group">
+                                <label for="payment_method" class="form-label">Payment method</label>
+                                <select class="form-control" id="payment_method" name="payment_method">
+                                    <option value="gcash" {{ old('payment_method', $event->payment_method ?? 'gcash') === 'gcash' ? 'selected' : '' }}>GCash</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-col">
+                            <div class="form-group">
+                                <label for="payment_account_name" class="form-label">Account name</label>
+                                <input type="text" class="form-control" id="payment_account_name" name="payment_account_name"
+                                       value="{{ old('payment_account_name', $event->payment_account_name) }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="payment_account_number" class="form-label">Account / mobile number</label>
+                        <input type="text" class="form-control" id="payment_account_number" name="payment_account_number"
+                               value="{{ old('payment_account_number', $event->payment_account_number) }}">
+                    </div>
+
+                    @if($event->payment_qr_path)
+                        <div class="current-image-section" style="margin-bottom: 1rem;">
+                            <label class="section-label">Current GCash QR</label>
+                            <div class="image-preview">
+                                <img src="{{ $event->payment_qr_url }}" alt="GCash QR" class="preview-img">
+                                <div class="checkbox-group">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" name="remove_payment_qr" value="1">
+                                        <span class="checkbox-text text-danger">Remove current QR</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
+                    <div class="form-group">
+                        <label for="payment_qr" class="form-label">
+                            GCash QR image @if(!$event->payment_qr_path)<span class="text-danger">*</span>@endif
+                        </label>
+                        <input type="file" class="form-control @error('payment_qr') is-invalid @enderror"
+                               id="payment_qr" name="payment_qr" accept="image/*">
+                        @error('payment_qr')<span class="error-message">{{ $message }}</span>@enderror
+                    </div>
+                </div>
+            </div>
+
             {{-- Event Metadata (Read-only) --}}
             <div class="info-card">
                 <div class="info-header">
@@ -506,6 +590,14 @@
         border-top: 1px solid #e5e7eb;
     }
 
+    .payment-card {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 0.75rem;
+        padding: 1.25rem;
+        margin-bottom: 1.5rem;
+    }
+
     @media (max-width: 768px) {
         .form-row {
             grid-template-columns: 1fr;
@@ -533,7 +625,6 @@
 </style>
 
 <script>
-    // Update custom file input label with selected filename
     document.getElementById('image').addEventListener('change', function(e) {
         const fileName = e.target.files[0] ? e.target.files[0].name : 'Choose file';
         const fileLabel = document.querySelector('.file-text');
@@ -542,7 +633,11 @@
         }
     });
 
-    // Warn user if they have unsaved changes
+    function togglePaymentFields() {
+        const enabled = document.getElementById('payment_enabled').checked;
+        document.getElementById('paymentFields').style.display = enabled ? '' : 'none';
+    }
+
     (function() {
         const form = document.querySelector('form');
         let formChanged = false;

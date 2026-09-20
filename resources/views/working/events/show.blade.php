@@ -249,6 +249,7 @@
     }
     $isUpcoming = $event->event_date >= now();
     $isApproved = $event->status == 'approved';
+    $paidRegistration = $paidRegistration ?? null;
 @endphp
 
 <div class="wes-layout">
@@ -304,6 +305,40 @@
                 <x-event-engagement :event="$event" />
             </div>
 
+            @include('partials.event-payment-info', ['event' => $event])
+
+            @if($event->isPaid() && $isUpcoming && $isApproved && $event->paidSlotsRemaining() > 0 && empty($paidRegistration))
+                @include('partials.event-apply-form', [
+                    'event' => $event,
+                    'applyRoute' => route('working.events.apply', $event),
+                ])
+            @endif
+
+            @if(!empty($paidRegistration))
+                <div class="wes-section">
+                    @if($paidRegistration->isApproved())
+                        @include('partials.event-ticket-card', [
+                            'registration' => $paidRegistration,
+                            'ticketUrl' => route('working.events.my-ticket', $event),
+                        ])
+                    @elseif($paidRegistration->isPending())
+                        <div class="alert alert-warning">Your payment proof is pending admin review.</div>
+                    @else
+                        <div class="alert alert-danger">
+                            Previous registration was rejected.
+                            @if($paidRegistration->reject_reason) {{ $paidRegistration->reject_reason }} @endif
+                            You may re-submit below if slots remain.
+                        </div>
+                        @if($event->paidSlotsRemaining() > 0)
+                            @include('partials.event-apply-form', [
+                                'event' => $event,
+                                'applyRoute' => route('working.events.apply', $event),
+                            ])
+                        @endif
+                    @endif
+                </div>
+            @endif
+
             <!-- Details -->
             <div class="wes-section">
                 <h5>Details</h5>
@@ -336,7 +371,7 @@
                     <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Events
                 </a>
 
-                @if($isUpcoming && !$isRegistered && $isApproved)
+                @if($isUpcoming && !$isRegistered && $isApproved && !$event->isPaid())
                 <form action="{{ route('working.events.register', $event->id) }}" method="POST">
                     @csrf
                     <button type="submit" class="btn btn-primary">
@@ -355,7 +390,18 @@
         <div class="wes-panel" id="register">
             <div class="wes-panel-head"><h6>Registration</h6></div>
             <div class="wes-panel-body">
-                @if($isRegistered)
+                @if($event->isPaid())
+                    @if(!empty($paidRegistration) && $paidRegistration->isApproved())
+                        @include('partials.event-ticket-card', [
+                            'registration' => $paidRegistration,
+                            'ticketUrl' => route('working.events.my-ticket', $event),
+                        ])
+                    @elseif(!empty($paidRegistration) && $paidRegistration->isPending())
+                        <div class="alert alert-warning">Payment proof pending review.</div>
+                    @else
+                        <p class="wes-register-note">Scan the GCash QR and submit your payment proof on this page.</p>
+                    @endif
+                @elseif($isRegistered)
                 <div class="alert alert-success">
                     <i class="fas fa-check-circle" aria-hidden="true"></i>
                     <span>You are registered for this event!</span>

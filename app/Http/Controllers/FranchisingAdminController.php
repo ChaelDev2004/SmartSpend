@@ -11,11 +11,13 @@ use App\Models\DocumentLike;
 use App\Models\Event;
 use App\Models\EventComment;
 use App\Models\EventLike;
+use App\Models\EventRegistration;
 use App\Models\User;
 use App\Models\Notification;
 use App\Services\ContentEngagementService;
 use App\Services\DocumentEngagementService;
 use App\Services\EventEngagementService;
+use App\Services\EventRegistrationService;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -711,22 +713,41 @@ class FranchisingAdminController extends Controller
             'event_date' => 'required|date|after_or_equal:today',
             'location' => 'nullable|string|max:255',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'status' => 'nullable|in:pending,approved'
+            'status' => 'nullable|in:pending,approved',
+            'payment_enabled' => 'nullable|boolean',
+            'payment_amount' => 'nullable|required_if:payment_enabled,1|numeric|min:1',
+            'paid_slots' => 'nullable|integer|min:1|max:10000',
+            'payment_method' => 'nullable|string|max:50',
+            'payment_account_name' => 'nullable|string|max:255',
+            'payment_account_number' => 'nullable|string|max:255',
+            'payment_qr' => 'nullable|required_if:payment_enabled,1|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
         ]);
 
-        $eventData = $validated;
+        $eventData = collect($validated)->except(['payment_qr', 'payment_enabled'])->all();
         $eventData['created_by'] = Auth::id();
-        $eventData['status'] = $eventData['status'] ?? 'pending';
+        $eventData['status'] = $eventData['status'] ?? 'approved';
+        $eventData['payment_enabled'] = $request->boolean('payment_enabled');
+        $eventData['paid_slots'] = (int) ($validated['paid_slots'] ?? 50);
+        $eventData['payment_method'] = $validated['payment_method'] ?? 'gcash';
 
-        // Handle image upload
+        if (! $eventData['payment_enabled']) {
+            $eventData['payment_amount'] = null;
+            $eventData['payment_account_name'] = null;
+            $eventData['payment_account_number'] = null;
+            $eventData['payment_qr_path'] = null;
+        }
+
         if ($request->hasFile('image')) {
             $imagePath = $request->file('image')->store('events', 'public');
             $eventData['image'] = $imagePath;
         }
 
+        if ($eventData['payment_enabled'] && $request->hasFile('payment_qr')) {
+            $eventData['payment_qr_path'] = $request->file('payment_qr')->store('events/payment_qr', 'public');
+        }
+
         $event = Event::create($eventData);
 
-        // Send notification about new event creation to all admins
         NotificationService::notifyEventCreated($event, Auth::user());
 
         return redirect()->route('franchisingAdmin.events.index')
@@ -753,27 +774,68 @@ class FranchisingAdminController extends Controller
             'location' => 'nullable|string|max:255',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'status' => 'required|in:pending,approved,cancelled',
-            'remove_image' => 'nullable|boolean'
+            'remove_image' => 'nullable|boolean',
+            'payment_enabled' => 'nullable|boolean',
+            'payment_amount' => 'nullable|required_if:payment_enabled,1|numeric|min:1',
+            'paid_slots' => 'nullable|integer|min:1|max:10000',
+            'payment_method' => 'nullable|string|max:50',
+            'payment_account_name' => 'nullable|string|max:255',
+            'payment_account_number' => 'nullable|string|max:255',
+            'payment_qr' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'remove_payment_qr' => 'nullable|boolean',
         ]);
 
-        $eventData = $validated;
+        if ($request->boolean('payment_enabled') && ! $request->hasFile('payment_qr') && ! $event->payment_qr_path) {
+            return back()->withInput()->withErrors([
+                'payment_qr' => 'Please upload a GCash QR image for paid events.',
+            ]);
+        }
 
-        // Handle image removal
-        if (isset($validated['remove_image']) && $validated['remove_image']) {
+        $eventData = collect($validated)->except([
+            'payment_qr',
+            'payment_enabled',
+            'remove_image',
+            'remove_payment_qr',
+        ])->all();
+
+        $eventData['payment_enabled'] = $request->boolean('payment_enabled');
+        $eventData['paid_slots'] = (int) ($validated['paid_slots'] ?? $event->paid_slots ?? 50);
+        $eventData['payment_method'] = $validated['payment_method'] ?? 'gcash';
+
+        if ($request->boolean('remove_image')) {
             if ($event->image) {
                 Storage::disk('public')->delete($event->image);
             }
             $eventData['image'] = null;
         }
 
-        // Handle new image upload
         if ($request->hasFile('image')) {
-            // Delete old image if exists
             if ($event->image) {
                 Storage::disk('public')->delete($event->image);
             }
-            $imagePath = $request->file('image')->store('events', 'public');
-            $eventData['image'] = $imagePath;
+            $eventData['image'] = $request->file('image')->store('events', 'public');
+        }
+
+        if (! $eventData['payment_enabled']) {
+            if ($event->payment_qr_path) {
+                Storage::disk('public')->delete($event->payment_qr_path);
+            }
+            $eventData['payment_amount'] = null;
+            $eventData['payment_account_name'] = null;
+            $eventData['payment_account_number'] = null;
+            $eventData['payment_qr_path'] = null;
+        } else {
+            if ($request->boolean('remove_payment_qr') && $event->payment_qr_path) {
+                Storage::disk('public')->delete($event->payment_qr_path);
+                $eventData['payment_qr_path'] = null;
+            }
+
+            if ($request->hasFile('payment_qr')) {
+                if ($event->payment_qr_path) {
+                    Storage::disk('public')->delete($event->payment_qr_path);
+                }
+                $eventData['payment_qr_path'] = $request->file('payment_qr')->store('events/payment_qr', 'public');
+            }
         }
 
         $event->update($eventData);
@@ -803,6 +865,9 @@ class FranchisingAdminController extends Controller
         // Delete associated image if exists
         if ($event->image) {
             Storage::disk('public')->delete($event->image);
+        }
+        if ($event->payment_qr_path) {
+            Storage::disk('public')->delete($event->payment_qr_path);
         }
 
         $eventTitle = $event->title;
@@ -910,12 +975,43 @@ class FranchisingAdminController extends Controller
     }
 
     /**
-     * Event Attendance Management
+     * Event Attendance / Paid Registrations Management
      */
     public function eventAttendance(Event $event)
     {
         $event->load('creator', 'attendees');
-        return view('franchisingAdmin.events.attendance', compact('event'));
+        $registrations = $event->registrations()
+            ->with(['user', 'reviewer'])
+            ->latest()
+            ->paginate(20);
+
+        return view('franchisingAdmin.events.registrations', compact('event', 'registrations'));
+    }
+
+    public function approveEventRegistration(Event $event, EventRegistration $registration, EventRegistrationService $service)
+    {
+        if ($registration->event_id !== $event->id) {
+            abort(404);
+        }
+
+        $service->approve($registration, Auth::user());
+
+        return back()->with('success', 'Registration approved. Ticket code: ' . $registration->fresh()->ticket_code);
+    }
+
+    public function rejectEventRegistration(Request $request, Event $event, EventRegistration $registration, EventRegistrationService $service)
+    {
+        if ($registration->event_id !== $event->id) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'reject_reason' => 'nullable|string|max:500',
+        ]);
+
+        $service->reject($registration, Auth::user(), $validated['reject_reason'] ?? null);
+
+        return back()->with('success', 'Registration rejected.');
     }
 
     /**

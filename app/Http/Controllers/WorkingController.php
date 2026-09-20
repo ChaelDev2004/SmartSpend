@@ -263,12 +263,22 @@ class WorkingController extends Controller
             abort(404, 'This event is not available.');
         }
 
-        $event->load('creator');
+        $event->load('creator', 'attendees');
 
-        // Check if user can register/attend
         $canAttend = $this->canUserAttendEvent(Auth::user(), $event);
 
-        return view('working.events.show', compact('event', 'canAttend'));
+        $paidRegistration = null;
+        if (Auth::check()) {
+            $paidRegistration = \App\Models\EventRegistration::where('event_id', $event->id)
+                ->where(function ($q) {
+                    $q->where('user_id', Auth::id())
+                        ->orWhere('email', strtolower((string) Auth::user()->email));
+                })
+                ->latest()
+                ->first();
+        }
+
+        return view('working.events.show', compact('event', 'canAttend', 'paidRegistration'));
     }
 
     /**
@@ -276,6 +286,10 @@ class WorkingController extends Controller
      */
     public function registerEvent(Request $request, Event $event)
     {
+        if ($event->isPaid()) {
+            return back()->with('error', 'This event requires payment. Please submit your GCash payment proof on the event page.');
+        }
+
         // Validation
         if ($event->status !== 'approved') {
             return back()->with('error', 'This event is not available for registration.');
@@ -349,7 +363,7 @@ class WorkingController extends Controller
             'event_title' => $event->title,
             'user_name' => $user->name,
             'registered_at' => now()->toDateTimeString(),
-            'link' => route('admin.events.show', $event->id),
+            'link' => NotificationService::eventShowUrl($event) ?? route('subadmin.events.show', $event->id),
         ]);
 
         return back()->with('success', 'Successfully registered for the event!');

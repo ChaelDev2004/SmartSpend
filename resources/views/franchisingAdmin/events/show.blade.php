@@ -26,6 +26,11 @@
                 <a href="{{ route('franchisingAdmin.events.edit', $event->id) }}" class="btn btn-primary">
                     ✏️ Edit Event
                 </a>
+                @if($event->isPaid())
+                <a href="{{ route('franchisingAdmin.events.attendance', $event) }}" class="btn btn-secondary">
+                    🎫 Registrations
+                </a>
+                @endif
                 @if($event->status != 'cancelled')
                 <button type="button" class="btn btn-danger" onclick="openModal('cancelEventModal')">
                     ✖️ Cancel Event
@@ -105,6 +110,27 @@
                                 <th>Description:</th>
                                 <td>{{ $event->description ?? 'No description provided' }}</td>
                             </tr>
+                            @if($event->isPaid())
+                            <tr>
+                                <th>Payment:</th>
+                                <td>
+                                    ₱{{ number_format($event->payment_amount, 2) }} via {{ strtoupper($event->payment_method ?? 'gcash') }}
+                                    · First {{ $event->paid_slots }} slots
+                                    · {{ $event->paidSlotsRemaining() }} remaining
+                                    <div style="margin-top:0.5rem;">
+                                        <a href="{{ route('franchisingAdmin.events.attendance', $event) }}" class="btn btn-primary" style="font-size:0.8rem;">
+                                            Review Registrations
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            @if($event->payment_qr_url)
+                            <tr>
+                                <th>GCash QR:</th>
+                                <td><img src="{{ $event->payment_qr_url }}" alt="GCash QR" style="max-height:140px;border-radius:8px;border:1px solid #e5e7eb;"></td>
+                            </tr>
+                            @endif
+                            @endif
                         </table>
                     </div>
                 </div>

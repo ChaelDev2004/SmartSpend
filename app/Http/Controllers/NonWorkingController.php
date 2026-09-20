@@ -359,7 +359,18 @@ public function feed()
             ->take(3)
             ->get();
 
-        return view('nonWorking.events.show', compact('event', 'relatedEvents'));
+        $paidRegistration = null;
+        if (Auth::check()) {
+            $paidRegistration = \App\Models\EventRegistration::where('event_id', $event->id)
+                ->where(function ($q) {
+                    $q->where('user_id', Auth::id())
+                        ->orWhere('email', strtolower((string) Auth::user()->email));
+                })
+                ->latest()
+                ->first();
+        }
+
+        return view('nonWorking.events.show', compact('event', 'relatedEvents', 'paidRegistration'));
     }
 
     /**

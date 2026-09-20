@@ -82,6 +82,35 @@
                     <x-event-engagement :event="$event" />
                 </div>
 
+                @include('partials.event-payment-info', ['event' => $event])
+
+                @php $paidRegistration = $paidRegistration ?? null; @endphp
+                @if($event->isPaid())
+                    <div class="mb-4">
+                        <h5 class="text-muted mb-3">Avail this event</h5>
+                        @if($paidRegistration && $paidRegistration->isApproved())
+                            @include('partials.event-ticket-card', [
+                                'registration' => $paidRegistration,
+                                'ticketUrl' => route('nonWorking.events.my-ticket', $event),
+                            ])
+                        @elseif($paidRegistration && $paidRegistration->isPending())
+                            <div class="alert alert-warning">Your payment proof is pending admin review.</div>
+                        @elseif($event->paidSlotsRemaining() > 0)
+                            @if($paidRegistration && $paidRegistration->status === 'rejected')
+                                <div class="alert alert-danger mb-3">
+                                    Previous registration was rejected.
+                                    @if($paidRegistration->reject_reason) {{ $paidRegistration->reject_reason }} @endif
+                                    You may re-submit below.
+                                </div>
+                            @endif
+                            @include('partials.event-apply-form', [
+                                'event' => $event,
+                                'applyRoute' => route('nonWorking.events.apply', $event),
+                            ])
+                        @endif
+                    </div>
+                @endif
+
                 <hr>
 
                 <!-- Event Metadata -->

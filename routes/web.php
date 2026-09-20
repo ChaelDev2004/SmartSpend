@@ -45,6 +45,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\StorageFileController;
+use App\Http\Controllers\EventRegistrationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -819,6 +820,9 @@ Route::middleware(['auth', 'role:franchising_admin'])
         Route::post('/{event}/approve', [FranchisingAdminController::class, 'approveEvent'])->name('approve');
         Route::post('/{event}/cancel', [FranchisingAdminController::class, 'cancelEvent'])->name('cancel');
         Route::get('/{event}/attendance', [FranchisingAdminController::class, 'eventAttendance'])->name('attendance');
+        Route::get('/{event}/registrations', [FranchisingAdminController::class, 'eventAttendance'])->name('registrations');
+        Route::post('/{event}/registrations/{registration}/approve', [FranchisingAdminController::class, 'approveEventRegistration'])->name('registrations.approve');
+        Route::post('/{event}/registrations/{registration}/reject', [FranchisingAdminController::class, 'rejectEventRegistration'])->name('registrations.reject');
         Route::get('/export', [FranchisingAdminController::class, 'exportEvents'])->name('export');
 
 
@@ -951,8 +955,11 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
 
     // Events
     Route::get('/events', [WorkingController::class, 'eventsIndex'])->name('events.index');
+    Route::get('/events/registrations/{registration}/ticket', [EventRegistrationController::class, 'ticket'])->name('events.ticket');
     Route::get('/events/{event}', [WorkingController::class, 'showEvent'])->name('events.show');
     Route::post('/events/{event}/register', [WorkingController::class, 'registerEvent'])->name('events.register');
+    Route::post('/events/{event}/apply', [EventRegistrationController::class, 'apply'])->name('events.apply');
+    Route::get('/events/{event}/ticket', [EventRegistrationController::class, 'myTicket'])->name('events.my-ticket');
     Route::get('/my-events', [WorkingController::class, 'myEvents'])->name('events.my-events');
     Route::post('/events/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('events.like');
     Route::post('/events/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('events.comments.store');
@@ -1143,7 +1150,10 @@ Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('no
 
     // Event Routes
     Route::get('/events', [NonWorkingController::class, 'eventsIndex'])->name('events.index');
+    Route::get('/events/registrations/{registration}/ticket', [EventRegistrationController::class, 'ticket'])->name('events.ticket');
     Route::get('/events/{event}', [NonWorkingController::class, 'showEvent'])->name('events.show');
+    Route::post('/events/{event}/apply', [EventRegistrationController::class, 'apply'])->name('events.apply');
+    Route::get('/events/{event}/ticket', [EventRegistrationController::class, 'myTicket'])->name('events.my-ticket');
     Route::post('/events/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('events.like');
     Route::post('/events/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('events.comments.store');
     Route::delete('/events/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('events.comments.destroy');
@@ -1390,7 +1400,10 @@ Route::get('/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
     Route::middleware(['auth', 'role:guest'])->group(function () {
         Route::prefix('events')->name('events.')->group(function () {
             Route::get('/', [GuestController::class, 'eventsIndex'])->name('index');
+            Route::get('/registrations/{registration}/ticket', [EventRegistrationController::class, 'ticket'])->name('ticket');
             Route::get('/{event}', [GuestController::class, 'showEvent'])->name('show');
+            Route::post('/{event}/apply', [EventRegistrationController::class, 'apply'])->name('apply');
+            Route::get('/{event}/ticket', [EventRegistrationController::class, 'myTicket'])->name('my-ticket');
             Route::post('/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('like');
             Route::post('/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('comments.store');
             Route::delete('/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('comments.destroy');

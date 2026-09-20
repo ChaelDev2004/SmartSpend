@@ -43,6 +43,37 @@
             <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Engagement</h2>
             <x-event-engagement :event="$event" />
         </section>
+
+        @include('partials.event-payment-info', ['event' => $event])
+
+        @php $paidRegistration = $paidRegistration ?? null; @endphp
+        @if($event->isPaid())
+            <section>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Avail this event</h2>
+                @if($paidRegistration && $paidRegistration->isApproved())
+                    @include('partials.event-ticket-card', [
+                        'registration' => $paidRegistration,
+                        'ticketUrl' => route('guest.events.my-ticket', $event),
+                    ])
+                @elseif($paidRegistration && $paidRegistration->isPending())
+                    <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
+                        Your payment proof is pending admin review.
+                    </div>
+                @elseif($event->paidSlotsRemaining() > 0)
+                    @if($paidRegistration && $paidRegistration->status === 'rejected')
+                        <div class="rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm mb-3">
+                            Previous registration was rejected.
+                            @if($paidRegistration->reject_reason) {{ $paidRegistration->reject_reason }} @endif
+                            You may re-submit below.
+                        </div>
+                    @endif
+                    @include('partials.event-apply-form', [
+                        'event' => $event,
+                        'applyRoute' => route('guest.events.apply', $event),
+                    ])
+                @endif
+            </section>
+        @endif
     </div>
 </article>
 @endsection
