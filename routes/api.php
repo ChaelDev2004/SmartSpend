@@ -6,17 +6,20 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Instructor\InstructorDashboardController;
 use App\Http\Controllers\Api\Instructor\ActivityController;
-use App\Http\Controllers\API\Instructor\ProfileController;
-use App\Http\Controllers\API\Student\DashboardController;
-use App\Http\Controllers\API\Student\ClassController;
-use App\Http\Controllers\API\Student\StudentActivityController;
-use App\Http\Controllers\API\Student\StudentNotificationController;
-use App\Http\Controllers\API\Instructor\AttendanceController;
-use App\Http\Controllers\API\WorkingApiController;
+use App\Http\Controllers\Api\Instructor\ProfileController;
+use App\Http\Controllers\Api\Student\DashboardController;
+use App\Http\Controllers\Api\Student\ClassController;
+use App\Http\Controllers\Api\Student\StudentActivityController;
+use App\Http\Controllers\Api\Student\StudentNotificationController;
+use App\Http\Controllers\Api\Instructor\AttendanceController;
+use App\Http\Controllers\Api\WorkingApiController;
 use App\Http\Controllers\ContentEngagementController;
-use App\Http\Controllers\API\FranchisingAdminController;
-use App\Http\Controllers\API\ChatController;
+use App\Http\Controllers\EventEngagementController;
+use App\Http\Controllers\DocumentEngagementController;
+use App\Http\Controllers\Api\FranchisingAdminController;
+use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\GuestApiController;
+use App\Http\Controllers\Api\EventRegistrationController;
 
 use App\Http\Controllers\StudentProfileController;
 
@@ -164,6 +167,8 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::prefix('working')->middleware(['auth:sanctum', 'role:working'])->group(function () {
     Route::get('dashboard', [WorkingApiController::class, 'dashboard']);
     Route::get('ads', [WorkingApiController::class, 'adsIndex']);
+    Route::get('ads/saved', [WorkingApiController::class, 'savedAds']);
+    Route::get('ads/category/{categoryId}', [WorkingApiController::class, 'adsByCategory']);
     Route::get('ads/{id}', [WorkingApiController::class, 'showAd']);
     Route::post('ads/{content}/like', [ContentEngagementController::class, 'toggleLike']);
     Route::get('ads/{content}/comments', [ContentEngagementController::class, 'indexComments']);
@@ -172,13 +177,23 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::post('ads/{id}/toggle-save', [WorkingApiController::class, 'toggleSaveAd']);
     Route::post('ads/{id}/contact', [WorkingApiController::class, 'contactAdPoster']);
     Route::post('ads/{id}/report', [WorkingApiController::class, 'reportAd']);
-    Route::get('ads/category/{categoryId}', [WorkingApiController::class, 'adsByCategory']);
-    Route::get('ads/saved', [WorkingApiController::class, 'savedAds']);
 
     Route::get('events', [WorkingApiController::class, 'eventsIndex']);
-    Route::get('events/{id}', [WorkingApiController::class, 'showEvent']);
-    Route::post('events/{id}/register', [WorkingApiController::class, 'registerEvent']);
     Route::get('events/my-events', [WorkingApiController::class, 'myEvents']);
+    Route::get('events/my-registrations', [EventRegistrationController::class, 'myRegistrations']);
+    Route::delete('events/comments/{comment}', [EventEngagementController::class, 'destroyComment']);
+    Route::get('events/{event}', [WorkingApiController::class, 'showEvent']);
+    Route::post('events/{event}/register', [WorkingApiController::class, 'registerEvent']);
+    Route::post('events/{event}/apply', [EventRegistrationController::class, 'apply']);
+    Route::get('events/{event}/ticket', [EventRegistrationController::class, 'myTicket']);
+    Route::post('events/{event}/like', [EventEngagementController::class, 'toggleLike']);
+    Route::get('events/{event}/comments', [EventEngagementController::class, 'indexComments']);
+    Route::post('events/{event}/comments', [EventEngagementController::class, 'storeComment']);
+
+    Route::delete('documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment']);
+    Route::post('documents/{document}/like', [DocumentEngagementController::class, 'toggleLike']);
+    Route::get('documents/{document}/comments', [DocumentEngagementController::class, 'indexComments']);
+    Route::post('documents/{document}/comments', [DocumentEngagementController::class, 'storeComment']);
 
     Route::get('profile', [WorkingApiController::class, 'profile']);
     Route::put('profile', [WorkingApiController::class, 'updateProfile']);
@@ -192,6 +207,29 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::post('notifications/read-all', [WorkingApiController::class, 'markAllNotificationsRead']);
 
     Route::get('stats', [WorkingApiController::class, 'getUserStats']);
+});
+
+// Non-working API — events, content (ads), documents + engagement
+Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->group(function () {
+    Route::get('events', [EventRegistrationController::class, 'eventsIndex']);
+    Route::get('events/my-registrations', [EventRegistrationController::class, 'myRegistrations']);
+    Route::delete('events/comments/{comment}', [EventEngagementController::class, 'destroyComment']);
+    Route::get('events/{event}', [EventRegistrationController::class, 'showEvent']);
+    Route::post('events/{event}/apply', [EventRegistrationController::class, 'apply']);
+    Route::get('events/{event}/ticket', [EventRegistrationController::class, 'myTicket']);
+    Route::post('events/{event}/like', [EventEngagementController::class, 'toggleLike']);
+    Route::get('events/{event}/comments', [EventEngagementController::class, 'indexComments']);
+    Route::post('events/{event}/comments', [EventEngagementController::class, 'storeComment']);
+
+    Route::post('contents/{content}/like', [ContentEngagementController::class, 'toggleLike']);
+    Route::get('contents/{content}/comments', [ContentEngagementController::class, 'indexComments']);
+    Route::post('contents/{content}/comments', [ContentEngagementController::class, 'storeComment']);
+    Route::delete('contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment']);
+
+    Route::delete('documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment']);
+    Route::post('documents/{document}/like', [DocumentEngagementController::class, 'toggleLike']);
+    Route::get('documents/{document}/comments', [DocumentEngagementController::class, 'indexComments']);
+    Route::post('documents/{document}/comments', [DocumentEngagementController::class, 'storeComment']);
 });
 
 
@@ -228,14 +266,18 @@ Route::prefix('franchising-admin')
             Route::get('/', [FranchisingAdminController::class, 'eventsIndex']);
             Route::post('/', [FranchisingAdminController::class, 'storeEvent']);
             Route::get('/create', [FranchisingAdminController::class, 'createEvent']);
+            Route::get('/export/csv', [FranchisingAdminController::class, 'exportEvents']);
             Route::get('/{event}', [FranchisingAdminController::class, 'showEvent']);
             Route::get('/{event}/edit', [FranchisingAdminController::class, 'editEvent']);
             Route::put('/{event}', [FranchisingAdminController::class, 'updateEvent']);
+            Route::post('/{event}', [FranchisingAdminController::class, 'updateEvent']); // multipart update
             Route::delete('/{event}', [FranchisingAdminController::class, 'deleteEvent']);
             Route::post('/{event}/approve', [FranchisingAdminController::class, 'approveEvent']);
             Route::post('/{event}/cancel', [FranchisingAdminController::class, 'cancelEvent']);
             Route::get('/{event}/attendance', [FranchisingAdminController::class, 'eventAttendance']);
-            Route::get('/export/csv', [FranchisingAdminController::class, 'exportEvents']);
+            Route::get('/{event}/registrations', [FranchisingAdminController::class, 'eventAttendance']);
+            Route::post('/{event}/registrations/{registration}/approve', [FranchisingAdminController::class, 'approveEventRegistration']);
+            Route::post('/{event}/registrations/{registration}/reject', [FranchisingAdminController::class, 'rejectEventRegistration']);
         });
 
         // Reports
@@ -439,6 +481,22 @@ Route::prefix('chat')
         Route::get('/contents/{content}/comments', [ContentEngagementController::class, 'indexComments']);
         Route::post('/contents/{content}/comments', [ContentEngagementController::class, 'storeComment']);
         Route::delete('/contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment']);
+
+        // Paid event registration + engagement
+        Route::get('/events', [EventRegistrationController::class, 'eventsIndex']);
+        Route::get('/events/my-registrations', [EventRegistrationController::class, 'myRegistrations']);
+        Route::delete('/events/comments/{comment}', [EventEngagementController::class, 'destroyComment']);
+        Route::get('/events/{event}', [EventRegistrationController::class, 'showEvent']);
+        Route::post('/events/{event}/apply', [EventRegistrationController::class, 'apply']);
+        Route::get('/events/{event}/ticket', [EventRegistrationController::class, 'myTicket']);
+        Route::post('/events/{event}/like', [EventEngagementController::class, 'toggleLike']);
+        Route::get('/events/{event}/comments', [EventEngagementController::class, 'indexComments']);
+        Route::post('/events/{event}/comments', [EventEngagementController::class, 'storeComment']);
+
+        Route::delete('/documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment']);
+        Route::post('/documents/{document}/like', [DocumentEngagementController::class, 'toggleLike']);
+        Route::get('/documents/{document}/comments', [DocumentEngagementController::class, 'indexComments']);
+        Route::post('/documents/{document}/comments', [DocumentEngagementController::class, 'storeComment']);
     });
 
     // Dashboard & search

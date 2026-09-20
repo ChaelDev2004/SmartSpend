@@ -78,12 +78,13 @@ class ChatController extends Controller
                     || str_contains(strtolower((string) ($contact->role_display ?? $contact->role)), $search);
             })->values();
         }
-  return response()->json([
+
+        return response()->json([
             'success' => true,
             'data' => [
-                'contacts' => UserResource::collection($contacts),
-                'total' => $contacts->count()
-            ]
+                'contacts' => $this->mapContactsForApi($contacts),
+                'total' => $contacts->count(),
+            ],
         ]);
     }
 
@@ -128,7 +129,7 @@ class ChatController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $groups
+            'data' => $this->mapGroupsForApi($groups, $user),
         ]);
     }
 
@@ -745,30 +746,53 @@ class ChatController extends Controller
      */
     public function getUnreadCount()
     {
-        $user = Auth::user();
+        try {
+            $user = Auth::user();
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthenticated',
+                ], 401);
+            }
 
-        $privateUnread = Message::where('receiver_id', $user->id)
-            ->where('is_read', false)
-            ->whereNull('group_id')
-            ->count();
+            $privateUnread = Message::where('receiver_id', $user->id)
+                ->where('is_read', false)
+                ->whereNull('group_id')
+                ->count();
 
-        $groupUnread = Message::whereIn('group_id', function($query) use ($user) {
-                $query->select('group_id')
-                      ->from('chat_group_members')
-                      ->where('user_id', $user->id);
-            })
-            ->where('is_read', false)
-            ->where('sender_id', '!=', $user->id)
-            ->count();
+            // Pivot column was renamed from group_id → chat_group_id
+            $groupIds = DB::table('chat_group_members')
+                ->where('user_id', $user->id)
+                ->pluck('chat_group_id');
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'private' => $privateUnread,
-                'groups' => $groupUnread,
-                'total' => $privateUnread + $groupUnread
-            ]
-        ]);
+            $groupUnread = $groupIds->isEmpty()
+                ? 0
+                : Message::whereIn('group_id', $groupIds)
+                    ->where('is_read', false)
+                    ->where('sender_id', '!=', $user->id)
+                    ->count();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'private' => $privateUnread,
+                    'groups' => $groupUnread,
+                    'total' => $privateUnread + $groupUnread,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            \Log::error('Chat unread-count failed: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'private' => 0,
+                    'groups' => 0,
+                    'total' => 0,
+                ],
+                'warning' => 'Unread count temporarily unavailable',
+            ]);
+        }
     }
 
     /**
@@ -843,25 +867,111 @@ class ChatController extends Controller
 
     private function inboxResponse()
     {
-        $user = Auth::user();
-        $contacts = ChatService::contactsForApi($user);
-        $groups = ChatService::groupsFor($user);
+        try {
+            $user = Auth::user();
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthenticated',
+                ], 401);
+            }
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'contacts' => UserResource::collection($contacts),
-                'groups' => $groups,
-                'current_user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'role' => $user->role,
-                    'role_display' => ChatService::getRoleDisplayName($user->role),
-                    'profile_image' => $user->profile_image
-                ]
-            ]
-        ]);
+            $contacts = ChatService::contactsForApi($user);
+
+            $groups = collect();
+            try {
+                $groups = ChatService::groupsFor($user);
+            } catch (\Throwable $e) {
+                \Log::warning('Chat groupsFor failed: ' . $e->getMessage());
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'contacts' => $this->mapContactsForApi($contacts),
+                    'groups' => $this->mapGroupsForApi($groups, $user),
+                    'current_user' => [
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'role' => $user->role,
+                        'role_display' => ChatService::getRoleDisplayName((string) $user->role),
+                        'profile_image' => $user->profile_image
+                            ? asset('storage/' . $user->profile_image)
+                            : null,
+                    ],
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            \Log::error('Chat inbox failed: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to load chat data',
+                'error' => config('app.debug') ? $e->getMessage() : null,
+            ], 500);
+        }
+    }
+
+    private function mapContactsForApi($contacts)
+    {
+        return collect($contacts)->map(function ($contact) {
+            return [
+                'id' => $contact->id,
+                'name' => $contact->name,
+                'email' => $contact->email,
+                'role' => $contact->role,
+                'role_display' => $contact->role_display
+                    ?? ChatService::getRoleDisplayName((string) $contact->role),
+                'profile_image' => $contact->profile_image
+                    ? asset('storage/' . $contact->profile_image)
+                    : null,
+                'is_online' => (bool) ($contact->is_online ?? false),
+                'last_active' => $contact->last_login_at,
+                'unread_count' => (int) ($contact->unread_count ?? 0),
+                'last_message' => $contact->last_message,
+                'last_message_time' => $contact->last_message_time,
+            ];
+        })->values();
+    }
+
+    private function mapGroupsForApi($groups, $user)
+    {
+        return collect($groups)->map(function ($group) use ($user) {
+            $membership = $group->relationLoaded('members')
+                ? $group->members->firstWhere('id', $user->id)
+                : null;
+
+            return [
+                'id' => $group->id,
+                'name' => $group->name,
+                'description' => $group->description,
+                'created_by' => $group->created_by,
+                'creator_id' => $group->created_by,
+                'creator_name' => $group->creator->name ?? null,
+                'allowed_roles' => $group->allowed_roles,
+                'unread_count' => (int) ($group->unread_count ?? 0),
+                'member_count' => (int) ($group->member_count ?? $group->members_count ?? 0),
+                'members_count' => (int) ($group->members_count ?? $group->member_count ?? 0),
+                'is_admin' => (bool) ($membership?->pivot?->is_admin ?? false),
+                'last_message' => $group->last_message,
+                'last_message_time' => $group->last_message_time,
+                'created_at' => $group->created_at,
+                'members' => ($group->relationLoaded('members') ? $group->members : collect())
+                    ->map(fn ($m) => [
+                        'id' => $m->id,
+                        'name' => $m->name,
+                        'email' => $m->email,
+                        'role' => $m->role,
+                        'is_admin' => (bool) ($m->pivot->is_admin ?? false),
+                        'profile_image' => $m->profile_image
+                            ? asset('storage/' . $m->profile_image)
+                            : null,
+                    ])->values(),
+            ];
+        })->values();
     }
 
     private function applyUploadedFile(array &$messageData, Request $request): void
