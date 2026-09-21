@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\SubAdminController;
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\GuestApiController;
 use App\Http\Controllers\Api\EventRegistrationController;
+use App\Http\Controllers\Api\AdminNotificationController;
 
 use App\Http\Controllers\StudentProfileController;
 
@@ -364,6 +365,16 @@ Route::prefix('sub-admin')
         Route::get('/notifications', [SubAdminController::class, 'notifications']);
         Route::post('/notifications/read-all', [SubAdminController::class, 'markAllNotificationsRead']);
         Route::post('/notifications/{id}/read', [SubAdminController::class, 'markNotificationRead']);
+    });
+
+// Admin / Super Admin notifications (mobile AppBar bell)
+Route::prefix('admin')
+    ->middleware(['auth:sanctum', 'role:admin,super_admin'])
+    ->group(function () {
+        Route::get('/notifications', [AdminNotificationController::class, 'index']);
+        Route::get('/notifications/unread-count', [AdminNotificationController::class, 'unreadCount']);
+        Route::post('/notifications/read-all', [AdminNotificationController::class, 'markAllRead']);
+        Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markRead']);
     });
 
 //for franchsing admin hahahaahahsdhqwqewqqe
