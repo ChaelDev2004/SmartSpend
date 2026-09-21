@@ -465,19 +465,12 @@ class ActivityController extends Controller
             ])->with('info', 'No existing submission found. Please submit a new one.');
         }
 
-        if ($existingSubmission->status === 'graded' && !$activity->allow_resubmission) {
-            return redirect()->route('student.activities.show', [
-                'class' => $activity->classRoom->id,
-                'activity' => $activity->id
-            ])->with('error', 'This activity has been graded and resubmission is not allowed.');
-        }
-
-        $newSubmission = $existingSubmission->replicate();
-        $newSubmission->status = 'draft';
-        $newSubmission->score = null;
-        $newSubmission->instructor_feedback = null;
-        $newSubmission->graded_at = null;
-        $newSubmission->save();
+        // In-place draft (unique activity_id + user_id) — allowed while due date not passed
+        $existingSubmission->status = 'draft';
+        $existingSubmission->score = null;
+        $existingSubmission->instructor_feedback = null;
+        $existingSubmission->graded_at = null;
+        $existingSubmission->save();
 
         // Send notification about resubmission
         $this->sendResubmissionNotification($student, $activity);
@@ -485,7 +478,7 @@ class ActivityController extends Controller
         return redirect()->route('student.activities.submit', [
             'class' => $activity->classRoom->id,
             'activity' => $activity->id
-        ])->with('info', 'You can now resubmit this activity. Your previous submission has been copied as a draft.');
+        ])->with('info', 'You can now resubmit this activity before the due date.');
     }
 
     /**

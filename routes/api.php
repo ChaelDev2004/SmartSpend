@@ -17,6 +17,7 @@ use App\Http\Controllers\ContentEngagementController;
 use App\Http\Controllers\EventEngagementController;
 use App\Http\Controllers\DocumentEngagementController;
 use App\Http\Controllers\Api\FranchisingAdminController;
+use App\Http\Controllers\Api\SubAdminController;
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\GuestApiController;
 use App\Http\Controllers\Api\EventRegistrationController;
@@ -305,6 +306,64 @@ Route::prefix('franchising-admin')
         Route::prefix('reports')->group(function () {
             Route::get('/', [FranchisingAdminController::class, 'reports']);
         });
+    });
+
+Route::prefix('sub-admin')
+    ->middleware(['auth:sanctum', 'role:sub_admin'])
+    ->group(function () {
+        Route::get('/dashboard', [SubAdminController::class, 'dashboard']);
+
+        Route::prefix('content')->group(function () {
+            Route::get('/', [SubAdminController::class, 'contentIndex']);
+            Route::get('/pending', [SubAdminController::class, 'pendingContent']);
+            Route::post('/bulk-approve', [SubAdminController::class, 'bulkApproveContent']);
+            Route::post('/bulk-reject', [SubAdminController::class, 'bulkRejectContent']);
+            Route::get('/{content}', [SubAdminController::class, 'showContent']);
+            Route::post('/{content}/approve', [SubAdminController::class, 'approveContent']);
+            Route::post('/{content}/reject', [SubAdminController::class, 'rejectContent']);
+            Route::delete('/{content}', [SubAdminController::class, 'destroyContent']);
+        });
+
+        Route::prefix('events')->group(function () {
+            Route::get('/', [SubAdminController::class, 'eventsIndex']);
+            Route::post('/', [SubAdminController::class, 'storeEvent']);
+            Route::get('/{event}', [SubAdminController::class, 'showEvent']);
+            Route::put('/{event}', [SubAdminController::class, 'updateEvent']);
+            Route::post('/{event}', [SubAdminController::class, 'updateEvent']);
+            Route::delete('/{event}', [SubAdminController::class, 'deleteEvent']);
+            Route::post('/{event}/approve', [SubAdminController::class, 'approveEvent']);
+            Route::post('/{event}/cancel', [SubAdminController::class, 'cancelEvent']);
+        });
+
+        Route::prefix('documents')->group(function () {
+            Route::get('/', [SubAdminController::class, 'documentsIndex']);
+            Route::post('/', [SubAdminController::class, 'storeDocument']);
+            Route::get('/{document}', [SubAdminController::class, 'showDocument']);
+            Route::put('/{document}', [SubAdminController::class, 'updateDocument']);
+            Route::post('/{document}', [SubAdminController::class, 'updateDocument']);
+            Route::delete('/{document}', [SubAdminController::class, 'destroyDocument']);
+        });
+
+        Route::prefix('users')->group(function () {
+            Route::get('/', [SubAdminController::class, 'usersIndex']);
+            Route::post('/', [SubAdminController::class, 'storeUser']);
+            Route::get('/{user}', [SubAdminController::class, 'showUser']);
+            Route::put('/{user}', [SubAdminController::class, 'updateUser']);
+            Route::post('/{user}/toggle-status', [SubAdminController::class, 'toggleUserStatus']);
+        });
+
+        Route::prefix('franchise')->group(function () {
+            Route::get('/applications', [SubAdminController::class, 'franchiseIndex']);
+            Route::get('/applications/{application}', [SubAdminController::class, 'showFranchiseApplication']);
+            Route::post('/applications/{application}/start-review', [SubAdminController::class, 'startFranchiseReview']);
+            Route::post('/applications/{application}/approve', [SubAdminController::class, 'approveFranchiseApplication']);
+            Route::post('/applications/{application}/reject', [SubAdminController::class, 'rejectFranchiseApplication']);
+            Route::post('/applications/{application}/request-info', [SubAdminController::class, 'requestFranchiseMoreInfo']);
+        });
+
+        Route::get('/notifications', [SubAdminController::class, 'notifications']);
+        Route::post('/notifications/read-all', [SubAdminController::class, 'markAllNotificationsRead']);
+        Route::post('/notifications/{id}/read', [SubAdminController::class, 'markNotificationRead']);
     });
 
 //for franchsing admin hahahaahahsdhqwqewqqe

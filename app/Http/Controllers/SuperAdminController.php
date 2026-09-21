@@ -1224,7 +1224,7 @@ class SuperAdminController extends Controller
         $messageData = [
             'sender_id' => $user->id,
             'receiver_id' => $receiver->id,
-            'message' => $request->message,
+            'message' => (string) ($request->input('message') ?? ''),
             'type' => 'text'
         ];
 
@@ -1234,15 +1234,23 @@ class SuperAdminController extends Controller
 
             $messageData['type'] = $this->getFileType($file);
             $messageData['file_path'] = $path;
-            $messageData['file_name'] = $file->getClientOriginalName();
-            $messageData['file_size'] = $file->getSize();
-            $messageData['message'] = $request->filled('message') ? $request->message : $file->getClientOriginalName();
+            $messageData['message'] = $request->filled('message')
+                ? (string) $request->input('message')
+                : $file->getClientOriginalName();
+        }
+
+        if ($messageData['message'] === '') {
+            return response()->json(['error' => 'Message cannot be empty.'], 422);
         }
 
         $message = Message::create($messageData);
         $message->load(['sender', 'receiver']);
 
-        $this->createMessageNotification($message, $receiver, $user);
+        try {
+            $this->createMessageNotification($message, $receiver, $user);
+        } catch (\Throwable $e) {
+            \Log::warning('Chat notification failed: ' . $e->getMessage());
+        }
 
         try {
             broadcast(new MessageSent($message, false))->toOthers();
@@ -1280,9 +1288,14 @@ class SuperAdminController extends Controller
 
             $messageData['type'] = $this->getFileType($file);
             $messageData['file_path'] = $path;
-            $messageData['file_name'] = $file->getClientOriginalName();
-            $messageData['file_size'] = $file->getSize();
-            $messageData['message'] = $request->filled('message') ? $request->message : $file->getClientOriginalName();
+            $messageData['message'] = $request->filled('message')
+                ? (string) $request->input('message')
+                : $file->getClientOriginalName();
+        }
+
+        $messageData['message'] = (string) ($messageData['message'] ?? '');
+        if ($messageData['message'] === '') {
+            return response()->json(['error' => 'Message cannot be empty.'], 422);
         }
 
         $message = Message::create($messageData);
@@ -1393,6 +1406,82 @@ private function createMessageNotification($message, $receiver, $sender)
         $message->delete();
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Clear a private (or group) conversation for the current user.
+     */
+    public function clearChat(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'conversation_id' => 'required|integer',
+            'type' => 'required|in:private,group',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = Auth::user();
+        $conversationId = (int) $request->conversation_id;
+
+        if ($request->type === 'group') {
+            $group = ChatGroup::findOrFail($conversationId);
+            if (!$group->isMember($user->id) && $user->role !== 'super_admin') {
+                return response()->json(['error' => 'Unauthorized'], 403);
+            }
+
+            $messages = Message::where('group_id', $conversationId)->get();
+        } else {
+            $other = User::findOrFail($conversationId);
+            $messages = Message::whereNull('group_id')
+                ->where(function ($query) use ($user, $other) {
+                    $query->where(function ($q) use ($user, $other) {
+                        $q->where('sender_id', $user->id)->where('receiver_id', $other->id);
+                    })->orWhere(function ($q) use ($user, $other) {
+                        $q->where('sender_id', $other->id)->where('receiver_id', $user->id);
+                    });
+                })
+                ->get();
+        }
+
+        foreach ($messages as $message) {
+            if ($message->file_path && Storage::disk('public')->exists($message->file_path)) {
+                Storage::disk('public')->delete($message->file_path);
+            }
+            $message->delete();
+        }
+
+        return response()->json([
+            'success' => true,
+            'deleted' => $messages->count(),
+        ]);
+    }
+
+    /**
+     * Placeholder block endpoint (no blocked_users table yet).
+     */
+    public function blockUser(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|exists:users,id',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user = Auth::user();
+        $targetId = (int) $request->user_id;
+
+        if ($targetId === (int) $user->id) {
+            return response()->json(['error' => 'You cannot block yourself.'], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'User flagged as blocked for this session.',
+        ]);
     }
 
     /**

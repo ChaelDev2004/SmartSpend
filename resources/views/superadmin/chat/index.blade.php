@@ -519,7 +519,7 @@
                             ? \Illuminate\Support\Str::limit($contact->last_message->message, 42)
                             : ($contact->last_message?->file_path ? 'Sent an attachment' : 'No messages yet');
                         $avatar = $contact->profile_image
-                            ? asset('storage/' . ltrim($contact->profile_image, '/'))
+                            ? \App\Support\FilePreview::storageUrl($contact->profile_image)
                             : null;
                     @endphp
                     <button type="button"
@@ -684,9 +684,17 @@ class ChatSystem {
 
     getProfileImageUrl(contact) {
         if (!contact?.profile_image) return null;
-        if (contact.profile_image.startsWith('http')) return contact.profile_image;
-        if (contact.profile_image.startsWith('storage/')) return '/' + contact.profile_image;
-        return '/storage/' + contact.profile_image;
+        return this.fileUrl(contact.profile_image);
+    }
+
+    fileUrl(path) {
+        if (!path) return '';
+        if (path.startsWith('http://') || path.startsWith('https://')) return path;
+        if (path.startsWith('/media/')) return path;
+        if (path.startsWith('/storage/')) return '/media/' + path.slice('/storage/'.length);
+        if (path.startsWith('storage/')) return '/media/' + path.slice('storage/'.length);
+        if (path.startsWith('media/')) return '/' + path;
+        return '/media/' + String(path).replace(/^\/+/, '');
     }
 
     initials(name = '') {
@@ -797,16 +805,14 @@ class ChatSystem {
     }
 
     createMessageElement(message) {
-        const isSent = message.sender_id === this.currentUser.id;
+        const isSent = Number(message.sender_id) === Number(this.currentUser.id);
         const wrapper = document.createElement('div');
         wrapper.className = `sa-msg ${isSent ? 'sent' : 'recv'}`;
 
         let content = '';
         if (message.file_path) {
             const fileType = this.getFileType(message.file_path);
-            const fileUrl = message.file_path.startsWith('storage/')
-                ? '/' + message.file_path
-                : '/storage/' + message.file_path;
+            const fileUrl = this.fileUrl(message.file_path);
 
             if (fileType === 'image') {
                 content = `
@@ -860,7 +866,6 @@ class ChatSystem {
         try {
             const { data } = await axios.post(`${this.baseUrl}/chat/send`, formData, {
                 headers: {
-                    'Content-Type': 'multipart/form-data',
                     'X-CSRF-TOKEN': this.csrfToken
                 }
             });
@@ -905,7 +910,7 @@ class ChatSystem {
         if (this.channel) this.channel.unsubscribe();
 
         const ids = [this.currentUser.id, this.selectedContact.id].sort((a, b) => a - b);
-        this.channel = this.pusher.subscribe(`private-chat.${ids[0]}.${ids[1]}`);
+        this.channel = this.pusher.subscribe(`private-chat.private.${ids[0]}.${ids[1]}`);
         this.channel.bind('message.sent', (data) => {
             if (data.type === 'private' && data.message) {
                 this.addMessageToChat(data.message);
@@ -1053,9 +1058,11 @@ class ChatSystem {
             }, { headers: { 'X-CSRF-TOKEN': this.csrfToken } })
             .then(({ data }) => {
                 if (data.success) {
+                    this.lastMessageSignature = '';
                     this.showSuccess('Conversation cleared');
                     document.getElementById('messagesContainer').innerHTML = `
                         <div class="sa-messages-empty"><p>Chat history cleared</p></div>`;
+                    this.bumpContactPreview('No messages yet');
                 }
             })
             .catch(() => this.showError('Failed to clear chat'));

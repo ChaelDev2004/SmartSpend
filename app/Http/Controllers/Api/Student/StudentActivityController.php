@@ -101,7 +101,12 @@ class StudentActivityController extends Controller
             ? now()->greaterThan($activity->due_date)
             : false;
 
+        // First submit / draft edit while due date has not passed
         $canSubmit = !$isPastDue && (!$submission || $submission->status === 'draft');
+        // Replace an existing submission while due date has not passed
+        $canResubmit = !$isPastDue
+            && $submission
+            && in_array($submission->status, ['submitted', 'graded', 'reviewing'], true);
 
         // Format attachments
         $attachments = [];
@@ -142,6 +147,7 @@ class StudentActivityController extends Controller
                 ] : null,
                 'is_past_due' => $isPastDue,
                 'can_submit' => $canSubmit,
+                'can_resubmit' => $canResubmit,
                 'created_at' => $activity->created_at->format('Y-m-d H:i:s'),
             ]
         ]);
@@ -187,14 +193,8 @@ class StudentActivityController extends Controller
             ->where('user_id', $studentId)
             ->first();
 
-        if ($existingSubmission && $existingSubmission->status !== 'draft') {
-            return response()->json([
-                'success' => false,
-                'message' => 'You have already submitted this activity',
-                'submission' => new SubmissionResource($existingSubmission),
-                'can_submit' => false
-            ], 400);
-        }
+        $canResubmit = $existingSubmission
+            && in_array($existingSubmission->status, ['submitted', 'graded', 'reviewing'], true);
 
         return response()->json([
             'success' => true,
@@ -207,7 +207,8 @@ class StudentActivityController extends Controller
                     'due_date' => $activity->due_date?->format('Y-m-d H:i:s'),
                 ],
                 'existing_submission' => $existingSubmission ? new SubmissionResource($existingSubmission) : null,
-                'can_submit' => true,
+                'can_submit' => !$existingSubmission || $existingSubmission->status === 'draft',
+                'can_resubmit' => (bool) $canResubmit,
             ]
         ]);
     }
@@ -297,14 +298,24 @@ class StudentActivityController extends Controller
 
         $wasDraft = $submission->status === 'draft';
         $isNewSubmission = !$submission->exists;
+        $isResubmit = $submission->exists
+            && in_array($submission->status, ['submitted', 'graded', 'reviewing'], true);
 
         $submission->comment = $comment;
         $submission->submitted_at = now();
         $submission->status = $request->boolean('draft') ? 'draft' : 'submitted';
 
+        // Resubmitting before due date clears previous grade so instructor re-grades
+        if ($isResubmit) {
+            $submission->score = null;
+            $submission->instructor_feedback = null;
+            $submission->graded_at = null;
+        }
+
         // Handle file uploads
         if ($hasFiles) {
-            $attachments = $submission->attachments ?? [];
+            // On resubmit, replace prior files; otherwise append to draft
+            $attachments = $isResubmit ? [] : ($submission->attachments ?? []);
 
             foreach ($request->file('attachments') as $file) {
                 if (!$file || !$file->isValid()) {
@@ -326,7 +337,7 @@ class StudentActivityController extends Controller
             $submission->attachments = $attachments;
 
             $first = $attachments[0] ?? null;
-            if ($first && empty($submission->file_path)) {
+            if ($first) {
                 $submission->file_path = $first['path'];
                 $submission->original_filename = $first['original_name'] ?? null;
                 $submission->file_type = $first['type'] ?? null;
@@ -374,7 +385,9 @@ class StudentActivityController extends Controller
 
         $message = $request->boolean('draft')
             ? 'Draft saved successfully'
-            : 'Activity submitted successfully';
+            : ($isResubmit
+                ? 'Activity resubmitted successfully'
+                : 'Activity submitted successfully');
 
         return response()->json([
             'success' => true,
@@ -709,20 +722,12 @@ class StudentActivityController extends Controller
             ], 404);
         }
 
-        if ($existingSubmission->status === 'graded' && !$activity->allow_resubmission) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This activity has been graded and resubmission is not allowed'
-            ], 400);
-        }
-
-        // Create a new draft from existing submission
-        $newSubmission = $existingSubmission->replicate();
-        $newSubmission->status = 'draft';
-        $newSubmission->score = null;
-        $newSubmission->instructor_feedback = null;
-        $newSubmission->graded_at = null;
-        $newSubmission->save();
+        // Allowed while due date has not passed (including graded — clears grade)
+        $existingSubmission->status = 'draft';
+        $existingSubmission->score = null;
+        $existingSubmission->instructor_feedback = null;
+        $existingSubmission->graded_at = null;
+        $existingSubmission->save();
 
         // Create notification
         $this->createNotification(
@@ -741,8 +746,8 @@ class StudentActivityController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Resubmission started. Your previous submission has been copied as a draft.',
-            'data' => new SubmissionResource($newSubmission)
+            'message' => 'Resubmission started. You can update and submit again before the due date.',
+            'data' => new SubmissionResource($existingSubmission)
         ]);
     }
 
