@@ -304,7 +304,7 @@ class ChatController extends Controller
         $messageData = [
             'sender_id' => $user->id,
             'receiver_id' => $receiver->id,
-            'message' => $request->message,
+            'message' => $this->normalizeMessage($request->input('message')),
             'type' => $request->type ?? 'text'
         ];
 
@@ -370,7 +370,7 @@ class ChatController extends Controller
         $messageData = [
             'sender_id' => $user->id,
             'group_id' => $group->id,
-            'message' => $request->message,
+            'message' => $this->normalizeMessage($request->input('message')),
             'type' => $request->type ?? 'text'
         ];
 
@@ -984,8 +984,26 @@ class ChatController extends Controller
         $messageData['type'] = $this->getFileType($file->getMimeType());
         $messageData['file_path'] = $file->store('chat/files', 'public');
         $messageData['message'] = $request->filled('message')
-            ? $request->message
+            ? $this->normalizeMessage($request->input('message'))
             : $file->getClientOriginalName();
+    }
+
+    /**
+     * Trim edges and collapse runaway whitespace in chat text.
+     */
+    private function normalizeMessage(?string $message): ?string
+    {
+        if ($message === null) {
+            return null;
+        }
+
+        $text = str_replace(["\r\n", "\r"], "\n", $message);
+        $text = preg_replace('/[ \t\x{00A0}]+/u', ' ', $text) ?? $text;
+        $text = preg_replace('/ *\n */', "\n", $text) ?? $text;
+        $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
+        $text = trim($text);
+
+        return $text === '' ? null : $text;
     }
 
     /**
