@@ -1684,6 +1684,8 @@ private function createMessageNotification($message, $receiver, $sender)
 
     public function androidApp()
     {
+        $suggestedPaths = \App\Support\AndroidApp::suggestedSourcePaths();
+
         return view('superadmin.android-app', [
             'apkReady' => \App\Support\AndroidApp::isAvailable(),
             'apkVersion' => \App\Support\AndroidApp::version(),
@@ -1691,6 +1693,8 @@ private function createMessageNotification($message, $receiver, $sender)
             'apkMinOs' => \App\Support\AndroidApp::minAndroid(),
             'apkUpdatedAt' => \App\Support\AndroidApp::updatedAt(),
             'downloadName' => \App\Support\AndroidApp::downloadName(),
+            'suggestedApkPath' => $suggestedPaths[0] ?? null,
+            'phpUploadLimits' => \App\Support\AndroidApp::uploadLimitLabel(),
         ]);
     }
 

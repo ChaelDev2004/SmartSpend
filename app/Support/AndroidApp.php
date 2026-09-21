@@ -121,4 +121,31 @@ final class AndroidApp
     {
         self::clearPublished();
     }
+
+    /**
+     * Common local build outputs the admin can paste when browser upload fails.
+     */
+    public static function suggestedSourcePaths(): array
+    {
+        $home = rtrim((string) (getenv('USERPROFILE') ?: getenv('HOME') ?: ''), "\\/");
+        if ($home === '') {
+            return [];
+        }
+
+        $candidates = [
+            $home . DIRECTORY_SEPARATOR . 'MobileSmartSpendProject' . DIRECTORY_SEPARATOR . 'build' . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'outputs' . DIRECTORY_SEPARATOR . 'flutter-apk' . DIRECTORY_SEPARATOR . 'app-release.apk',
+            $home . DIRECTORY_SEPARATOR . 'MobileSmartSpendProject' . DIRECTORY_SEPARATOR . 'build' . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'outputs' . DIRECTORY_SEPARATOR . 'apk' . DIRECTORY_SEPARATOR . 'release' . DIRECTORY_SEPARATOR . 'app-release.apk',
+            $home . DIRECTORY_SEPARATOR . 'Downloads' . DIRECTORY_SEPARATOR . 'app-release.apk',
+        ];
+
+        return array_values(array_filter($candidates, 'is_file'));
+    }
+
+    public static function uploadLimitLabel(): string
+    {
+        $upload = ini_get('upload_max_filesize') ?: 'unknown';
+        $post = ini_get('post_max_size') ?: 'unknown';
+
+        return "upload_max_filesize={$upload}, post_max_size={$post}";
+    }
 }

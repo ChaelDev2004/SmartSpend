@@ -535,7 +535,7 @@
                 @endif
 
                 @if($ad->file_path)
-                    <a href="{{ asset('storage/' . $ad->file_path) }}"
+                    <a href="{{ \App\Support\FilePreview::storageUrl($ad->file_path) }}"
                        download="{{ basename($ad->file_path) }}" class="was-action">
                         <i class="fas fa-download" aria-hidden="true"></i>
                         <span>Download File</span>

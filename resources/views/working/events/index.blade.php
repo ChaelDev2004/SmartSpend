@@ -283,7 +283,7 @@
         <article class="we-card {{ $isUpcoming ? '' : 'is-past' }}">
             <div class="we-media">
                 @if($event->image)
-                <img src="{{ asset('storage/' . $event->image) }}" alt="Cover image for {{ $event->title }}">
+                <img src="{{ $event->image_url ?? \App\Support\FilePreview::storageUrl($event->image) }}" alt="Cover image for {{ $event->title }}">
                 @else
                 <i class="fas fa-calendar-alt" aria-hidden="true"></i>
                 @endif

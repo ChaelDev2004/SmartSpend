@@ -1009,7 +1009,7 @@
                                 $isVideo = false;
 
                                 if($ad->file_path && in_array(pathinfo($ad->file_path, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
-                                    $thumbnail = asset('storage/' . $ad->file_path);
+                                    $thumbnail = \App\Support\FilePreview::storageUrl($ad->file_path);
                                 } elseif($ad->type == 'video' && $ad->video_url) {
                                     preg_match('/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i', $ad->video_url, $youtubeMatch);
                                     if($youtubeMatch) {
@@ -1208,7 +1208,7 @@
                     <article class="wpi-tl-item wpi-reveal">
                         @if($event->image)
                             <div class="wpi-tl-media">
-                                <img src="{{ asset('storage/' . $event->image) }}"
+                                <img src="{{ $event->image_url ?? \App\Support\FilePreview::storageUrl($event->image) }}"
                                      alt="Promotional image for {{ $event->title }}"
                                      class="wpi-tl-img" loading="lazy">
                             </div>
@@ -1321,7 +1321,7 @@
                     <article class="wpi-tl-item is-past wpi-reveal">
                         @if($event->image)
                             <div class="wpi-tl-media">
-                                <img src="{{ asset('storage/' . $event->image) }}"
+                                <img src="{{ $event->image_url ?? \App\Support\FilePreview::storageUrl($event->image) }}"
                                      alt="Promotional image for {{ $event->title }}"
                                      class="wpi-tl-img" loading="lazy">
                                 <span class="wpi-tl-flag">

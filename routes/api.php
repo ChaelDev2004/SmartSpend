@@ -278,7 +278,28 @@ Route::prefix('franchising-admin')
             Route::get('/{event}/registrations', [FranchisingAdminController::class, 'eventAttendance']);
             Route::post('/{event}/registrations/{registration}/approve', [FranchisingAdminController::class, 'approveEventRegistration']);
             Route::post('/{event}/registrations/{registration}/reject', [FranchisingAdminController::class, 'rejectEventRegistration']);
+
+            // View / moderate likes & comments
+            Route::get('/{event}/comments', [FranchisingAdminController::class, 'eventComments']);
+            Route::get('/{event}/likes', [FranchisingAdminController::class, 'eventLikes']);
+            Route::delete('/comments/{comment}', [FranchisingAdminController::class, 'destroyEventComment']);
+            Route::delete('/likes/{like}', [FranchisingAdminController::class, 'destroyEventLike']);
         });
+
+        // Content engagement (view + moderate)
+        Route::get('/content/{content}/comments', [FranchisingAdminController::class, 'contentComments']);
+        Route::get('/content/{content}/likes', [FranchisingAdminController::class, 'contentLikes']);
+        Route::delete('/content/comments/{comment}', [FranchisingAdminController::class, 'destroyContentComment']);
+        Route::delete('/content/likes/{like}', [FranchisingAdminController::class, 'destroyContentLike']);
+
+        // Document engagement (view + moderate)
+        Route::get('/documents/{document}/comments', [FranchisingAdminController::class, 'documentComments']);
+        Route::get('/documents/{document}/likes', [FranchisingAdminController::class, 'documentLikes']);
+        Route::delete('/documents/comments/{comment}', [FranchisingAdminController::class, 'destroyDocumentComment']);
+        Route::delete('/documents/likes/{like}', [FranchisingAdminController::class, 'destroyDocumentLike']);
+
+        // Engagement overview
+        Route::get('/engagement', [FranchisingAdminController::class, 'engagementIndex']);
 
         // Reports
         Route::prefix('reports')->group(function () {

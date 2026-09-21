@@ -27,7 +27,16 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         @foreach($events as $event)
             <a href="{{ route('guest.events.show', $event) }}"
-               class="group rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:shadow-md hover:border-emerald-100 transition-all">
+               class="group rounded-2xl border border-gray-100 bg-white shadow-sm hover:shadow-md hover:border-emerald-100 transition-all overflow-hidden">
+                @if($event->image)
+                    <div class="aspect-[16/9] bg-gray-100 overflow-hidden">
+                        <img src="{{ $event->image_url }}"
+                             alt="{{ $event->title }}"
+                             class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform"
+                             loading="lazy">
+                    </div>
+                @endif
+                <div class="p-5">
                 <div class="flex items-center justify-between gap-2 mb-3">
                     <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">
                         {{ optional($event->event_date)->format('M j, Y') }}
@@ -40,6 +49,7 @@
                 <h2 class="text-lg font-extrabold text-gray-900 group-hover:text-emerald-700 leading-snug">{{ $event->title }}</h2>
                 <p class="text-sm text-gray-500 mt-2 line-clamp-2">{{ Str::limit(strip_tags($event->description), 110) }}</p>
                 <p class="text-xs text-gray-400 mt-3"><i class="fas fa-map-marker-alt mr-1"></i>{{ $event->location ?? 'Online' }}</p>
+                </div>
             </a>
         @endforeach
     </div>

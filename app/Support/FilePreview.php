@@ -171,12 +171,6 @@ class FilePreview
             return null;
         }
 
-        // Do not render a broken <img> when the file is gone from disk
-        // (common after Docker/Railway redeploys wipe ephemeral storage).
-        if ($view === null && ! static::exists($path)) {
-            return null;
-        }
-
         $url = $view ?: static::storageUrl($path);
 
         return static::item([

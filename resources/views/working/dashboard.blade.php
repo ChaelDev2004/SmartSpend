@@ -762,7 +762,7 @@
                         <div class="viewed-card">
                             <div style="overflow:hidden">
                                 @if($view->content->first_image)
-                                <img src="{{ asset('storage/' . $view->content->first_image) }}"
+                                <img src="{{ \Illuminate\Support\Str::startsWith((string) ($view->content->first_image ?? ''), ['http://', 'https://', '/media/', '/storage/']) ? $view->content->first_image : \App\Support\FilePreview::storageUrl($view->content->first_image) }}"
                                      class="viewed-thumb" alt="{{ $view->content->title }}">
                                 @else
                                 <div class="viewed-thumb-placeholder">

@@ -466,7 +466,7 @@
 
             // Check for images in file_path
             if($ad->file_path && in_array(strtolower(pathinfo($ad->file_path, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
-                $thumbnail = asset('storage/' . $ad->file_path);
+                $thumbnail = \App\Support\FilePreview::storageUrl($ad->file_path);
                 $thumbnailType = 'image';
             }
             // Check for video URL thumbnail
@@ -592,7 +592,7 @@
                 <!-- Author Info -->
                 <div class="wa-author">
                     @if($ad->creator && $ad->creator->profile_image)
-                        <img src="{{ asset('storage/' . $ad->creator->profile_image) }}"
+                        <img src="{{ \App\Support\FilePreview::storageUrl($ad->creator->profile_image) }}"
                              alt="Profile photo of {{ $ad->creator->name }}" class="wa-avatar" loading="lazy">
                     @else
                         <span class="wa-avatar" aria-hidden="true"><i class="fas fa-user"></i></span>

@@ -1120,7 +1120,7 @@
                         @if($user->avatar_url ?? false)
                             <img src="{{ $user->avatar_url }}" alt="">
                         @elseif($user->profile_image ?? false)
-                            <img src="{{ asset('storage/' . ltrim($user->profile_image, '/')) }}" alt="">
+                            <img src="{{ \App\Support\FilePreview::storageUrl(ltrim($user->profile_image, '/')) }}" alt="">
                         @else
                             <span class="lp-user-fallback">{{ $initials }}</span>
                         @endif
@@ -1379,7 +1379,7 @@
                         $thumbnail = null;
                         $isVideo = false;
                         if ($ad->file_path && in_array(strtolower(pathinfo($ad->file_path, PATHINFO_EXTENSION)), ['jpg','jpeg','png','gif','webp'])) {
-                            $thumbnail = asset('storage/' . $ad->file_path);
+                            $thumbnail = \App\Support\FilePreview::storageUrl($ad->file_path);
                         } elseif (($ad->type ?? '') === 'video' && ($ad->video_url ?? false)) {
                             preg_match('/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i', $ad->video_url, $youtubeMatch);
                             if (!empty($youtubeMatch[1])) {

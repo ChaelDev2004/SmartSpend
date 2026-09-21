@@ -270,7 +270,7 @@
         <article class="wsv-card wsv-item">
             <div class="wsv-media">
                 @if($ad->first_image)
-                <img src="{{ asset('storage/' . $ad->first_image) }}" alt="Cover image for {{ $ad->title }}" loading="lazy">
+                <img src="{{ \Illuminate\Support\Str::startsWith((string) $ad->first_image, ['http://', 'https://', '/media/', '/storage/']) ? $ad->first_image : \App\Support\FilePreview::storageUrl($ad->first_image) }}" alt="Cover image for {{ $ad->title }}" loading="lazy">
                 @else
                 <div class="wsv-placeholder" role="img" aria-label="No cover image for {{ $ad->title }}">
                     <i class="fas fa-bullhorn" aria-hidden="true"></i>

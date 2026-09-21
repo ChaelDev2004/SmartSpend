@@ -308,7 +308,7 @@
 <div class="wp-identity fade-in">
     <div class="wp-avatar">
         @if($currentUser->profile_image)
-            <img src="{{ asset('storage/' . $currentUser->profile_image) }}"
+            <img src="{{ $currentUser->avatar_url }}"
                  alt="Profile photo of {{ $currentUser->name }}">
         @else
             <span aria-hidden="true">{{ strtoupper(substr($currentUser->name, 0, 1)) }}</span>

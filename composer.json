@@ -54,6 +54,9 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi"
+        ],
+        "serve": [
+            "@php -d upload_max_filesize=512M -d post_max_size=512M artisan serve --host=127.0.0.1 --port=8000"
         ]
     },
     "extra": {

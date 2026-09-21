@@ -66,11 +66,11 @@ class Event extends Model
     }
     public function getImageUrlAttribute()
     {
-        if ($this->image && \App\Support\FilePreview::exists($this->image)) {
-            return \App\Support\FilePreview::storageUrl($this->image);
+        if (! $this->image) {
+            return null;
         }
 
-        return null;
+        return \App\Support\FilePreview::storageUrl($this->image);
     }
 
     /**
@@ -134,11 +134,7 @@ class Event extends Model
             return null;
         }
 
-        if (\App\Support\FilePreview::exists($this->payment_qr_path)) {
-            return \App\Support\FilePreview::storageUrl($this->payment_qr_path);
-        }
-
-        return asset('storage/' . ltrim($this->payment_qr_path, '/'));
+        return \App\Support\FilePreview::storageUrl($this->payment_qr_path);
     }
 
     public function isEngageable(): bool

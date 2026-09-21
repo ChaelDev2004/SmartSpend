@@ -37,7 +37,20 @@
         <div class="aa-card aa-err">{{ session('error') }}</div>
     @endif
     @if(request('upload') === 'too-large')
-        <div class="aa-card aa-err">The APK is larger than PHP’s upload limit. Restart <code>php artisan serve</code> after the limit change, or paste the file path below instead of uploading.</div>
+        <div class="aa-card aa-err">
+            <p style="margin:0 0 8px;"><strong>The APK is larger than PHP’s upload limit</strong> ({{ $phpUploadLimits ?? 'check php.ini' }}).</p>
+            <ol style="margin:0; padding-left:1.2rem; line-height:1.55;">
+                <li>Stop the current server, then start with:
+                    <code>php -d upload_max_filesize=512M -d post_max_size=512M artisan serve</code>
+                </li>
+                <li>Or skip the browser upload: paste the APK path in the form below and click <strong>Publish from path</strong>.</li>
+            </ol>
+            @if(!empty($suggestedApkPath))
+                <p style="margin:10px 0 0;">Suggested build found:
+                    <code style="word-break:break-all;">{{ $suggestedApkPath }}</code>
+                </p>
+            @endif
+        </div>
     @endif
 
     <div class="aa-card">
@@ -81,9 +94,10 @@
     <form class="aa-card" action="{{ route('superadmin.android-app.from-path') }}" method="POST">
         @csrf
         <label class="aa-label" for="apk_path">Or paste the APK path on this PC</label>
-        <input class="aa-file" id="apk_path" type="text" name="apk_path" value="{{ old('apk_path') }}"
-               placeholder="C:\Users\Usersname\AndroidStudioProjects\YourApp\app\release\app-release.apk"
-               style="border:1.5px solid #d7e4e1;border-radius:10px;padding:10px 12px;font-size:.9rem;">
+        <input class="aa-file" id="apk_path" type="text" name="apk_path" value="{{ old('apk_path', $suggestedApkPath ?? '') }}"
+               placeholder="C:\Users\Username\MobileSmartSpendProject\build\app\outputs\flutter-apk\app-release.apk"
+               style="border:1.5px solid #d7e4e1;border-radius:10px;padding:10px 12px;font-size:.9rem;"
+               @if(request('upload') === 'too-large') autofocus @endif>
         @error('apk_path') <div class="aa-error">{{ $message }}</div> @enderror
         <p class="aa-help">This copies the file on the server and skips the browser upload limit. Right-click the APK in File Explorer → Copy as path, then paste it here.</p>
         <div class="aa-actions">

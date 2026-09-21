@@ -114,6 +114,45 @@ class Content extends Model
     {
         return $this->belongsToMany(User::class, 'content_likes')->withTimestamps();
     }
+
+    public function getFileUrlAttribute(): ?string
+    {
+        if (! $this->file_path) {
+            return null;
+        }
+
+        return \App\Support\FilePreview::storageUrl($this->file_path);
+    }
+
+    public function getFirstImageAttribute(): ?string
+    {
+        $images = $this->images ?? null;
+        if (is_string($images)) {
+            $images = json_decode($images, true);
+        }
+
+        if (is_array($images)) {
+            foreach ($images as $image) {
+                $path = is_array($image)
+                    ? ($image['path'] ?? $image['file_path'] ?? $image['url'] ?? null)
+                    : $image;
+                if ($path) {
+                    return \App\Support\FilePreview::storageUrl($path);
+                }
+            }
+        }
+
+        if ($this->file_path && in_array(strtolower((string) pathinfo($this->file_path, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'], true)) {
+            return $this->file_url;
+        }
+
+        if (($this->type ?? null) === 'image' && $this->file_path) {
+            return $this->file_url;
+        }
+
+        return null;
+    }
+
 public function user()
 {
     return $this->creator();

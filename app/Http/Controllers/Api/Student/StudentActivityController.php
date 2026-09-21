@@ -248,11 +248,46 @@ class StudentActivityController extends Controller
             ], 400);
         }
 
+        // Normalize multipart: a single file named "attachments" is an UploadedFile,
+        // but validation expects an array. Wrap it so mobile clients can send either form.
+        if ($request->hasFile('attachments') && !is_array($request->file('attachments'))) {
+            $request->files->set('attachments', [$request->file('attachments')]);
+        }
+
+        // Also accept common aliases from mobile clients
+        if (!$request->hasFile('attachments')) {
+            foreach (['attachments', 'files', 'file', 'attachment', 'attachment_file'] as $alias) {
+                if ($request->hasFile($alias)) {
+                    $files = $request->file($alias);
+                    $request->files->set('attachments', is_array($files) ? $files : [$files]);
+                    break;
+                }
+            }
+        }
+
+        $hasFiles = $request->hasFile('attachments');
+        $comment = trim((string) $request->input('comment', $request->input('notes', '')));
+
+        if ($comment === '' && !$hasFiles) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Attach at least one file or write a comment.',
+                'errors' => [
+                    'comment' => ['A comment or file attachment is required.'],
+                ],
+            ], 422);
+        }
+
+        if ($comment === '' && $hasFiles) {
+            $comment = '(Submitted with attachments)';
+            $request->merge(['comment' => $comment]);
+        }
+
         $request->validate([
-            'comment' => 'required|string',
+            'comment' => 'nullable|string|max:5000',
             'attachments' => 'nullable|array',
-            'attachments.*' => 'nullable|file|max:20480', // 20MB max
-            'draft' => 'nullable|boolean'
+            'attachments.*' => 'file|max:20480', // 20MB max
+            'draft' => 'nullable|boolean',
         ]);
 
         $submission = ActivitySubmission::firstOrNew([
@@ -263,15 +298,18 @@ class StudentActivityController extends Controller
         $wasDraft = $submission->status === 'draft';
         $isNewSubmission = !$submission->exists;
 
-        $submission->comment = $request->comment;
+        $submission->comment = $comment;
         $submission->submitted_at = now();
         $submission->status = $request->boolean('draft') ? 'draft' : 'submitted';
 
         // Handle file uploads
-        if ($request->hasFile('attachments')) {
+        if ($hasFiles) {
             $attachments = $submission->attachments ?? [];
 
             foreach ($request->file('attachments') as $file) {
+                if (!$file || !$file->isValid()) {
+                    continue;
+                }
                 $filename = 'submission_' . time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
                 $filePath = $file->storeAs('submission_attachments', $filename, 'public');
 

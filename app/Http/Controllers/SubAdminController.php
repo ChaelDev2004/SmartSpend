@@ -3332,6 +3332,8 @@ public function chatWithUser(User $user)
 
     public function androidApp()
     {
+        $suggestedPaths = AndroidApp::suggestedSourcePaths();
+
         return view('subadmin.settings.android-app', [
             'apkReady' => AndroidApp::isAvailable(),
             'apkVersion' => AndroidApp::version(),
@@ -3339,6 +3341,8 @@ public function chatWithUser(User $user)
             'apkMinOs' => AndroidApp::minAndroid(),
             'apkUpdatedAt' => AndroidApp::updatedAt(),
             'downloadName' => AndroidApp::downloadName(),
+            'suggestedApkPath' => $suggestedPaths[0] ?? null,
+            'phpUploadLimits' => AndroidApp::uploadLimitLabel(),
         ]);
     }
 

@@ -38,7 +38,7 @@
 
             <!-- Event Image -->
             @if($event->image)
-                <img src="{{ asset('storage/' . $event->image) }}"
+                <img src="{{ $event->image_url ?? \App\Support\FilePreview::storageUrl($event->image) }}"
                      class="card-img-top"
                      alt="{{ $event->title }}"
                      style="max-height: 400px; object-fit: cover;">

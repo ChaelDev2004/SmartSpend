@@ -20,10 +20,20 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         @foreach($contents as $content)
             <a href="{{ route('guest.contents.show', $content) }}"
-               class="group rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:shadow-md hover:border-emerald-100 transition-all">
+               class="group rounded-2xl border border-gray-100 bg-white shadow-sm hover:shadow-md hover:border-emerald-100 transition-all overflow-hidden">
+                @if($content->first_image)
+                    <div class="aspect-[16/9] bg-gray-100 overflow-hidden">
+                        <img src="{{ $content->first_image }}"
+                             alt="{{ $content->title }}"
+                             class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform"
+                             loading="lazy">
+                    </div>
+                @endif
+                <div class="p-5">
                 <p class="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-2">{{ $content->category ?? $content->type ?? 'Post' }}</p>
                 <h2 class="text-lg font-extrabold text-gray-900 group-hover:text-emerald-700 leading-snug">{{ $content->title }}</h2>
                 <p class="text-sm text-gray-500 mt-2 line-clamp-2">{{ Str::limit(strip_tags($content->description ?? $content->body ?? ''), 110) }}</p>
+                </div>
             </a>
         @endforeach
     </div>

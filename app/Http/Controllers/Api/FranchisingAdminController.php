@@ -5,9 +5,19 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\EventRegistrationResource;
 use App\Models\Content;
+use App\Models\ContentComment;
+use App\Models\ContentLike;
+use App\Models\Document;
+use App\Models\DocumentComment;
+use App\Models\DocumentLike;
 use App\Models\Event;
+use App\Models\EventComment;
+use App\Models\EventLike;
 use App\Models\EventRegistration;
 use App\Models\User;
+use App\Services\ContentEngagementService;
+use App\Services\DocumentEngagementService;
+use App\Services\EventEngagementService;
 use App\Services\EventRegistrationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -117,13 +127,20 @@ class FranchisingAdminController extends Controller
     /**
      * Show single content
      */
-    public function showContent(Content $content)
+    public function showContent(Content $content, ContentEngagementService $engagement)
     {
         $content->load('user', 'approver', 'rejector');
+        $admin = Auth::user();
 
         return response()->json([
             'success' => true,
-            'data' => $this->formatContentPayload($content)
+            'data' => array_merge($this->formatContentPayload($content), [
+                'engagement' => [
+                    'summary' => $engagement->summary($content, $admin),
+                    'likes' => $engagement->likers($content)->values(),
+                    'comments' => $engagement->comments($content, $admin)->values(),
+                ],
+            ]),
         ]);
     }
 
@@ -366,9 +383,10 @@ class FranchisingAdminController extends Controller
     /**
      * Show single event
      */
-    public function showEvent(Event $event)
+    public function showEvent(Event $event, EventEngagementService $engagement)
     {
         $event->load('creator');
+        $admin = Auth::user();
 
         return response()->json([
             'success' => true,
@@ -388,6 +406,11 @@ class FranchisingAdminController extends Controller
                 'pending' => $event->registrations()->where('status', 'pending')->count(),
                 'approved' => $event->registrations()->where('status', 'approved')->count(),
                 'rejected' => $event->registrations()->where('status', 'rejected')->count(),
+            ],
+            'engagement' => [
+                'summary' => $engagement->summary($event, $admin),
+                'likes' => $engagement->likers($event)->values(),
+                'comments' => $engagement->comments($event, $admin)->values(),
             ],
         ]);
     }
@@ -890,6 +913,191 @@ class FranchisingAdminController extends Controller
             'success' => true,
             'message' => 'Registration rejected.',
             'data' => new EventRegistrationResource($registration),
+        ]);
+    }
+
+    /**
+     * Engagement overview (content / events / documents with like & comment counts).
+     */
+    public function engagementIndex(Request $request)
+    {
+        $tab = $request->get('tab', 'contents');
+        if (! in_array($tab, ['contents', 'events', 'documents'], true)) {
+            $tab = 'contents';
+        }
+
+        $contents = Content::with('user')
+            ->withCount(['likes', 'comments'])
+            ->latest()
+            ->paginate(15, ['*'], 'contents_page');
+
+        $events = Event::with('creator')
+            ->withCount(['likes', 'comments'])
+            ->latest()
+            ->paginate(15, ['*'], 'events_page');
+
+        $documents = Document::query()
+            ->withCount(['likes', 'comments'])
+            ->latest()
+            ->paginate(15, ['*'], 'documents_page');
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'tab' => $tab,
+                'contents' => $contents,
+                'events' => $events,
+                'documents' => $documents,
+                'totals' => [
+                    'content_likes' => ContentLike::count(),
+                    'content_comments' => ContentComment::count(),
+                    'event_likes' => EventLike::count(),
+                    'event_comments' => EventComment::count(),
+                    'document_likes' => DocumentLike::count(),
+                    'document_comments' => DocumentComment::count(),
+                ],
+            ],
+        ]);
+    }
+
+    public function contentComments(Content $content, ContentEngagementService $engagement)
+    {
+        $admin = Auth::user();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'summary' => $engagement->summary($content, $admin),
+                'likes' => $engagement->likers($content)->values(),
+                'comments' => $engagement->comments($content, $admin)->values(),
+            ],
+        ]);
+    }
+
+    public function contentLikes(Content $content, ContentEngagementService $engagement)
+    {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'summary' => $engagement->summary($content, Auth::user()),
+                'likes' => $engagement->likers($content)->values(),
+            ],
+        ]);
+    }
+
+    public function destroyContentComment(ContentComment $comment, ContentEngagementService $engagement)
+    {
+        $summary = $engagement->destroyComment(Auth::user(), $comment);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Comment removed.',
+            'data' => $summary,
+        ]);
+    }
+
+    public function destroyContentLike(ContentLike $like, ContentEngagementService $engagement)
+    {
+        $summary = $engagement->destroyLike(Auth::user(), $like);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Like removed.',
+            'data' => $summary,
+        ]);
+    }
+
+    public function eventComments(Event $event, EventEngagementService $engagement)
+    {
+        $admin = Auth::user();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'summary' => $engagement->summary($event, $admin),
+                'likes' => $engagement->likers($event)->values(),
+                'comments' => $engagement->comments($event, $admin)->values(),
+            ],
+        ]);
+    }
+
+    public function eventLikes(Event $event, EventEngagementService $engagement)
+    {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'summary' => $engagement->summary($event, Auth::user()),
+                'likes' => $engagement->likers($event)->values(),
+            ],
+        ]);
+    }
+
+    public function destroyEventComment(EventComment $comment, EventEngagementService $engagement)
+    {
+        $summary = $engagement->destroyComment(Auth::user(), $comment);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Comment removed.',
+            'data' => $summary,
+        ]);
+    }
+
+    public function destroyEventLike(EventLike $like, EventEngagementService $engagement)
+    {
+        $summary = $engagement->destroyLike(Auth::user(), $like);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Like removed.',
+            'data' => $summary,
+        ]);
+    }
+
+    public function documentComments(Document $document, DocumentEngagementService $engagement)
+    {
+        $admin = Auth::user();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'summary' => $engagement->summary($document, $admin),
+                'likes' => $engagement->likers($document)->values(),
+                'comments' => $engagement->comments($document, $admin)->values(),
+            ],
+        ]);
+    }
+
+    public function documentLikes(Document $document, DocumentEngagementService $engagement)
+    {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'summary' => $engagement->summary($document, Auth::user()),
+                'likes' => $engagement->likers($document)->values(),
+            ],
+        ]);
+    }
+
+    public function destroyDocumentComment(DocumentComment $comment, DocumentEngagementService $engagement)
+    {
+        $summary = $engagement->destroyComment(Auth::user(), $comment);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Comment removed.',
+            'data' => $summary,
+        ]);
+    }
+
+    public function destroyDocumentLike(DocumentLike $like, DocumentEngagementService $engagement)
+    {
+        $summary = $engagement->destroyLike(Auth::user(), $like);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Like removed.',
+            'data' => $summary,
         ]);
     }
 }

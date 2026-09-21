@@ -97,7 +97,7 @@
                                     <!-- Content Preview based on type -->
                                     <div class="content-preview" style="height: 160px; overflow: hidden;">
                                         @if($content->type === 'image' && $content->file_path)
-                                            <img src="{{ Storage::url($content->file_path) }}"
+                                            <img src="{{ $content->file_url ?? \App\Support\FilePreview::storageUrl($content->file_path) }}"
                                                  class="card-img-top w-100 h-100"
                                                  alt="{{ $content->title }}"
                                                  style="object-fit: cover;">

@@ -52,7 +52,14 @@
 @if(request('upload') === 'too-large')
     <div class="ss-al err" role="alert">
         <i class="fas fa-exclamation-circle"></i>
-        <span>The APK is larger than PHP’s upload limit. Restart <code>php artisan serve</code> after the limit change, or paste the file path below instead of uploading.</span>
+        <span>
+            The APK is larger than PHP’s upload limit ({{ $phpUploadLimits ?? 'check php.ini' }}).
+            Restart with <code>php -d upload_max_filesize=512M -d post_max_size=512M artisan serve</code>,
+            or paste the APK path below and click <strong>Publish from path</strong>.
+            @if(!empty($suggestedApkPath))
+                Suggested: <code>{{ $suggestedApkPath }}</code>
+            @endif
+        </span>
         <button class="x" onclick="this.closest('.ss-al').remove()"><i class="fas fa-times"></i></button>
     </div>
 @endif
@@ -101,8 +108,9 @@
 <form class="aa-card" action="{{ route('subadmin.settings.android-app.from-path') }}" method="POST">
     @csrf
     <label class="aa-label" for="apk_path">Or paste the APK path on this PC</label>
-    <input class="aa-input" id="apk_path" type="text" name="apk_path" value="{{ old('apk_path') }}"
-           placeholder="C:\Users\Username\AndroidStudioProjects\YourApp\app\release\app-release.apk">
+    <input class="aa-input" id="apk_path" type="text" name="apk_path" value="{{ old('apk_path', $suggestedApkPath ?? '') }}"
+           placeholder="C:\Users\Username\MobileSmartSpendProject\build\app\outputs\flutter-apk\app-release.apk"
+           @if(request('upload') === 'too-large') autofocus @endif>
     @error('apk_path') <div class="aa-error">{{ $message }}</div> @enderror
     <p class="aa-help">This copies the file on the server and skips the browser upload limit. Right-click the APK in File Explorer → Copy as path, then paste it here.</p>
     <div class="aa-actions">
