@@ -7,6 +7,7 @@ use App\Models\ClassRoom;
 use App\Models\Activity;
 use App\Models\ActivitySubmission;
 use App\Models\User;
+use App\Support\FilePreview;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
@@ -265,7 +266,7 @@ class ActivityController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $submittedIds    = $submissions->pluck('student_id')->toArray();
+        $submittedIds    = $submissions->pluck('user_id')->filter()->values()->toArray();
         $allStudents     = $activity->classRoom->students ?? collect();
         $pendingStudents = $allStudents
             ->filter(fn($s) => !in_array($s->id, $submittedIds))
@@ -425,9 +426,9 @@ class ActivityController extends Controller
 
     // ─────────────────────────────────────────────────────────────────────────
     // GET /api/instructor/activities/{activityId}/submissions/{submissionId}/download
-    // Download a submission file
+    // Download or inline-preview the primary submission file
     // ─────────────────────────────────────────────────────────────────────────
-    public function downloadSubmission(int $activityId, int $submissionId)
+    public function downloadSubmission(Request $request, int $activityId, int $submissionId)
     {
         $submission = ActivitySubmission::with('activity.classRoom')->findOrFail($submissionId);
 
@@ -435,10 +436,33 @@ class ActivityController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
+        if ($request->query('part') === 'image' && $submission->image_path) {
+            return FilePreview::respond(
+                $request,
+                $submission->image_path,
+                basename($submission->image_path),
+                'image/jpeg'
+            );
+        }
+
         if ($submission->file_path) {
-            return Storage::disk('public')->download(
+            return FilePreview::respond(
+                $request,
                 $submission->file_path,
-                $submission->original_filename
+                $submission->original_filename ?: basename($submission->file_path),
+                $submission->file_type
+            );
+        }
+
+        $first = collect($submission->attachments ?? [])
+            ->first(fn ($item) => is_array($item) && !empty($item['path']));
+
+        if ($first) {
+            return FilePreview::respond(
+                $request,
+                $first['path'],
+                $first['original_name'] ?? basename($first['path']),
+                $first['type'] ?? null
             );
         }
 
@@ -447,9 +471,9 @@ class ActivityController extends Controller
 
     // ─────────────────────────────────────────────────────────────────────────
     // GET /api/instructor/activities/{activityId}/submissions/{submissionId}/attachments/{attachmentId}/download
-    // Download a submission attachment
+    // Download or inline-preview a submission attachment (?inline=1 for preview)
     // ─────────────────────────────────────────────────────────────────────────
-    public function downloadSubmissionAttachment(int $activityId, int $submissionId, string $attachmentId)
+    public function downloadSubmissionAttachment(Request $request, int $activityId, int $submissionId, string $attachmentId)
     {
         $submission = ActivitySubmission::with('activity.classRoom')->findOrFail($submissionId);
 
@@ -457,13 +481,18 @@ class ActivityController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
-        $attachment = collect($submission->attachments ?? [])->firstWhere('id', $attachmentId);
+        $attachment = FilePreview::findAttachment($submission->attachments ?? [], $attachmentId);
 
-        if (!$attachment) {
+        if (!$attachment || empty($attachment['path'])) {
             return $this->error('Attachment not found.', 404);
         }
 
-        return Storage::disk('public')->download($attachment['path'], $attachment['original_name']);
+        return FilePreview::respond(
+            $request,
+            $attachment['path'],
+            $attachment['original_name'] ?? basename($attachment['path']),
+            $attachment['type'] ?? null
+        );
     }
 
 public function getNotifications(Request $request)
@@ -665,21 +694,64 @@ public function getUnreadCount(Request $request)
 
     private function formatSubmission(ActivitySubmission $submission): array
     {
+        $base = "/api/instructor/activities/{$submission->activity_id}/submissions/{$submission->id}";
+
+        $attachments = collect($submission->attachments ?? [])
+            ->filter(fn ($att) => is_array($att) && !empty($att['path']))
+            ->values()
+            ->map(function ($att) use ($base) {
+                $id = (string) ($att['id'] ?? '');
+                $downloadPath = $id !== ''
+                    ? "{$base}/attachments/{$id}/download"
+                    : null;
+                $name = $att['original_name'] ?? basename($att['path']);
+                $type = $att['type'] ?? null;
+
+                return [
+                    'id' => $id ?: null,
+                    'original_name' => $name,
+                    'path' => $att['path'],
+                    'type' => $type,
+                    'size' => $att['size'] ?? null,
+                    'kind' => FilePreview::kind($name, (string) $type),
+                    'url' => $downloadPath,
+                    'download_url' => $downloadPath,
+                    'preview_url' => $downloadPath ? $downloadPath.'?inline=1' : null,
+                ];
+            })
+            ->all();
+
+        $primaryDownload = null;
+        $primaryPreview = null;
+        if ($submission->file_path || $submission->image_path || count($attachments) > 0) {
+            $primaryDownload = "{$base}/download";
+            $primaryPreview = "{$base}/download?inline=1";
+        }
+
         return [
             'id'                  => $submission->id,
             'activity_id'         => $submission->activity_id,
-            'student_id'          => $submission->student_id,
+            'student_id'          => $submission->user_id ?? $submission->student_id,
             'student'             => $submission->relationLoaded('student') && $submission->student ? [
                 'id'         => $submission->student->id,
                 'name'       => $submission->student->name,
                 'email'      => $submission->student->email,
                 'student_id' => $submission->student->student_id,
             ] : null,
+            'comment'             => $submission->comment,
             'status'              => $submission->status,
             'score'               => $submission->score,
             'instructor_feedback' => $submission->instructor_feedback,
+            'file_path'           => $submission->file_path,
+            'original_filename'   => $submission->original_filename,
+            'file_type'           => $submission->file_type,
+            'image_path'          => $submission->image_path,
+            'file_url'            => $primaryDownload,
+            'preview_url'         => $primaryPreview,
+            'attachments'         => $attachments,
+            'has_attachments'     => count($attachments) > 0 || !empty($submission->file_path) || !empty($submission->image_path),
             'graded_at'           => $submission->graded_at,
-            'submitted_at'        => $submission->created_at,
+            'submitted_at'        => $submission->submitted_at ?? $submission->created_at,
         ];
     }
 

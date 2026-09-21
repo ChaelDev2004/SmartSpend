@@ -334,7 +334,7 @@ public function storeSubmission(Request $request, $class, Activity $activity)
             $filePath = $file->storeAs('submission_attachments', $filename, 'public');
 
             $attachments[] = [
-                'id' => Str::uuid(),
+                'id' => (string) Str::uuid(),
                 'original_name' => $file->getClientOriginalName(),
                 'path' => $filePath,
                 'type' => $file->getClientMimeType(),
@@ -344,6 +344,15 @@ public function storeSubmission(Request $request, $class, Activity $activity)
         }
 
         $submission->attachments = $attachments;
+
+        // Keep legacy columns in sync so older instructor UI still finds a file.
+        $first = $attachments[0] ?? null;
+        if ($first && empty($submission->file_path)) {
+            $submission->file_path = $first['path'];
+            $submission->original_filename = $first['original_name'] ?? null;
+            $submission->file_type = $first['type'] ?? null;
+            $submission->file_size = isset($first['size']) ? (int) round($first['size'] * 1024) : null;
+        }
     }
 
     $submission->save();

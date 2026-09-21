@@ -302,7 +302,7 @@ Route::middleware(['auth', 'role:instructor_admin'])
             [ActivityController::class, 'submissions']
         )->name('instructor.activities.submissions');
 
-    Route::get('/instructor/activities/{activity}/submissions/{submission}/download-attachment/{attachmentId}',
+    Route::get('/activities/{activity}/submissions/{submission}/download-attachment/{attachmentId}',
     [App\Http\Controllers\Instructor\ActivityController::class, 'downloadSubmissionAttachment'])
     ->name('instructor.activities.download-submission-attachment');
 

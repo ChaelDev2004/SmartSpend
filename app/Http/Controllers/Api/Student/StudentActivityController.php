@@ -286,6 +286,14 @@ class StudentActivityController extends Controller
             }
 
             $submission->attachments = $attachments;
+
+            $first = $attachments[0] ?? null;
+            if ($first && empty($submission->file_path)) {
+                $submission->file_path = $first['path'];
+                $submission->original_filename = $first['original_name'] ?? null;
+                $submission->file_type = $first['type'] ?? null;
+                $submission->file_size = isset($first['size']) ? (int) round($first['size'] * 1024) : null;
+            }
         }
 
         $submission->save();

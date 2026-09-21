@@ -1533,7 +1533,7 @@
         <div>
             <h4>Contact</h4>
             <ul>
-                <li>info@{{ parse_url(config('app.url'), PHP_URL_HOST) ?: 'smartspend.local' }}</li>
+                <li>{{ 'info@' . (parse_url(config('app.url'), PHP_URL_HOST) ?: 'smartspend.solutions') }}</li>
                 <li>Campus support desk</li>
             </ul>
         </div>

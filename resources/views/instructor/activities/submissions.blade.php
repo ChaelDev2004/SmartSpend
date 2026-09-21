@@ -124,8 +124,15 @@
                                         <a class="ia-btn ia-btn-ok ia-btn-sm" href="{{ route('instructor.activities.grade-submission', [$activity->id, $submission->id]) }}">
                                             <i class="ri-pencil-line"></i> Grade
                                         </a>
-                                        @if($submission->file_path)
-                                            <a class="ia-btn ia-btn-ghost ia-btn-sm" href="{{ route('instructor.activities.download-submission', $submission->id) }}"><i class="ri-download-line"></i></a>
+                                        @php
+                                            $hasFiles = $submission->file_path
+                                                || $submission->image_path
+                                                || (is_array($submission->attachments) && count($submission->attachments) > 0);
+                                        @endphp
+                                        @if($hasFiles)
+                                            <a class="ia-btn ia-btn-ghost ia-btn-sm" href="{{ route('instructor.activities.view-submission', [$activity->id, $submission->id]) }}" title="View files">
+                                                <i class="ri-attachment-2"></i>
+                                            </a>
                                         @endif
                                     </div>
                                 </td>

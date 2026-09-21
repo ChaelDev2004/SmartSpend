@@ -79,14 +79,11 @@
                         </div>
                     @endif
 
-                    @if($submission->file_path)
+                    @if($submission->file_path || $submission->image_path || (is_array($submission->attachments) && count($submission->attachments)))
                         <div class="mb-3">
-                            <strong>Submission File:</strong>
+                            <strong>Submission Files:</strong>
                             <div class="mt-2">
-                                <a href="{{ route('instructor.activities.download-submission', $submission->id) }}"
-                                   class="btn btn-outline-primary">
-                                    <i class="bi bi-download me-1"></i> Download File
-                                </a>
+                                @include('instructor.activities.partials.file-viewer', ['activity' => $activity, 'submission' => $submission])
                             </div>
                         </div>
                     @endif

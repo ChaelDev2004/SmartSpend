@@ -519,6 +519,18 @@ class ActivityController extends Controller
             );
         }
 
+        $attachments = collect($submission->attachments ?? []);
+        $first = $attachments->first(fn ($item) => is_array($item) && !empty($item['path']));
+
+        if ($first) {
+            return FilePreview::respond(
+                $request,
+                $first['path'],
+                $first['original_name'] ?? basename($first['path']),
+                $first['type'] ?? null
+            );
+        }
+
         abort(404, 'No file found.');
     }
 
