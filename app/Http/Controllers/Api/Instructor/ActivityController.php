@@ -375,7 +375,7 @@ class ActivityController extends Controller
     // GET /api/instructor/activities/{activityId}/attachments/{attachmentId}/download
     // Download an attachment (returns a streamed file response)
     // ─────────────────────────────────────────────────────────────────────────
-    public function downloadAttachment(int $activityId, string $attachmentId)
+    public function downloadAttachment(Request $request, int $activityId, string $attachmentId)
     {
         $activity = Activity::findOrFail($activityId);
 
@@ -383,16 +383,43 @@ class ActivityController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
-        $attachment = collect($activity->attachments ?? [])->firstWhere('id', $attachmentId);
+        $attachment = collect($activity->attachments ?? [])
+            ->first(function ($item) use ($attachmentId) {
+                return is_array($item) && (string) ($item['id'] ?? '') === (string) $attachmentId;
+            });
 
-        if (!$attachment) {
+        if (!$attachment || empty($attachment['path'])) {
             return $this->error('Attachment not found.', 404);
         }
 
-        return Storage::disk('public')->download(
-            $attachment['path'],
-            $attachment['original_name']
-        );
+        $path = $attachment['path'];
+        $name = $attachment['original_name'] ?? basename($path);
+        $mime = $attachment['type'] ?? $attachment['mime'] ?? null;
+
+        $candidates = array_values(array_unique(array_filter([
+            $path,
+            ltrim((string) $path, '/'),
+            preg_replace('#^public/#', '', (string) $path),
+            preg_replace('#^storage/#', '', (string) $path),
+            preg_replace('#^media/#', '', (string) $path),
+            // Common activity upload folders
+            str_starts_with((string) $path, 'activity_attachments/')
+                ? $path
+                : 'activity_attachments/files/' . basename($path),
+            str_starts_with((string) $path, 'activity_attachments/')
+                ? $path
+                : 'activity_attachments/images/' . basename($path),
+            'activity_attachments/files/' . basename($path),
+            'activity_attachments/images/' . basename($path),
+        ])));
+
+        foreach ($candidates as $candidate) {
+            if (Storage::disk('public')->exists($candidate)) {
+                return FilePreview::respond($request, $candidate, $name, $mime);
+            }
+        }
+
+        return $this->error('File not found on disk.', 404);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -436,34 +463,76 @@ class ActivityController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
+        $tryRespond = function (?string $path, ?string $name, ?string $mime) use ($request) {
+            if (!$path) {
+                return null;
+            }
+            $candidates = array_values(array_unique(array_filter([
+                $path,
+                ltrim($path, '/'),
+                preg_replace('#^public/#', '', $path),
+                preg_replace('#^storage/#', '', $path),
+                str_starts_with($path, 'submission_attachments/') ? $path : 'submission_attachments/' . basename($path),
+                str_starts_with($path, 'submission_attachments/') ? $path : 'submission_attachments/files/' . basename($path),
+            ])));
+            foreach ($candidates as $candidate) {
+                if (\Storage::disk('public')->exists($candidate)) {
+                    return FilePreview::respond(
+                        $request,
+                        $candidate,
+                        $name ?: basename($candidate),
+                        $mime
+                    );
+                }
+            }
+            return null;
+        };
+
         if ($request->query('part') === 'image' && $submission->image_path) {
-            return FilePreview::respond(
-                $request,
+            $res = $tryRespond(
                 $submission->image_path,
                 basename($submission->image_path),
                 'image/jpeg'
             );
+            if ($res) {
+                return $res;
+            }
         }
 
         if ($submission->file_path) {
-            return FilePreview::respond(
-                $request,
+            $res = $tryRespond(
                 $submission->file_path,
                 $submission->original_filename ?: basename($submission->file_path),
                 $submission->file_type
             );
+            if ($res) {
+                return $res;
+            }
+        }
+
+        if ($submission->image_path) {
+            $res = $tryRespond(
+                $submission->image_path,
+                basename($submission->image_path),
+                'image/jpeg'
+            );
+            if ($res) {
+                return $res;
+            }
         }
 
         $first = collect($submission->attachments ?? [])
             ->first(fn ($item) => is_array($item) && !empty($item['path']));
 
         if ($first) {
-            return FilePreview::respond(
-                $request,
+            $res = $tryRespond(
                 $first['path'],
                 $first['original_name'] ?? basename($first['path']),
                 $first['type'] ?? null
             );
+            if ($res) {
+                return $res;
+            }
         }
 
         return $this->error('No file found.', 404);
@@ -483,16 +552,42 @@ class ActivityController extends Controller
 
         $attachment = FilePreview::findAttachment($submission->attachments ?? [], $attachmentId);
 
+        // Fallbacks when UUID lookup fails or path is empty
         if (!$attachment || empty($attachment['path'])) {
+            $first = collect($submission->attachments ?? [])
+                ->first(fn ($item) => is_array($item) && !empty($item['path']));
+            if ($first) {
+                $attachment = $first;
+            }
+        }
+
+        $path = $attachment['path'] ?? $submission->file_path ?? $submission->image_path;
+        $name = $attachment['original_name']
+            ?? $submission->original_filename
+            ?? ($path ? basename($path) : 'file');
+        $mime = $attachment['type'] ?? $submission->file_type;
+
+        if (!$path) {
             return $this->error('Attachment not found.', 404);
         }
 
-        return FilePreview::respond(
-            $request,
-            $attachment['path'],
-            $attachment['original_name'] ?? basename($attachment['path']),
-            $attachment['type'] ?? null
-        );
+        // Try common public-disk path variants (legacy uploads / missing prefixes)
+        $candidates = array_values(array_unique(array_filter([
+            $path,
+            ltrim($path, '/'),
+            preg_replace('#^public/#', '', $path),
+            preg_replace('#^storage/#', '', $path),
+            str_starts_with($path, 'submission_attachments/') ? $path : 'submission_attachments/' . basename($path),
+            str_starts_with($path, 'submission_attachments/') ? $path : 'submission_attachments/files/' . basename($path),
+        ])));
+
+        foreach ($candidates as $candidate) {
+            if (\Storage::disk('public')->exists($candidate)) {
+                return FilePreview::respond($request, $candidate, $name, $mime);
+            }
+        }
+
+        return $this->error('File not found on disk.', 404);
     }
 
 public function getNotifications(Request $request)
@@ -671,9 +766,23 @@ public function getUnreadCount(Request $request)
 
     private function formatActivity(Activity $activity): array
     {
-        $attachments = collect($activity->attachments ?? [])->map(function ($att) {
-            if (empty($att['url'])) {
+        $attachments = collect($activity->attachments ?? [])->map(function ($att) use ($activity) {
+            if (!is_array($att)) {
+                return $att;
+            }
+            $id = (string) ($att['id'] ?? '');
+            $downloadPath = $id !== ''
+                ? "/api/instructor/activities/{$activity->id}/attachments/{$id}/download"
+                : null;
+
+            if (empty($att['url']) && !empty($att['path'])) {
                 $att['url'] = Storage::disk('public')->url($att['path']);
+            }
+            if ($downloadPath) {
+                $att['download_url'] = $downloadPath;
+                $att['preview_url'] = $downloadPath . '?inline=1';
+                // Prefer API download over brittle public /media links
+                $att['url'] = $downloadPath;
             }
             return $att;
         })->toArray();
@@ -829,11 +938,23 @@ public function getUnreadCount(Request $request)
         $instructor = auth()->user();
         $activity   = $submission->activity;
 
+        // Column is `user_id` (student FK) — `student_id` is not on the model
+        $studentId = $submission->user_id
+            ?? $submission->student?->id
+            ?? $submission->user?->id;
+
+        if (!$studentId) {
+            \Log::warning('grade notification skipped: missing student user_id', [
+                'submission_id' => $submission->id,
+            ]);
+            return;
+        }
+
         $this->createNotification(
-            $submission->student_id,
+            (int) $studentId,
             'submission_graded',
             'Activity Graded: ' . $activity->title,
-            'Your submission for "' . $activity->title . '" has been graded. Score: ' . $submission->score . '/' . ($activity->points ?? '100'),
+            'Your submission for "' . $activity->title . '" has been graded. Score: ' . $submission->score . '/' . ($activity->points ?? $activity->max_points ?? '100'),
             [
                 'activity_id'     => $activity->id,
                 'activity_title'  => $activity->title,
@@ -841,7 +962,7 @@ public function getUnreadCount(Request $request)
                 'class_name'      => $activity->classRoom->name,
                 'submission_id'   => $submission->id,
                 'score'           => $submission->score,
-                'max_score'       => $activity->points,
+                'max_score'       => $activity->points ?? $activity->max_points,
                 'feedback'        => $submission->instructor_feedback,
                 'graded_at'       => now()->format('Y-m-d H:i:s'),
                 'instructor_name' => $instructor->name,

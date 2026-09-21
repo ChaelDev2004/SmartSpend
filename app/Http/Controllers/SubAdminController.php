@@ -35,62 +35,90 @@ class SubAdminController extends Controller
     /**
      * Dashboard for Sub Admin
      */
-    public function dashboard()
+    public function dashboard(Request $request)
     {
-        // Content Statistics
+        $period = $request->input('period', '7');
+        $fromInput = $request->input('from');
+        $toInput = $request->input('to');
+
+        if ($fromInput && $toInput) {
+            $fromDate = \Carbon\Carbon::parse($fromInput)->startOfDay();
+            $toDate = \Carbon\Carbon::parse($toInput)->endOfDay();
+            if ($fromDate->gt($toDate)) {
+                [$fromDate, $toDate] = [$toDate->copy()->startOfDay(), $fromDate->copy()->endOfDay()];
+            }
+        } else {
+            $days = in_array((string) $period, ['7', '30', '90'], true) ? (int) $period : 7;
+            $toDate = now()->endOfDay();
+            $fromDate = now()->subDays($days - 1)->startOfDay();
+            $period = (string) $days;
+        }
+
+        $from = $fromDate->toDateString();
+        $to = $toDate->toDateString();
+        $daySpan = max(1, min(366, (int) $fromDate->diffInDays($toDate) + 1));
+
+        // Content Statistics (within selected range for created items)
         $pendingContent = Content::where('status', 'pending')->count();
-        $approvedContent = Content::where('status', 'approved')->count();
-        $rejectedContent = Content::where('status', 'rejected')->count();
-        $totalContent = Content::count();
+        $approvedContent = Content::where('status', 'approved')
+            ->whereBetween('updated_at', [$fromDate, $toDate])
+            ->count();
+        $rejectedContent = Content::where('status', 'rejected')
+            ->whereBetween('updated_at', [$fromDate, $toDate])
+            ->count();
+        $totalContent = Content::whereBetween('created_at', [$fromDate, $toDate])->count();
 
         // Event Statistics
-        $totalEvents = Event::count();
+        $totalEvents = Event::whereBetween('created_at', [$fromDate, $toDate])->count();
         $upcomingEvents = Event::where('event_date', '>=', now())->count();
         $pastEvents = Event::where('event_date', '<', now())->count();
-        $events = Event::with('creator')->latest()->paginate(10);
+        $events = Event::with('creator')
+            ->whereBetween('created_at', [$fromDate, $toDate])
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
 
         // User Statistics
         $totalUsers = User::count();
         $activeUsers = User::where('is_active', true)->count();
         $inactiveUsers = User::where('is_active', false)->count();
-        $recentUsers = User::latest()->take(5)->get();
+        $recentUsers = User::whereBetween('created_at', [$fromDate, $toDate])->latest()->take(5)->get();
 
-        // Content Approval Timeline (Last 7 days)
+        // Content Approval Timeline (selected range)
         $contentTimeline = Content::selectRaw('DATE(created_at) as date, status, COUNT(*) as count')
-            ->where('created_at', '>=', now()->subDays(7))
+            ->whereBetween('created_at', [$fromDate, $toDate])
             ->groupBy('date', 'status')
             ->orderBy('date')
             ->get()
             ->groupBy('date');
 
-        // Event Distribution by Month
+        // Event Distribution by Month (within range year or current)
         $eventDistribution = Event::selectRaw('MONTH(event_date) as month, COUNT(*) as count')
-            ->whereYear('event_date', now()->year)
+            ->whereBetween('event_date', [$fromDate, $toDate])
             ->groupBy('month')
             ->orderBy('month')
             ->get();
 
         // Recent Pending Content
         $recentPendingContent = Content::with('creator')
-    ->where('status', 'pending')
-    ->latest()
-    ->take(5)
-    ->get();
+            ->where('status', 'pending')
+            ->latest()
+            ->take(5)
+            ->get();
 
         // Event Type/Status Distribution
         $eventStatuses = Event::selectRaw('status, COUNT(*) as count')
+            ->whereBetween('created_at', [$fromDate, $toDate])
             ->groupBy('status')
             ->get();
 
-        // Weekly Activity
+        // Activity by day across selected range
         $weeklyActivity = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i)->format('Y-m-d');
-            $contentCount = Content::whereDate('created_at', $date)->count();
-            $eventCount = Event::whereDate('created_at', $date)->count();
+        for ($i = 0; $i < $daySpan; $i++) {
+            $date = $fromDate->copy()->addDays($i)->format('Y-m-d');
             $weeklyActivity[$date] = [
-                'content' => $contentCount,
-                'events' => $eventCount,
+                'content' => Content::whereDate('created_at', $date)->count(),
+                'events' => Event::whereDate('created_at', $date)->count(),
             ];
         }
 
@@ -111,7 +139,11 @@ class SubAdminController extends Controller
             'eventDistribution',
             'recentPendingContent',
             'eventStatuses',
-            'weeklyActivity'
+            'weeklyActivity',
+            'from',
+            'to',
+            'period',
+            'daySpan'
         ));
     }
 
@@ -424,9 +456,37 @@ public function rejectContent(Request $request, Content $content)
     /**
      * Event management
      */
-    public function events()
+    public function events(Request $request)
     {
-        $events = Event::with('creator')->latest()->paginate(10);
+        $query = Event::with('creator');
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('location', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'upcoming') {
+                $query->where('event_date', '>=', now());
+            } elseif ($request->status === 'past') {
+                $query->where('event_date', '<', now());
+            } else {
+                $query->where('status', $request->status);
+            }
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('event_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('event_date', '<=', $request->date_to);
+        }
+
+        $events = $query->latest('event_date')->paginate(10)->withQueryString();
         $totalEvents = Event::count();
         $upcomingEvents = Event::where('event_date', '>=', now())->count();
         $pastEvents = Event::where('event_date', '<', now())->count();
@@ -684,7 +744,7 @@ public function cancelEvent(Request $request, Event $event)
         $query = User::query()->notArchived();
 
         // Search functionality
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
@@ -696,20 +756,28 @@ public function cancelEvent(Request $request, Event $event)
         }
 
         // Filter by role
-        if ($request->has('role') && $request->role !== 'all') {
+        if ($request->filled('role') && $request->role !== 'all') {
             $query->where('role', $request->role);
         }
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             if ($request->status === 'active') {
-                $query->where('is_active', true);
+                $query->where('is_active', true)->where(function ($q) {
+                    $q->whereNull('status')->orWhere('status', 'active');
+                });
             } elseif ($request->status === 'inactive') {
-                $query->where('is_active', false);
+                $query->where(function ($q) {
+                    $q->where('is_active', false)->orWhere('status', 'inactive');
+                });
+            } elseif ($request->status === 'pending') {
+                $query->where('status', 'pending');
+            } elseif ($request->status === 'suspended') {
+                $query->where('status', 'suspended');
             }
         }
 
-        $users = $query->latest()->paginate(15);
+        $users = $query->latest()->paginate(15)->withQueryString();
 
         // Statistics (exclude archived)
         $totalUsers = User::notArchived()->count();
@@ -1597,7 +1665,7 @@ public function franchiseApplications(Request $request)
     $query = FranchiseApplication::query()->with(['user', 'reviewer']);
 
     // Search functionality
-    if ($request->has('search')) {
+    if ($request->filled('search')) {
         $search = $request->search;
         $query->where(function($q) use ($search) {
             $q->where('full_name', 'like', "%{$search}%")
@@ -1609,30 +1677,30 @@ public function franchiseApplications(Request $request)
     }
 
     // Filter by status
-    if ($request->has('status') && $request->status !== 'all') {
+    if ($request->filled('status') && $request->status !== 'all') {
         $query->where('status', $request->status);
     }
 
     // Filter by franchise type
-    if ($request->has('franchise_type') && $request->franchise_type !== 'all') {
+    if ($request->filled('franchise_type') && $request->franchise_type !== 'all') {
         $query->where('franchise_type', $request->franchise_type);
     }
 
     // Filter by employment status
-    if ($request->has('employment_status') && $request->employment_status !== 'all') {
+    if ($request->filled('employment_status') && $request->employment_status !== 'all') {
         $query->where('employment_status', $request->employment_status);
     }
 
     // Filter by date range
-    if ($request->has('date_from')) {
+    if ($request->filled('date_from')) {
         $query->whereDate('created_at', '>=', $request->date_from);
     }
-    if ($request->has('date_to')) {
+    if ($request->filled('date_to')) {
         $query->whereDate('created_at', '<=', $request->date_to);
     }
 
     // Get paginated results
-    $applications = $query->latest()->paginate(15);
+    $applications = $query->latest()->paginate(15)->withQueryString();
 
     // Statistics
     $stats = [
@@ -2174,10 +2242,10 @@ public function documentManagement(Request $request)
     }
 
     // Filter by date range
-    if ($request->has('date_from')) {
+    if ($request->filled('date_from')) {
         $query->whereDate('created_at', '>=', $request->date_from);
     }
-    if ($request->has('date_to')) {
+    if ($request->filled('date_to')) {
         $query->whereDate('created_at', '<=', $request->date_to);
     }
 

@@ -579,6 +579,20 @@
             </h1>
         </div>
         <div class="ad-header-actions">
+            <form method="GET" action="{{ route('subadmin.dashboard') }}" class="ad-filter-form" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <select name="period" class="ad-ghost-btn" style="cursor:pointer;" onchange="this.form.from.value=''; this.form.to.value=''; this.form.submit()">
+                    <option value="7" {{ ($period ?? '7') == '7' && !request()->filled('from') ? 'selected' : '' }}>Last 7 days</option>
+                    <option value="30" {{ ($period ?? '') == '30' && !request()->filled('from') ? 'selected' : '' }}>Last 30 days</option>
+                    <option value="90" {{ ($period ?? '') == '90' && !request()->filled('from') ? 'selected' : '' }}>Last 90 days</option>
+                </select>
+                <input type="date" name="from" value="{{ $from ?? '' }}" class="ad-ghost-btn" style="width:140px;">
+                <span style="color:var(--text-muted);font-size:12px;">to</span>
+                <input type="date" name="to" value="{{ $to ?? '' }}" class="ad-ghost-btn" style="width:140px;">
+                <button type="submit" class="ad-ghost-btn">Apply</button>
+                @if(request()->filled('from') || request()->filled('to') || request()->filled('period'))
+                    <a href="{{ route('subadmin.dashboard') }}" class="ad-ghost-btn">Reset</a>
+                @endif
+            </form>
             <a class="ad-ghost-btn" href="{{ route('subadmin.events.create') }}">Create Event</a>
             <a class="ad-apply-btn" href="{{ route('subadmin.content.approval') }}">
                 Review Pending
@@ -968,13 +982,16 @@ const eventStatusCounts = {!! json_encode($eventStatuses->pluck('count')->toArra
     $tlPending = [];
     $tlApproved = [];
     $tlRejected = [];
-    for ($i = 6; $i >= 0; $i--) {
-        $d = now()->subDays($i)->format('Y-m-d');
-        $tlDates[] = now()->subDays($i)->format('M d');
-        $day = $contentTimeline->get($d);
-        $tlPending[] = $day ? ($day->firstWhere('status','pending')?->count ?? 0) : 0;
-        $tlApproved[] = $day ? ($day->firstWhere('status','approved')?->count ?? 0) : 0;
-        $tlRejected[] = $day ? ($day->firstWhere('status','rejected')?->count ?? 0) : 0;
+    $span = (int) ($daySpan ?? 7);
+    $start = isset($from) ? \Carbon\Carbon::parse($from)->startOfDay() : now()->subDays(6)->startOfDay();
+    for ($i = 0; $i < $span; $i++) {
+        $day = $start->copy()->addDays($i);
+        $d = $day->format('Y-m-d');
+        $tlDates[] = $day->format('M d');
+        $dayRows = $contentTimeline->get($d);
+        $tlPending[] = $dayRows ? ($dayRows->firstWhere('status','pending')?->count ?? 0) : 0;
+        $tlApproved[] = $dayRows ? ($dayRows->firstWhere('status','approved')?->count ?? 0) : 0;
+        $tlRejected[] = $dayRows ? ($dayRows->firstWhere('status','rejected')?->count ?? 0) : 0;
     }
 @endphp
 const tlDates = {!! json_encode($tlDates) !!};

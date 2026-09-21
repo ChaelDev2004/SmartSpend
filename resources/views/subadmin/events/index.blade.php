@@ -56,19 +56,28 @@
     <div class="card shadow mb-4">
         <div class="card-body">
             <form action="{{ route('subadmin.events') }}" method="GET" class="row g-3">
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <input type="text"
                            name="search"
                            class="form-control"
                            placeholder="Search events..."
                            value="{{ request('search') }}">
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-2">
                     <select name="status" class="form-select">
                         <option value="">All Events</option>
                         <option value="upcoming" {{ request('status') == 'upcoming' ? 'selected' : '' }}>Upcoming</option>
                         <option value="past" {{ request('status') == 'past' ? 'selected' : '' }}>Past Events</option>
+                        <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
+                        <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Approved</option>
+                        <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>Cancelled</option>
                     </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="date" name="date_from" class="form-control" value="{{ request('date_from') }}" title="From date">
+                </div>
+                <div class="col-md-2">
+                    <input type="date" name="date_to" class="form-control" value="{{ request('date_to') }}" title="To date">
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-primary w-100">
@@ -83,7 +92,7 @@
     <div class="card shadow">
         <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
             <h6 class="m-0 font-weight-bold text-primary">All Events</h6>
-            @if(request()->has('search') || request()->has('status'))
+            @if(request()->filled('search') || request()->filled('status') || request()->filled('date_from') || request()->filled('date_to'))
                 <a href="{{ route('subadmin.events') }}" class="btn btn-sm btn-outline-secondary">
                     Clear Filters
                 </a>

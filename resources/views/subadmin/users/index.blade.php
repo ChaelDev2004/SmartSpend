@@ -325,7 +325,9 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
             <option value="sub_admin"         {{ request('role') == 'sub_admin'         ? 'selected' : '' }}>Sub Admin</option>
             <option value="cbma_student"      {{ request('role') == 'cbma_student'      ? 'selected' : '' }}>CBMA Student</option>
             <option value="working"           {{ request('role') == 'working'           ? 'selected' : '' }}>Working</option>
+            <option value="non_working"       {{ request('role') == 'non_working'       ? 'selected' : '' }}>Non-Working</option>
             <option value="franchising_admin" {{ request('role') == 'franchising_admin' ? 'selected' : '' }}>Franchising Admin</option>
+            <option value="instructor_admin"  {{ request('role') == 'instructor_admin'  ? 'selected' : '' }}>Instructor</option>
             <option value="guest"             {{ request('role') == 'guest'             ? 'selected' : '' }}>Guest</option>
         </select>
 

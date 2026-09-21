@@ -26,8 +26,27 @@ class ReportsController extends Controller
         $from = $request->input('from', Carbon::now()->subDays(29)->toDateString());
         $to   = $request->input('to',   Carbon::now()->toDateString());
 
-        $fromDate = Carbon::parse($from)->startOfDay();
-        $toDate   = Carbon::parse($to)->endOfDay();
+        try {
+            $fromDate = Carbon::parse($from)->startOfDay();
+            $toDate   = Carbon::parse($to)->endOfDay();
+        } catch (\Throwable $e) {
+            $fromDate = Carbon::now()->subDays(29)->startOfDay();
+            $toDate   = Carbon::now()->endOfDay();
+            $from = $fromDate->toDateString();
+            $to = $toDate->toDateString();
+        }
+
+        if ($fromDate->gt($toDate)) {
+            [$fromDate, $toDate] = [$toDate->copy()->startOfDay(), $fromDate->copy()->endOfDay()];
+            $from = $fromDate->toDateString();
+            $to = $toDate->toDateString();
+        }
+
+        // Cap chart loops to one year
+        if ($fromDate->diffInDays($toDate) > 365) {
+            $fromDate = $toDate->copy()->subDays(365)->startOfDay();
+            $from = $fromDate->toDateString();
+        }
 
         // ── Top-level stats ──────────────────────────────────
         $pendingContent  = Content::where('status', 'pending')->count();
