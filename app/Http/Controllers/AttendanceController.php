@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\User;
 use App\Models\Attendance;
+use App\Services\InstructorAttendanceScanService;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class AttendanceController extends Controller
 {
+    public function __construct(private InstructorAttendanceScanService $scanService)
+    {
+    }
+
     // Open scanner page
     public function scannerPage()
     {
@@ -96,136 +99,34 @@ class AttendanceController extends Controller
             'qr_token' => 'required|string',
         ]);
 
-        $scannedText = $request->qr_token;
+        $result = $this->scanService->scan(
+            $request->qr_token,
+            auth()->id()
+        );
 
-        \Log::info('Scanned QR:', ['raw' => $scannedText]);
-
-        $token = $this->extractTokenFromUrl($scannedText);
-
-        \Log::info('Extracted token:', ['token' => $token]);
-
-        $instructor = User::where('qr_token', $token)->first();
-
-        if (!$instructor) {
-            \Log::warning('No instructor found with token:', ['token' => $token]);
-
-            $token = $this->alternativeExtraction($scannedText);
-            \Log::info('Trying alternative extraction:', ['token' => $token]);
-
-            $instructor = User::where('qr_token', $token)->first();
-        }
-
-        if (!$instructor) {
-            $availableTokens = User::whereNotNull('qr_token')->pluck('qr_token', 'id')->toArray();
-            \Log::warning('Available tokens:', $availableTokens);
-
+        if (!$result['ok']) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Invalid instructor QR token.',
-                'debug'   => [
-                    'scanned'         => $scannedText,
-                    'extracted_token' => $token,
-                    'available_tokens'=> $availableTokens,
-                ],
+                'message' => $result['message'],
             ]);
         }
-
-        if (!in_array($instructor->role, ['instructor', 'instructor_admin', 'admin'])) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'User is not an instructor. Role: ' . $instructor->role,
-            ]);
-        }
-
-        $existing = Attendance::where('instructor_id', $instructor->id)
-            ->whereDate('created_at', today())
-            ->first();
-
-        if ($existing) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Attendance already recorded today for ' . $instructor->name,
-            ]);
-        }
-
-        Attendance::create([
-            'instructor_id' => $instructor->id,
-            'scanned_by'    => auth()->id(),
-            'date'          => now()->toDateString(),
-            'time'          => now()->toTimeString(),
-            'token_used'    => $token,
-        ]);
 
         return response()->json([
             'status'          => 'success',
-            'message'         => 'Attendance recorded for ' . $instructor->name,
-            'instructor_name' => $instructor->name,
-            'instructor_id'   => $instructor->id,
-            'time'            => now()->format('g:i A'),
+            'message'         => $result['message'],
+            'instructor_name' => $result['instructor']->name,
+            'instructor_id'   => $result['instructor']->id,
+            'time'            => $result['time_formatted'],
         ]);
     }
 
     public function logs()
     {
-        $logs = \App\Models\Attendance::with(['instructor', 'scannedBy'])
+        $logs = Attendance::with(['instructor', 'scannedBy'])
             ->orderBy('created_at', 'desc')
             ->paginate(20);
 
         return view('attendance.logs', compact('logs'));
-    }
-
-    // ── Private helpers ──────────────────────────────────────────────
-
-    private function extractTokenFromUrl($url)
-    {
-        \Log::info('Extracting from URL:', ['url' => $url]);
-
-        if (strpos($url, '&') !== false) {
-            $parts    = explode('&', $url);
-            $lastPart = end($parts);
-            \Log::info('Extracted after &:', ['token' => $lastPart]);
-            return trim($lastPart);
-        }
-
-        $queryString = parse_url($url, PHP_URL_QUERY);
-        if ($queryString) {
-            \Log::info('Query string:', ['query' => $queryString]);
-            $params = explode('&', $queryString);
-            foreach ($params as $param) {
-                if (strpos($param, '=') === false && strlen($param) > 20) {
-                    \Log::info('Found token in query:', ['token' => $param]);
-                    return trim($param);
-                }
-            }
-        }
-
-        $path = parse_url($url, PHP_URL_PATH);
-        if ($path) {
-            $segments = explode('/', trim($path, '/'));
-            $token    = end($segments);
-            $token    = strtok($token, '?');
-            \Log::info('Extracted from path:', ['token' => $token]);
-            return trim($token);
-        }
-
-        return trim($url);
-    }
-
-    private function alternativeExtraction($url)
-    {
-        \Log::info('Trying alternative extraction for:', ['url' => $url]);
-
-        if (preg_match('/[a-f0-9]{32}/i', $url, $matches)) {
-            \Log::info('Found 32-char hash:', ['token' => $matches[0]]);
-            return $matches[0];
-        }
-
-        if (preg_match('/[a-z0-9]{20,}/i', $url, $matches)) {
-            \Log::info('Found long alphanumeric:', ['token' => $matches[0]]);
-            return $matches[0];
-        }
-
-        return $url;
     }
 
     /**

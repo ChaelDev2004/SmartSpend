@@ -18,6 +18,7 @@ use App\Http\Controllers\EventEngagementController;
 use App\Http\Controllers\DocumentEngagementController;
 use App\Http\Controllers\Api\FranchisingAdminController;
 use App\Http\Controllers\Api\SubAdminController;
+use App\Http\Controllers\Api\AttendanceScanController;
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\GuestApiController;
 use App\Http\Controllers\Api\EventRegistrationController;
@@ -365,6 +366,13 @@ Route::prefix('sub-admin')
         Route::get('/notifications', [SubAdminController::class, 'notifications']);
         Route::post('/notifications/read-all', [SubAdminController::class, 'markAllNotificationsRead']);
         Route::post('/notifications/{id}/read', [SubAdminController::class, 'markNotificationRead']);
+
+        // Instructor attendance scanner (staff scans instructor QR)
+        Route::prefix('attendance')->group(function () {
+            Route::post('/scan', [AttendanceScanController::class, 'scan']);
+            Route::get('/logs', [AttendanceScanController::class, 'logs']);
+            Route::get('/today', [AttendanceScanController::class, 'today']);
+        });
     });
 
 // Admin / Super Admin notifications (mobile AppBar bell)
@@ -375,6 +383,13 @@ Route::prefix('admin')
         Route::get('/notifications/unread-count', [AdminNotificationController::class, 'unreadCount']);
         Route::post('/notifications/read-all', [AdminNotificationController::class, 'markAllRead']);
         Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markRead']);
+
+        // Instructor attendance scanner (same as web: super_admin / admin)
+        Route::prefix('attendance')->group(function () {
+            Route::post('/scan', [AttendanceScanController::class, 'scan']);
+            Route::get('/logs', [AttendanceScanController::class, 'logs']);
+            Route::get('/today', [AttendanceScanController::class, 'today']);
+        });
     });
 
 //for franchsing admin hahahaahahsdhqwqewqqe
