@@ -43,7 +43,7 @@
         --ease: cubic-bezier(0.23, 1, 0.32, 1);
         display: grid;
         grid-template-columns: 1fr;
-        height: clamp(520px, calc(100vh - 320px), 760px);
+        height: clamp(520px, calc(100vh - 280px), 780px);
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
         background: var(--white);
@@ -57,6 +57,8 @@
         flex-direction: column;
         min-width: 0;
         min-height: 0;
+        height: 100%;
+        overflow: hidden;
         background: var(--surface);
         border-right: 1px solid var(--border);
     }
@@ -122,7 +124,16 @@
         pointer-events: none;
     }
 
-    .wch-list-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.6rem 0.6rem; }
+    .wch-list-scroll {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 0 0.6rem 0.6rem;
+        scrollbar-gutter: stable;
+    }
 
     .wch-group-label {
         display: block;
@@ -249,6 +260,8 @@
         flex-direction: column;
         min-width: 0;
         min-height: 0;
+        height: 100%;
+        overflow: hidden;
         background: var(--white);
     }
 
@@ -314,13 +327,13 @@
 
     /* ── Messages ─────────────────────────────────────────── */
     .wch-messages {
-        flex: 1;
+        flex: 1 1 0%;
         min-height: 0;
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         padding: 1.25rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
         background:
             radial-gradient(circle at 12% 8%, rgba(255,85,51,0.04) 0%, transparent 45%),
             radial-gradient(circle at 88% 92%, rgba(0,195,163,0.04) 0%, transparent 45%),

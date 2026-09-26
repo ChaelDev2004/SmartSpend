@@ -5,6 +5,8 @@
     .chat-container {
         display: flex;
         height: calc(100vh - 120px);
+        min-height: 520px;
+        max-height: calc(100vh - 100px);
         background: #f8f9fa;
         border-radius: 12px;
         overflow: hidden;
@@ -18,13 +20,17 @@
         border-right: 1px solid #e5e7eb;
         display: flex;
         flex-direction: column;
-        overflow-y: auto;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
     }
 
     .sidebar-header {
         padding: 20px;
         background: linear-gradient(135deg, #16a34a, #15803d);
         color: white;
+        flex-shrink: 0;
     }
 
     .sidebar-header h3 {
@@ -44,6 +50,7 @@
         background: #fff;
         border-bottom: 1px solid #f0f0f0;
         position: relative;
+        flex-shrink: 0;
     }
 
     .chat-search i {
@@ -74,6 +81,15 @@
         box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
     }
 
+    .chat-list-scroll {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
     .section-title {
         padding: 12px 20px 8px;
         font-size: 0.75rem;
@@ -83,6 +99,9 @@
         color: #6b7280;
         background: #f9fafb;
         border-bottom: 1px solid #f0f0f0;
+        position: sticky;
+        top: 0;
+        z-index: 1;
     }
 
     .contact-item, .group-item {
@@ -145,6 +164,10 @@
         display: flex;
         flex-direction: column;
         background: white;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
     }
 
     .chat-header {
@@ -154,6 +177,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-shrink: 0;
     }
 
     .chat-header-info {
@@ -201,13 +225,14 @@
 
     /* Messages Container - FIXED SCROLLING */
     .messages-container {
-        flex: 1;
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         padding: 20px 24px;
         background: #f9fafb;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
     }
 
     /* Message Bubbles */
@@ -520,6 +545,7 @@
             <input type="search" id="chatSearch" placeholder="Search people or groups..." autocomplete="off">
         </div>
 
+        <div class="chat-list-scroll">
         <div class="section-title">
             <i class="fas fa-user-friends"></i> Direct Messages
         </div>
@@ -561,6 +587,7 @@
                     <p style="margin-top: 8px;">No groups available</p>
                 </div>
             @endforelse
+        </div>
         </div>
     </div>
 

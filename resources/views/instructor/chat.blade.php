@@ -36,6 +36,8 @@
     .chat-container {
         display: flex;
         height: calc(100vh - 180px);
+        min-height: 520px;
+        max-height: calc(100vh - 140px);
         background: white;
         border-radius: 20px;
         overflow: hidden;
@@ -50,13 +52,17 @@
         border-right: 1px solid #e2e8f0;
         display: flex;
         flex-direction: column;
-        overflow-y: auto;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
     }
 
     .chat-contacts-header {
         padding: 20px;
         border-bottom: 1px solid #e2e8f0;
         background: white;
+        flex-shrink: 0;
     }
 
     .chat-contacts-header h3 {
@@ -100,6 +106,7 @@
         gap: 8px;
         border-bottom: 1px solid #e2e8f0;
         background: white;
+        flex-shrink: 0;
     }
 
     .chat-tab {
@@ -272,9 +279,14 @@
     }
 
     .contacts-list {
-        flex: 1;
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         padding: 8px;
+        scrollbar-gutter: stable;
     }
 
     .contact-item {
@@ -404,6 +416,10 @@
         display: flex;
         flex-direction: column;
         background: white;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
     }
 
     .chat-header {
@@ -413,6 +429,7 @@
         align-items: center;
         justify-content: space-between;
         background: white;
+        flex-shrink: 0;
     }
 
     .chat-header-info {
@@ -472,12 +489,13 @@
 
     /* Messages Area */
     .messages-container {
-        flex: 1;
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         padding: 24px;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
         background: #f8fafc;
     }
 

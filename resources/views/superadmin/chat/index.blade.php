@@ -38,15 +38,19 @@
         position: relative;
         z-index: 1;
         pointer-events: auto;
+        height: calc(100vh - 160px);
+        min-height: 520px;
+        max-height: calc(100vh - 120px);
     }
 
     .sa-chat * { box-sizing: border-box; }
 
     .sa-chat-shell {
-        height: calc(100vh - 140px);
-        min-height: 560px;
+        height: 100%;
+        min-height: 0;
         display: grid;
-        grid-template-columns: 360px 1fr;
+        grid-template-columns: 360px minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
         background:
             radial-gradient(1200px 420px at 0% 0%, rgba(14,124,107,0.10), transparent 55%),
             radial-gradient(900px 380px at 100% 0%, rgba(20,90,140,0.10), transparent 50%),
@@ -57,6 +61,12 @@
         box-shadow: var(--shadow);
     }
 
+    .sa-chat-shell > * {
+        min-height: 0;
+        min-width: 0;
+        max-height: 100%;
+    }
+
     .sa-chat-sidebar {
         background: rgba(255,255,255,0.88);
         backdrop-filter: blur(10px);
@@ -64,11 +74,15 @@
         display: flex;
         flex-direction: column;
         min-width: 0;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
     }
 
     .sa-chat-side-head {
         padding: 22px 20px 16px;
         border-bottom: 1px solid var(--line);
+        flex-shrink: 0;
     }
 
     .sa-chat-side-head h1 {
@@ -116,9 +130,26 @@
     }
 
     .sa-chat-contacts {
-        flex: 1;
-        overflow-y: auto;
+        flex: 1 1 0%;
+        min-height: 0;
+        height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
         padding: 10px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-gutter: stable;
+    }
+
+    .sa-chat-contacts::-webkit-scrollbar {
+        width: 8px;
+    }
+    .sa-chat-contacts::-webkit-scrollbar-thumb {
+        background: rgba(14,124,107,0.28);
+        border-radius: 999px;
+    }
+    .sa-chat-contacts::-webkit-scrollbar-track {
+        background: transparent;
     }
 
     .sa-contact {
@@ -236,18 +267,26 @@
         display: flex;
         flex-direction: column;
         min-width: 0;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
         background: rgba(255,255,255,0.72);
     }
 
-    .sa-chat-empty,
-    .sa-messages-empty {
-        flex: 1;
+    .sa-chat-empty {
+        flex: 1 1 0%;
+        min-height: 0;
         display: grid;
         place-items: center;
         text-align: center;
         padding: 32px;
         color: var(--muted);
+        overflow: auto;
     }
+
+    .sa-chat-empty.is-hidden { display: none !important; }
+    .sa-composer.is-hidden { display: none !important; }
+    .sa-chat-header.is-hidden { display: none !important; }
 
     .sa-chat-empty-card {
         max-width: 360px;
@@ -281,6 +320,7 @@
         padding: 16px 20px;
         border-bottom: 1px solid var(--line);
         background: rgba(255,255,255,0.9);
+        flex-shrink: 0;
     }
 
     .sa-chat-header-user {
@@ -334,8 +374,13 @@
     }
 
     .sa-messages {
-        flex: 1;
+        flex: 1 1 0%;
+        min-height: 0;
+        height: auto;
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         padding: 22px 20px;
         background:
             linear-gradient(180deg, rgba(243,247,248,0.55), rgba(255,255,255,0.2)),
@@ -346,11 +391,25 @@
                 rgba(15,28,36,0.015) 18px,
                 rgba(15,28,36,0.015) 19px
             );
+        scrollbar-gutter: stable;
+    }
+
+    .sa-messages.is-hidden { display: none !important; }
+
+    .sa-messages-loading,
+    .sa-messages-empty {
+        min-height: 100%;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding: 32px;
+        color: var(--muted);
     }
 
     .sa-msg {
         display: flex;
         margin-bottom: 12px;
+        flex-shrink: 0;
         animation: saFadeUp .28s ease both;
     }
 
@@ -406,6 +465,8 @@
         border-top: 1px solid var(--line);
         background: rgba(255,255,255,0.94);
         padding: 14px 16px 16px;
+        flex-shrink: 0;
+        position: relative;
     }
 
     .sa-attach-preview {
@@ -483,13 +544,24 @@
     }
 
     @media (max-width: 991px) {
+        .sa-chat {
+            height: calc(100vh - 120px);
+            min-height: 560px;
+        }
         .sa-chat-shell {
             grid-template-columns: 1fr;
-            height: auto;
-            min-height: calc(100vh - 140px);
+            grid-template-rows: minmax(180px, 34%) minmax(0, 1fr);
+            height: 100%;
         }
-        .sa-chat-sidebar { max-height: 42vh; }
-        .sa-chat-main { min-height: 58vh; }
+        .sa-chat-sidebar {
+            max-height: none;
+            border-right: 0;
+            border-bottom: 1px solid var(--line);
+        }
+        .sa-chat-main {
+            min-height: 0;
+            height: 100%;
+        }
         .sa-bubble { max-width: 84%; }
     }
 </style>
@@ -515,9 +587,16 @@
                 @forelse($contacts as $contact)
                     @php
                         $initials = collect(explode(' ', $contact->name))->map(fn ($w) => strtoupper(substr($w, 0, 1)))->take(2)->implode('');
-                        $preview = $contact->last_message?->message
-                            ? \Illuminate\Support\Str::limit($contact->last_message->message, 42)
-                            : ($contact->last_message?->file_path ? 'Sent an attachment' : 'No messages yet');
+                        $last = $contact->last_message;
+                        if (is_object($last)) {
+                            $preview = $last->message
+                                ? \Illuminate\Support\Str::limit($last->message, 42)
+                                : ($last->file_path ? 'Sent an attachment' : 'No messages yet');
+                        } elseif (is_string($last) && $last !== '') {
+                            $preview = \Illuminate\Support\Str::limit($last, 42);
+                        } else {
+                            $preview = 'No messages yet';
+                        }
                         $avatar = $contact->profile_image
                             ? \App\Support\FilePreview::storageUrl($contact->profile_image)
                             : null;
@@ -560,7 +639,7 @@
         </aside>
 
         <section class="sa-chat-main">
-            <div class="sa-chat-header" id="chatHeader" style="display:none;">
+            <div class="sa-chat-header is-hidden" id="chatHeader">
                 <div class="sa-chat-header-user" id="chatUserInfo"></div>
                 <div class="sa-chat-actions">
                     <button type="button" class="sa-icon-btn" id="userInfoBtn" title="Contact info" disabled>
@@ -580,9 +659,9 @@
                 </div>
             </div>
 
-            <div class="sa-messages" id="messagesContainer" style="display:none;"></div>
+            <div class="sa-messages is-hidden" id="messagesContainer"></div>
 
-            <div class="sa-composer" id="composer" style="display:none;">
+            <div class="sa-composer is-hidden" id="composer">
                 <div class="sa-attach-preview" id="attachmentPreview"></div>
                 <div class="sa-composer-row">
                     <button type="button" class="sa-icon-btn" id="attachFileBtn" title="Attach file" disabled>
@@ -594,13 +673,12 @@
                         <span>Send</span>
                     </button>
                 </div>
-                <input type="file" id="fileInput" class="d-none" accept="image/*,image/webp,.pdf,.doc,.docx,.txt">
+                <input type="file" id="fileInput" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;" tabindex="-1" aria-hidden="true" accept="image/*,image/webp,.pdf,.doc,.docx,.txt">
             </div>
         </section>
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 <script src="https://js.pusher.com/7.0/pusher.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 @include('partials.chat-send-sound')
@@ -734,10 +812,10 @@ class ChatSystem {
         document.querySelectorAll('.sa-contact').forEach(el => el.classList.remove('active'));
         document.querySelector(`.sa-contact[data-id="${this.selectedContact.id}"]`)?.classList.add('active');
 
-        document.getElementById('emptyState').style.display = 'none';
-        document.getElementById('chatHeader').style.display = 'flex';
-        document.getElementById('messagesContainer').style.display = '';
-        document.getElementById('composer').style.display = '';
+        document.getElementById('emptyState')?.classList.add('is-hidden');
+        document.getElementById('chatHeader')?.classList.remove('is-hidden');
+        document.getElementById('messagesContainer')?.classList.remove('is-hidden');
+        document.getElementById('composer')?.classList.remove('is-hidden');
 
         const img = this.selectedContact.profile_image_url;
         document.getElementById('chatUserInfo').innerHTML = `
@@ -754,9 +832,12 @@ class ChatSystem {
         `;
 
         ['messageInput', 'sendMessageBtn', 'attachFileBtn', 'userInfoBtn', 'clearChatBtn']
-            .forEach(id => document.getElementById(id).disabled = false);
+            .forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = false;
+            });
 
-        document.getElementById('messageInput').focus();
+        document.getElementById('messageInput')?.focus();
     }
 
     clearUnread(contactId) {
@@ -775,27 +856,77 @@ class ChatSystem {
         return [];
     }
 
+    showMessagesLoading() {
+        const container = document.getElementById('messagesContainer');
+        if (!container) return;
+        container.innerHTML = `
+            <div class="sa-messages-loading">
+                <div>
+                    <i class="fas fa-spinner fa-spin" style="font-size:1.4rem;margin-bottom:10px;"></i>
+                    <p>Loading conversation...</p>
+                </div>
+            </div>`;
+    }
+
+    async fetchJson(url, options = {}) {
+        const headers = Object.assign({
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-TOKEN': this.csrfToken,
+        }, options.headers || {});
+
+        const response = await fetch(url, Object.assign({}, options, {
+            headers,
+            credentials: 'same-origin',
+        }));
+
+        let data = null;
+        const text = await response.text();
+        try {
+            data = text ? JSON.parse(text) : null;
+        } catch (e) {
+            data = null;
+        }
+
+        if (!response.ok) {
+            const message = data?.message || data?.error || `Request failed (${response.status})`;
+            const error = new Error(message);
+            error.status = response.status;
+            error.data = data;
+            throw error;
+        }
+
+        return data;
+    }
+
     async loadMessages() {
         if (!this.selectedContact) return;
+        this.showMessagesLoading();
         try {
-            const { data } = await axios.get(`${this.baseUrl}/chat/messages/${this.selectedContact.id}`, {
-                headers: {
-                    'X-CSRF-TOKEN': this.csrfToken,
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            });
+            const data = await this.fetchJson(`${this.baseUrl}/chat/messages/${this.selectedContact.id}`);
             const list = this.normalizeMessagesPayload(data);
             this.lastMessageSignature = list.map(m => m.id).sort((a, b) => a - b).join(',');
             this.renderMessages(list);
         } catch (error) {
             console.error('Failed to load messages', error);
-            this.showError('Failed to load messages');
+            const container = document.getElementById('messagesContainer');
+            if (container) {
+                container.innerHTML = `
+                    <div class="sa-messages-empty">
+                        <div>
+                            <i class="fas fa-exclamation-circle" style="font-size:1.4rem;margin-bottom:10px;"></i>
+                            <p>Could not load previous messages.</p>
+                            <p style="margin-top:8px;font-size:0.82rem;">${this.escapeHtml(error.message || 'Please try again.')}</p>
+                        </div>
+                    </div>`;
+            }
+            this.showError(error.message || 'Failed to load messages');
         }
     }
 
     renderMessages(messages) {
         const container = document.getElementById('messagesContainer');
+        if (!container) return;
         container.innerHTML = '';
 
         if (!messages.length) {
@@ -865,8 +996,8 @@ class ChatSystem {
     async sendMessage() {
         const input = document.getElementById('messageInput');
         const fileInput = document.getElementById('fileInput');
-        const message = input.value.trim();
-        const file = fileInput.files[0];
+        const message = input?.value.trim() || '';
+        const file = fileInput?.files?.[0];
 
         if ((!message && !file) || !this.selectedContact) return;
 
@@ -877,24 +1008,26 @@ class ChatSystem {
         if (file) formData.append('file', file);
 
         try {
-            const { data } = await axios.post(`${this.baseUrl}/chat/send`, formData, {
-                headers: {
-                    'X-CSRF-TOKEN': this.csrfToken
-                }
+            const data = await this.fetchJson(`${this.baseUrl}/chat/send`, {
+                method: 'POST',
+                body: formData,
             });
 
             if (data.success) {
-                this.addMessageToChat(data.message || data.data);
-                input.value = '';
-                input.style.height = 'auto';
+                if (input) {
+                    input.value = '';
+                    input.style.height = 'auto';
+                }
                 this.clearAttachmentPreview();
                 this.bumpContactPreview(message || 'Attachment');
-                playChatSendSound();
+                if (typeof playChatSendSound === 'function') playChatSendSound();
+                await this.loadMessages();
             }
         } catch (error) {
-            const msg = error.response?.data?.error
-                || error.response?.data?.message
-                || (error.response?.data?.errors ? Object.values(error.response.data.errors).flat().join(' ') : null)
+            const msg = error.data?.error
+                || error.data?.message
+                || (error.data?.errors ? Object.values(error.data.errors).flat().join(' ') : null)
+                || error.message
                 || 'Failed to send message';
             this.showError(msg);
         }
@@ -943,13 +1076,7 @@ class ChatSystem {
         if (!this.selectedContact) return;
         this.isRefreshing = true;
         try {
-            const { data } = await axios.get(`${this.baseUrl}/chat/messages/${this.selectedContact.id}`, {
-                headers: {
-                    'X-CSRF-TOKEN': this.csrfToken,
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            });
+            const data = await this.fetchJson(`${this.baseUrl}/chat/messages/${this.selectedContact.id}`);
             const messages = this.normalizeMessagesPayload(data);
             const signature = messages.map(m => m.id).sort((a, b) => a - b).join(',');
             if (signature === this.lastMessageSignature) return;
@@ -1066,23 +1193,29 @@ class ChatSystem {
             showCancelButton: true,
             confirmButtonColor: '#b42318',
             confirmButtonText: 'Clear'
-        }).then((result) => {
+        }).then(async (result) => {
             if (!result.isConfirmed) return;
 
-            axios.post(`${this.baseUrl}/chat/clear`, {
-                conversation_id: this.selectedContact.id,
-                type: 'private'
-            }, { headers: { 'X-CSRF-TOKEN': this.csrfToken } })
-            .then(({ data }) => {
+            try {
+                const data = await this.fetchJson(`${this.baseUrl}/chat/clear`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        conversation_id: this.selectedContact.id,
+                        type: 'private',
+                        _token: this.csrfToken,
+                    }),
+                });
+
                 if (data.success) {
                     this.lastMessageSignature = '';
                     this.showSuccess('Conversation cleared');
-                    document.getElementById('messagesContainer').innerHTML = `
-                        <div class="sa-messages-empty"><p>Chat history cleared</p></div>`;
+                    this.renderMessages([]);
                     this.bumpContactPreview('No messages yet');
                 }
-            })
-            .catch(() => this.showError('Failed to clear chat'));
+            } catch (e) {
+                this.showError('Failed to clear chat');
+            }
         });
     }
 
@@ -1102,7 +1235,10 @@ class ChatSystem {
 
     scrollToBottom() {
         const el = document.getElementById('messagesContainer');
-        el.scrollTop = el.scrollHeight;
+        if (!el) return;
+        requestAnimationFrame(() => {
+            el.scrollTop = el.scrollHeight;
+        });
     }
 
     getFileType(path) {

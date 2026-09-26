@@ -140,6 +140,45 @@
         transition: .18s ease;
     }
 
+    .auth-pass-wrap {
+        position: relative;
+    }
+
+    .auth-pass-wrap .auth-input {
+        padding-right: 48px;
+    }
+
+    .auth-pass-toggle {
+        position: absolute;
+        top: 50%;
+        right: 10px;
+        transform: translateY(-50%);
+        width: 36px;
+        height: 36px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--muted);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: color .15s ease, background .15s ease;
+    }
+
+    .auth-pass-toggle:hover {
+        color: var(--accent);
+        background: var(--accent-soft);
+    }
+
+    .auth-pass-toggle:focus-visible {
+        outline: 2px solid rgba(14,124,107,.45);
+        outline-offset: 1px;
+    }
+
+    .auth-pass-toggle .icon-hide { display: none; }
+    .auth-pass-toggle.is-visible .icon-show { display: none; }
+    .auth-pass-toggle.is-visible .icon-hide { display: block; }
+
     .auth-input:focus {
         border-color: rgba(14,124,107,.55);
         box-shadow: 0 0 0 4px var(--accent-soft);
@@ -303,16 +342,36 @@
 
                 <div class="auth-field">
                     <label for="login-password">Password</label>
-                    <input
-                        id="login-password"
-                        type="password"
-                        name="password"
-                        class="auth-input @error('password') is-invalid @enderror"
-                        wire:model="password"
-                        placeholder="Your password"
-                        autocomplete="current-password"
-                        required
-                    >
+                    <div class="auth-pass-wrap">
+                        <input
+                            id="login-password"
+                            type="password"
+                            name="password"
+                            class="auth-input @error('password') is-invalid @enderror"
+                            wire:model="password"
+                            placeholder="Your password"
+                            autocomplete="current-password"
+                            required
+                        >
+                        <button
+                            type="button"
+                            class="auth-pass-toggle"
+                            data-target="login-password"
+                            aria-label="Show password"
+                            aria-pressed="false"
+                        >
+                            <svg class="icon-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            <svg class="icon-hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                                <line x1="1" y1="1" x2="23" y2="23"></line>
+                            </svg>
+                        </button>
+                    </div>
                     @error('password') <div class="auth-error">{{ $message }}</div> @enderror
                 </div>
 
@@ -339,3 +398,17 @@
         </div>
     </section>
 </div>
+
+<script>
+    document.querySelectorAll('.auth-pass-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.getAttribute('data-target'));
+            if (!input) return;
+            var showing = input.type === 'password';
+            input.type = showing ? 'text' : 'password';
+            btn.classList.toggle('is-visible', showing);
+            btn.setAttribute('aria-pressed', showing ? 'true' : 'false');
+            btn.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+        });
+    });
+</script>

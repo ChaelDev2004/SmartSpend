@@ -1,858 +1,1152 @@
-
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
 <x-layouts.app>
-
-<div class="container-fluid px-4">
-    <!-- Page Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h1 class="h3 mb-0 text-gray-800">
-                <i class="fas fa-bell me-2"></i>System Notifications
-            </h1>
-            <p class="mb-0">View all notifications from all users in the system</p>
-        </div>
-        <div class="d-flex gap-2">
-            <button class="btn btn-outline-primary" id="refreshNotifications">
-                <i class="fas fa-sync-alt me-2"></i>Refresh
-            </button>
-            @if($stats['unread'] > 0)
-                <button class="btn btn-outline-success" id="markAllRead">
-                    <i class="fas fa-check-double me-2"></i>Mark All as Read
-                </button>
-            @endif
-            <button class="btn btn-outline-danger" id="clearAllNotifications">
-                <i class="fas fa-trash me-2"></i>Clear All
-            </button>
-        </div>
-    </div>
-
-    <!-- Stats Cards -->
-    <div class="row mb-4">
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                Total Notifications
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($stats['total']) }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-bell fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                Unread Notifications
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($stats['unread']) }}
-                            </div>
-                            <div class="mt-2 mb-0 text-muted text-xs">
-                                <span class="text-warning mr-2">
-                                    <i class="fas fa-clock mr-1"></i> {{ round(($stats['unread'] / max($stats['total'], 1)) * 100, 1) }}%
-                                </span>
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-envelope fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                Today's Notifications
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($stats['today']) }}
-                            </div>
-                            <div class="mt-2 mb-0 text-muted text-xs">
-                                <span class="text-success mr-2">
-                                    <i class="fas fa-calendar-day mr-1"></i> Today
-                                </span>
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-calendar-alt fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                This Week
-                            </div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ number_format($stats['this_week']) }}
-                            </div>
-                            <div class="mt-2 mb-0 text-muted text-xs">
-                                <span class="text-info mr-2">
-                                    <i class="fas fa-calendar-week mr-1"></i> Weekly
-                                </span>
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-chart-line fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Filters and Search -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card shadow">
-                <div class="card-body">
-                    <form action="{{ route('superadmin.notifications.index') }}" method="GET" class="row g-3">
-                        <!-- Search -->
-                        <div class="col-md-4">
-                            <label class="form-label">Search</label>
-                            <div class="input-group">
-                                <input type="text"
-                                       name="search"
-                                       class="form-control"
-                                       placeholder="Search notifications..."
-                                       value="{{ request('search') }}">
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-search"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- User Filter -->
-                        <div class="col-md-3">
-                            <label class="form-label">User</label>
-                            <select name="user_id" class="form-control">
-                                <option value="all" {{ request('user_id') == 'all' ? 'selected' : '' }}>All Users</option>
-                                @foreach($users as $user)
-                                    <option value="{{ $user->id }}" {{ request('user_id') == $user->id ? 'selected' : '' }}>
-                                        {{ $user->name }} ({{ $user->notifications_count }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <!-- Type Filter -->
-                        <div class="col-md-3">
-                            <label class="form-label">Type</label>
-                            <select name="type" class="form-control">
-                                <option value="all" {{ request('type') == 'all' ? 'selected' : '' }}>All Types</option>
-                                @foreach($types as $type => $count)
-                                    <option value="{{ $type }}" {{ request('type') == $type ? 'selected' : '' }}>
-                                        {{ ucfirst(str_replace('_', ' ', $type)) }} ({{ $count }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <!-- Status Filter -->
-                        <div class="col-md-2">
-                            <label class="form-label">Status</label>
-                            <select name="status" class="form-control">
-                                <option value="all" {{ request('status') == 'all' ? 'selected' : '' }}>All Status</option>
-                                <option value="unread" {{ request('status') == 'unread' ? 'selected' : '' }}>Unread Only</option>
-                                <option value="read" {{ request('status') == 'read' ? 'selected' : '' }}>Read Only</option>
-                            </select>
-                        </div>
-
-                        <!-- Actions -->
-                        <div class="col-md-12 mt-3">
-                            <div class="d-flex justify-content-between">
-                                <div class="d-flex gap-2">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="fas fa-filter me-2"></i>Apply Filters
-                                    </button>
-                                    <a href="{{ route('superadmin.notifications.index') }}" class="btn btn-outline-secondary">
-                                        <i class="fas fa-times me-2"></i>Clear Filters
-                                    </a>
-                                </div>
-                                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#exportModal">
-                                    <i class="fas fa-download me-2"></i>Export
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Notifications Table -->
-    <div class="row">
-        <div class="col-12">
-            <div class="card shadow">
-                <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">
-                        <i class="fas fa-list me-2"></i>All Notifications
-                        <small class="text-muted">(Showing {{ $notifications->firstItem() }} to {{ $notifications->lastItem() }} of {{ $notifications->total() }})</small>
-                    </h6>
-                    <div class="dropdown">
-                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-cog me-1"></i> Actions
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li>
-                                <button class="dropdown-item" id="bulkMarkRead">
-                                    <i class="fas fa-check me-2"></i> Mark Selected as Read
-                                </button>
-                            </li>
-                            <li>
-                                <button class="dropdown-item text-danger" id="bulkDelete">
-                                    <i class="fas fa-trash me-2"></i> Delete Selected
-                                </button>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-                <div class="card-body">
-                    @if($notifications->count() > 0)
-                        <div class="table-responsive">
-                            <table class="table table-hover">
-                                <thead>
-                                    <tr>
-                                        <th width="50">
-                                            <input type="checkbox" id="selectAll">
-                                        </th>
-                                        <th width="60">Type</th>
-                                        <th>User</th>
-                                        <th>Message</th>
-                                        <th width="100">Status</th>
-                                        <th width="150">Created</th>
-                                        <th width="120">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($notifications as $notification)
-                                        @php
-                                            $data = $notification->data ?? [];
-                                            $user = $notification->notifiable;
-                                            $isRead = !is_null($notification->read_at);
-                                            $icon = $typeIcons[$notification->type] ?? 'bell';
-                                            $color = $typeColors[$notification->type] ?? 'secondary';
-                                        @endphp
-                                        <tr class="{{ $isRead ? '' : 'table-warning' }}">
-                                            <td>
-                                                <input type="checkbox" class="notification-checkbox" value="{{ $notification->id }}">
-                                            </td>
-                                            <td>
-                                                <div class="text-center">
-                                                    <i class="fas fa-{{ $icon }} fa-lg text-{{ $color }}"></i>
-                                                    <small class="d-block text-muted">{{ Str::limit($notification->type, 15) }}</small>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                @if($user)
-                                                    <div class="d-flex align-items-center">
-                                                        @if($user->profile_image)
-                                                            <img src="{{ asset('storage/' . $user->profile_image) }}"
-                                                                 alt="{{ $user->name }}"
-                                                                 class="rounded-circle me-2"
-                                                                 width="30"
-                                                                 height="30">
-                                                        @else
-                                                            <div class="avatar-circle me-2">
-                                                                {{ strtoupper(substr($user->name, 0, 1)) }}
-                                                            </div>
-                                                        @endif
-                                                        <div>
-                                                            <div class="fw-bold">{{ $user->name }}</div>
-                                                            <small class="text-muted">{{ $user->email }}</small>
-                                                            <div>
-                                                                <span class="badge bg-secondary">{{ $user->role_label }}</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                @else
-                                                    <span class="text-muted">User deleted</span>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                <div class="fw-bold">{{ $data['title'] ?? ucfirst(str_replace('_', ' ', $notification->type)) }}</div>
-                                                <div class="text-muted">{{ Str::limit($data['message'] ?? 'No message', 100) }}</div>
-                                                @if(!empty($data))
-                                                    <div class="mt-1">
-                                                        @if(isset($data['content_title']))
-                                                            <span class="badge bg-info">Content: {{ Str::limit($data['content_title'], 30) }}</span>
-                                                        @endif
-                                                        @if(isset($data['event_title']))
-                                                            <span class="badge bg-primary">Event: {{ Str::limit($data['event_title'], 30) }}</span>
-                                                        @endif
-                                                        @if(isset($data['application_business_name']))
-                                                            <span class="badge bg-warning">Franchise: {{ Str::limit($data['application_business_name'], 30) }}</span>
-                                                        @endif
-                                                    </div>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                @if($isRead)
-                                                    <span class="badge bg-success">
-                                                        <i class="fas fa-check me-1"></i> Read
-                                                    </span>
-                                                @else
-                                                    <span class="badge bg-warning">
-                                                        <i class="fas fa-envelope me-1"></i> Unread
-                                                    </span>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                <div>{{ $notification->created_at->format('M d, Y') }}</div>
-                                                <small class="text-muted">{{ $notification->created_at->format('h:i A') }}</small>
-                                            </td>
-                                            <td>
-                                                <div class="btn-group btn-group-sm">
-                                                    @if(!$isRead)
-                                                        <button class="btn btn-outline-success mark-read-btn"
-                                                                data-id="{{ $notification->id }}"
-                                                                title="Mark as Read">
-                                                            <i class="fas fa-check"></i>
-                                                        </button>
-                                                    @endif
-                                                    <a href="#" class="btn btn-outline-primary view-details"
-                                                       data-bs-toggle="modal"
-                                                       data-bs-target="#notificationModal"
-                                                       data-notification="{{ json_encode([
-                                                            'id' => $notification->id,
-                                                            'type' => $notification->type,
-                                                            'user' => $user ? [
-                                                                'name' => $user->name,
-                                                                'email' => $user->email,
-                                                                'role' => $user->role,
-                                                                'avatar' => $user->profile_image ? asset('storage/' . $user->profile_image) : null
-                                                            ] : null,
-                                                            'data' => $data,
-                                                            'created_at' => $notification->created_at->format('F j, Y h:i A'),
-                                                            'read_at' => $notification->read_at ? $notification->read_at->format('F j, Y h:i A') : null,
-                                                            'is_read' => $isRead
-                                                        ]) }}">
-                                                        <i class="fas fa-eye"></i>
-                                                    </a>
-                                                    <button class="btn btn-outline-danger delete-btn"
-                                                            data-id="{{ $notification->id }}"
-                                                            title="Delete">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <!-- Pagination -->
-                        <div class="d-flex justify-content-between align-items-center mt-4">
-                            <div class="text-muted">
-                                Showing {{ $notifications->firstItem() }} to {{ $notifications->lastItem() }} of {{ $notifications->total() }} notifications
-                            </div>
-                            <nav>
-                                {{ $notifications->withQueryString()->links() }}
-                            </nav>
-                        </div>
-                    @else
-                        <div class="text-center py-5">
-                            <i class="fas fa-bell-slash fa-4x text-muted mb-3"></i>
-                            <h4 class="text-muted">No notifications found</h4>
-                            <p class="text-muted mb-0">
-                                @if(request()->hasAny(['search', 'user_id', 'type', 'status']))
-                                    Try adjusting your filters
-                                @else
-                                    No notifications in the system yet
-                                @endif
-                            </p>
-                            @if(request()->hasAny(['search', 'user_id', 'type', 'status']))
-                                <a href="{{ route('superadmin.notifications.index') }}" class="btn btn-primary mt-3">
-                                    <i class="fas fa-times me-2"></i> Clear Filters
-                                </a>
-                            @endif
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Notification Details Modal -->
-<div class="modal fade" id="notificationModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Notification Details</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body" id="notificationDetails">
-                <!-- Details will be loaded here -->
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" id="markAsReadFromModal">Mark as Read</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Export Modal -->
-<div class="modal fade" id="exportModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Export Notifications</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form action="" method="GET" id="exportForm">
-                    <div class="mb-3">
-                        <label class="form-label">Format</label>
-                        <select name="format" class="form-control">
-                            <option value="csv">CSV (Excel)</option>
-                            <option value="pdf">PDF</option>
-                            <option value="json">JSON</option>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Date Range</label>
-                        <div class="row g-2">
-                            <div class="col">
-                                <input type="date" name="date_from" class="form-control" placeholder="From Date">
-                            </div>
-                            <div class="col">
-                                <input type="date" name="date_to" class="form-control" placeholder="To Date">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Include</label>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="include_read" value="1" checked>
-                            <label class="form-check-label">Read Notifications</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="include_unread" value="1" checked>
-                            <label class="form-check-label">Unread Notifications</label>
-                        </div>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" form="exportForm" class="btn btn-success">
-                    <i class="fas fa-download me-2"></i> Export
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
+@php
+    $unreadPct = round(($stats['unread'] / max($stats['total'], 1)) * 100, 1);
+    $hasFilters = request()->filled('search')
+        || (request('user_id') && request('user_id') !== 'all')
+        || (request('type') && request('type') !== 'all')
+        || (request('status') && request('status') !== 'all');
+@endphp
 
 <style>
-.avatar-circle {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: bold;
-    font-size: 0.875rem;
-}
+    @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
-.table-hover tbody tr:hover {
-    background-color: rgba(0, 0, 0, 0.02);
-}
+    .sn-wrap {
+        --ink: #102018;
+        --muted: #5d6f68;
+        --line: #d5e0dc;
+        --surface: #ffffff;
+        --panel: #f4f8f7;
+        --accent: #0e7c6b;
+        --accent-soft: rgba(14,124,107,.12);
+        --success: #1f9d6c;
+        --warning: #b7791f;
+        --danger: #c0392b;
+        --info: #1a6b8a;
+        --shadow: 0 14px 40px rgba(16,32,24,.07);
+        --radius: 18px;
+        font-family: 'Manrope', sans-serif;
+        color: var(--ink);
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 4px 4px 48px;
+    }
 
-.notification-checkbox {
-    transform: scale(1.2);
-}
+    html.dark-mode .sn-wrap {
+        --ink: #e8f2ee;
+        --muted: #9bb0a8;
+        --line: #2a3d36;
+        --surface: #14201c;
+        --panel: #1a2a25;
+        --accent: #3db89f;
+        --accent-soft: rgba(61,184,159,.16);
+        --success: #3ecf8e;
+        --warning: #e0a84e;
+        --danger: #f07167;
+        --info: #5eb3d4;
+        --shadow: 0 18px 44px rgba(0,0,0,.35);
+    }
 
-#notificationDetails .detail-item {
-    margin-bottom: 1rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid #dee2e6;
-}
+    .sn-wrap * { box-sizing: border-box; }
 
-#notificationDetails .detail-label {
-    font-weight: 600;
-    color: #6c757d;
-    margin-bottom: 0.25rem;
-}
+    .sn-hero {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 28px 26px;
+        margin-bottom: 22px;
+        background:
+            radial-gradient(900px 280px at 0% 0%, rgba(14,124,107,.14), transparent 55%),
+            radial-gradient(700px 240px at 100% 0%, rgba(26,107,138,.10), transparent 50%),
+            linear-gradient(180deg, color-mix(in srgb, var(--panel) 75%, transparent), var(--surface));
+        box-shadow: var(--shadow);
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 18px;
+        flex-wrap: wrap;
+        animation: snFade .4s ease both;
+    }
 
-#notificationDetails .detail-value {
-    color: #212529;
-}
+    .sn-eyebrow {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 6px;
+    }
 
-.badge.bg-secondary {
-    background-color: #6c757d !important;
-}
+    .sn-title {
+        font-family: 'Fraunces', serif;
+        font-size: clamp(1.55rem, 2.5vw, 2rem);
+        line-height: 1.15;
+        margin: 0 0 8px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .sn-title i { color: var(--accent); }
+
+    .sn-sub {
+        margin: 0;
+        color: var(--muted);
+        font-size: .92rem;
+        max-width: 42ch;
+    }
+
+    .sn-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .sn-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+        font-size: .86rem;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        transition: .18s ease;
+    }
+
+    .sn-btn:hover {
+        border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+        background: var(--accent-soft);
+        color: var(--accent);
+    }
+
+    .sn-btn.primary {
+        background: linear-gradient(145deg, #0e7c6b, #0b5f52);
+        border-color: transparent;
+        color: #fff;
+    }
+
+    .sn-btn.primary:hover { filter: brightness(1.05); color: #fff; }
+
+    .sn-btn.danger {
+        color: var(--danger);
+        border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+    }
+
+    .sn-btn.danger:hover { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
+
+    .sn-stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+    }
+
+    .sn-stat {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 18px 18px 16px;
+        box-shadow: 0 1px 3px rgba(16,32,24,.04);
+        animation: snFade .45s ease both;
+    }
+
+    .sn-stat:nth-child(2) { animation-delay: .04s; }
+    .sn-stat:nth-child(3) { animation-delay: .08s; }
+    .sn-stat:nth-child(4) { animation-delay: .12s; }
+
+    .sn-stat-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+
+    .sn-stat-label {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+
+    .sn-stat-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        background: var(--accent-soft);
+        color: var(--accent);
+    }
+
+    .sn-stat.warning .sn-stat-icon { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
+    .sn-stat.success .sn-stat-icon { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+    .sn-stat.info .sn-stat-icon { background: color-mix(in srgb, var(--info) 16%, transparent); color: var(--info); }
+
+    .sn-stat-value {
+        font-family: 'Fraunces', serif;
+        font-size: 1.85rem;
+        line-height: 1;
+        margin-bottom: 6px;
+    }
+
+    .sn-stat-meta {
+        font-size: .78rem;
+        color: var(--muted);
+    }
+
+    .sn-filters {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 18px;
+        margin-bottom: 18px;
+        box-shadow: 0 1px 3px rgba(16,32,24,.04);
+    }
+
+    .sn-filters-grid {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr 1fr .9fr auto;
+        gap: 12px;
+        align-items: end;
+    }
+
+    .sn-field label {
+        display: block;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .07em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 6px;
+    }
+
+    .sn-field input,
+    .sn-field select {
+        width: 100%;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 12px;
+        padding: 11px 12px;
+        font: inherit;
+        font-size: .9rem;
+        outline: none;
+        transition: .18s ease;
+    }
+
+    .sn-field input:focus,
+    .sn-field select:focus {
+        border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+        box-shadow: 0 0 0 4px var(--accent-soft);
+        background: var(--surface);
+    }
+
+    .sn-filter-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .sn-panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+    }
+
+    .sn-panel-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 18px 20px;
+        border-bottom: 1px solid var(--line);
+        background: color-mix(in srgb, var(--panel) 70%, var(--surface));
+        flex-wrap: wrap;
+    }
+
+    .sn-panel-title {
+        margin: 0;
+        font-family: 'Fraunces', serif;
+        font-size: 1.2rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .sn-panel-title small {
+        font-family: 'Manrope', sans-serif;
+        font-size: .78rem;
+        font-weight: 600;
+        color: var(--muted);
+    }
+
+    .sn-bulk {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .sn-select-all {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: .84rem;
+        color: var(--muted);
+        font-weight: 600;
+    }
+
+    .sn-list { padding: 10px; }
+
+    .sn-item {
+        display: grid;
+        grid-template-columns: auto auto 1fr auto;
+        gap: 14px;
+        align-items: start;
+        padding: 14px;
+        border: 1px solid transparent;
+        border-radius: 16px;
+        margin-bottom: 8px;
+        transition: .18s ease;
+        background: transparent;
+    }
+
+    .sn-item:hover {
+        background: var(--panel);
+        border-color: var(--line);
+    }
+
+    .sn-item.unread {
+        background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+        border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
+    }
+
+    .sn-check {
+        margin-top: 10px;
+        width: 16px;
+        height: 16px;
+        accent-color: var(--accent);
+    }
+
+    .sn-type {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        background: var(--accent-soft);
+        color: var(--accent);
+        flex-shrink: 0;
+    }
+
+    .sn-type.warning { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
+    .sn-type.success { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+    .sn-type.danger, .sn-type.error { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+    .sn-type.info, .sn-type.primary { background: color-mix(in srgb, var(--info) 16%, transparent); color: var(--info); }
+
+    .sn-body { min-width: 0; }
+
+    .sn-item-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-weight: 800;
+        font-size: .98rem;
+        margin-bottom: 4px;
+    }
+
+    .sn-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: .7rem;
+        font-weight: 800;
+        letter-spacing: .02em;
+    }
+
+    .sn-pill.new { background: var(--accent); color: #fff; }
+    .sn-pill.read { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+    .sn-pill.unread { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+    .sn-pill.meta { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
+
+    .sn-msg {
+        color: var(--muted);
+        font-size: .9rem;
+        line-height: 1.45;
+        margin: 0 0 10px;
+    }
+
+    .sn-user {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .sn-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+        object-fit: cover;
+        background: linear-gradient(135deg, #145a8c, #0e7c6b);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: .85rem;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .sn-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .sn-user-name {
+        font-size: .84rem;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .sn-user-sub {
+        font-size: .72rem;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .sn-side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 10px;
+        min-width: 110px;
+    }
+
+    .sn-time {
+        font-size: .75rem;
+        color: var(--muted);
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .sn-item-actions {
+        display: flex;
+        gap: 6px;
+    }
+
+    .sn-icon-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--muted);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: .18s ease;
+    }
+
+    .sn-icon-btn:hover {
+        color: var(--accent);
+        border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+        background: var(--accent-soft);
+    }
+
+    .sn-icon-btn.danger:hover {
+        color: var(--danger);
+        border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+        background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+    }
+
+    .sn-empty {
+        text-align: center;
+        padding: 64px 24px;
+        color: var(--muted);
+    }
+
+    .sn-empty-icon {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 16px;
+        border-radius: 22px;
+        display: grid;
+        place-items: center;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 1.6rem;
+    }
+
+    .sn-empty h3 {
+        font-family: 'Fraunces', serif;
+        color: var(--ink);
+        margin: 0 0 8px;
+    }
+
+    .sn-foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 20px;
+        border-top: 1px solid var(--line);
+        flex-wrap: wrap;
+        color: var(--muted);
+        font-size: .86rem;
+    }
+
+    .sn-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(15,28,36,.55);
+        backdrop-filter: blur(5px);
+    }
+
+    .sn-modal-backdrop.open { display: flex; }
+
+    .sn-modal {
+        width: min(680px, 100%);
+        max-height: min(88vh, 820px);
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: 20px;
+        border: 1px solid var(--line);
+        box-shadow: 0 30px 80px rgba(15,28,36,.28);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        animation: snUp .22s ease both;
+    }
+
+    .sn-modal-head,
+    .sn-modal-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .sn-modal-foot {
+        border-bottom: 0;
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        justify-content: flex-end;
+    }
+
+    .sn-modal-head h3 {
+        margin: 0;
+        font-family: 'Fraunces', serif;
+        font-size: 1.2rem;
+    }
+
+    .sn-modal-body {
+        padding: 18px;
+        overflow: auto;
+    }
+
+    .sn-detail {
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .sn-detail:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+
+    .sn-detail-label {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 6px;
+    }
+
+    .sn-detail-value { font-size: .95rem; line-height: 1.5; }
+
+    .sn-pre {
+        margin: 0;
+        padding: 12px;
+        border-radius: 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        max-height: 220px;
+        overflow: auto;
+        font-size: .78rem;
+    }
+
+    .sn-toast {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        z-index: 3000;
+        min-width: 240px;
+        max-width: 360px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        color: #fff;
+        font-weight: 700;
+        font-size: .9rem;
+        box-shadow: var(--shadow);
+        animation: snUp .2s ease both;
+    }
+
+    .sn-toast.success { background: #0e7c6b; }
+    .sn-toast.error { background: #c0392b; }
+    .sn-toast.warning { background: #b7791f; }
+    .sn-toast.info { background: #1a6b8a; }
+
+    @keyframes snFade {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: none; }
+    }
+
+    @keyframes snUp {
+        from { opacity: 0; transform: translateY(10px) scale(.98); }
+        to { opacity: 1; transform: none; }
+    }
+
+    @media (max-width: 1100px) {
+        .sn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .sn-filters-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+        .sn-stats { grid-template-columns: 1fr; }
+        .sn-filters-grid { grid-template-columns: 1fr; }
+        .sn-item {
+            grid-template-columns: auto auto 1fr;
+            grid-template-areas:
+                "check type side"
+                "check body body";
+        }
+        .sn-item .sn-check { grid-area: check; }
+        .sn-item .sn-type { grid-area: type; }
+        .sn-item .sn-body { grid-area: body; }
+        .sn-item .sn-side {
+            grid-area: side;
+            min-width: 0;
+        }
+    }
 </style>
 
+<div class="sn-wrap">
+    <div class="sn-hero">
+        <div>
+            <div class="sn-eyebrow">{{ config('app.name', 'SmartSpend') }} · Admin</div>
+            <h1 class="sn-title"><i class="fas fa-bell"></i> System Notifications</h1>
+            <p class="sn-sub">Monitor alerts across every role — filter, review, and clear noise in one place.</p>
+        </div>
+        <div class="sn-actions">
+            <button type="button" class="sn-btn" id="refreshNotifications"><i class="fas fa-sync-alt"></i> Refresh</button>
+            @if($stats['unread'] > 0)
+                <button type="button" class="sn-btn primary" id="markAllRead"><i class="fas fa-check-double"></i> Mark all read</button>
+            @endif
+            <button type="button" class="sn-btn danger" id="clearAllNotifications"><i class="fas fa-trash"></i> Clear all</button>
+        </div>
+    </div>
+
+    <div class="sn-stats">
+        <div class="sn-stat">
+            <div class="sn-stat-top">
+                <span class="sn-stat-label">Total</span>
+                <div class="sn-stat-icon"><i class="fas fa-bell"></i></div>
+            </div>
+            <div class="sn-stat-value">{{ number_format($stats['total']) }}</div>
+            <div class="sn-stat-meta">All recorded alerts</div>
+        </div>
+        <div class="sn-stat warning">
+            <div class="sn-stat-top">
+                <span class="sn-stat-label">Unread</span>
+                <div class="sn-stat-icon"><i class="fas fa-envelope"></i></div>
+            </div>
+            <div class="sn-stat-value">{{ number_format($stats['unread']) }}</div>
+            <div class="sn-stat-meta">{{ $unreadPct }}% still open</div>
+        </div>
+        <div class="sn-stat success">
+            <div class="sn-stat-top">
+                <span class="sn-stat-label">Today</span>
+                <div class="sn-stat-icon"><i class="fas fa-calendar-day"></i></div>
+            </div>
+            <div class="sn-stat-value">{{ number_format($stats['today']) }}</div>
+            <div class="sn-stat-meta">Created since midnight</div>
+        </div>
+        <div class="sn-stat info">
+            <div class="sn-stat-top">
+                <span class="sn-stat-label">This week</span>
+                <div class="sn-stat-icon"><i class="fas fa-chart-line"></i></div>
+            </div>
+            <div class="sn-stat-value">{{ number_format($stats['this_week']) }}</div>
+            <div class="sn-stat-meta">{{ number_format($stats['this_month']) }} this month</div>
+        </div>
+    </div>
+
+    <form action="{{ route('superadmin.notifications.index') }}" method="GET" class="sn-filters">
+        <div class="sn-filters-grid">
+            <div class="sn-field">
+                <label for="sn-search">Search</label>
+                <input id="sn-search" type="text" name="search" value="{{ request('search') }}" placeholder="Type, title, or message…">
+            </div>
+            <div class="sn-field">
+                <label for="sn-user">User</label>
+                <select id="sn-user" name="user_id">
+                    <option value="all" @selected(request('user_id', 'all') === 'all')>All users</option>
+                    @foreach($users as $user)
+                        <option value="{{ $user->id }}" @selected((string) request('user_id') === (string) $user->id)>
+                            {{ $user->name }} ({{ $user->notifications_count }})
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="sn-field">
+                <label for="sn-type">Type</label>
+                <select id="sn-type" name="type">
+                    <option value="all" @selected(request('type', 'all') === 'all')>All types</option>
+                    @foreach($types as $type => $count)
+                        <option value="{{ $type }}" @selected(request('type') === $type)>
+                            {{ ucfirst(str_replace('_', ' ', $type)) }} ({{ $count }})
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="sn-field">
+                <label for="sn-status">Status</label>
+                <select id="sn-status" name="status">
+                    <option value="all" @selected(!in_array(request('status'), ['unread', 'read'], true))>All</option>
+                    <option value="unread" @selected(request('status') === 'unread')>Unread</option>
+                    <option value="read" @selected(request('status') === 'read')>Read</option>
+                </select>
+            </div>
+            <div class="sn-filter-actions">
+                <button type="submit" class="sn-btn primary"><i class="fas fa-filter"></i> Apply</button>
+                @if($hasFilters)
+                    <a href="{{ route('superadmin.notifications.index') }}" class="sn-btn"><i class="fas fa-times"></i> Reset</a>
+                @endif
+            </div>
+        </div>
+    </form>
+
+    <div class="sn-panel">
+        <div class="sn-panel-head">
+            <h2 class="sn-panel-title">
+                <i class="fas fa-stream" style="color:var(--accent)"></i>
+                Activity feed
+                @if($notifications->total() > 0)
+                    <small>{{ $notifications->firstItem() }}–{{ $notifications->lastItem() }} of {{ number_format($notifications->total()) }}</small>
+                @endif
+            </h2>
+            <div class="sn-bulk">
+                @if($notifications->count() > 0)
+                    <label class="sn-select-all">
+                        <input type="checkbox" id="selectAll" class="sn-check" style="margin:0">
+                        Select all
+                    </label>
+                    <button type="button" class="sn-btn" id="bulkMarkRead"><i class="fas fa-check"></i> Mark selected</button>
+                    <button type="button" class="sn-btn danger" id="bulkDelete"><i class="fas fa-trash"></i> Delete selected</button>
+                @endif
+            </div>
+        </div>
+
+        @if($notifications->count() > 0)
+            <div class="sn-list">
+                @foreach($notifications as $notification)
+                    @php
+                        $data = is_array($notification->data) ? $notification->data : (json_decode($notification->data ?? '[]', true) ?: []);
+                        $user = $notification->notifiable;
+                        $isRead = !is_null($notification->read_at);
+                        $icon = $typeIcons[$notification->type] ?? ($data['icon'] ?? 'bell');
+                        $color = $typeColors[$notification->type] ?? ($data['color'] ?? 'secondary');
+                        $title = $data['title'] ?? ucfirst(str_replace('_', ' ', $notification->type));
+                        $message = $data['message'] ?? 'No message';
+                        $avatarUrl = $user && $user->profile_image ? \App\Support\FilePreview::storageUrl($user->profile_image) : null;
+                        $payload = [
+                            'id' => $notification->id,
+                            'type' => $notification->type,
+                            'user' => $user ? [
+                                'name' => $user->name,
+                                'email' => $user->email,
+                                'role' => $user->role_label ?? $user->role,
+                                'avatar' => $avatarUrl,
+                            ] : null,
+                            'data' => $data,
+                            'created_at' => $notification->created_at->format('F j, Y h:i A'),
+                            'read_at' => $notification->read_at ? $notification->read_at->format('F j, Y h:i A') : null,
+                            'is_read' => $isRead,
+                        ];
+                    @endphp
+                    <article class="sn-item {{ $isRead ? '' : 'unread' }}">
+                        <input type="checkbox" class="sn-check notification-checkbox" value="{{ $notification->id }}">
+                        <div class="sn-type {{ $color }}"><i class="fas fa-{{ $icon }}"></i></div>
+                        <div class="sn-body">
+                            <div class="sn-item-title">
+                                {{ $title }}
+                                @if(!$isRead)
+                                    <span class="sn-pill new">New</span>
+                                @endif
+                                <span class="sn-pill meta">{{ str_replace('_', ' ', $notification->type) }}</span>
+                            </div>
+                            <p class="sn-msg">{{ \Illuminate\Support\Str::limit($message, 160) }}</p>
+                            <div class="sn-user">
+                                <div class="sn-avatar">
+                                    @if($avatarUrl)
+                                        <img src="{{ $avatarUrl }}" alt="" onerror="this.remove()">
+                                    @elseif($user)
+                                        {{ strtoupper(substr($user->name, 0, 1)) }}
+                                    @else
+                                        ?
+                                    @endif
+                                </div>
+                                <div style="min-width:0">
+                                    <div class="sn-user-name">{{ $user->name ?? 'Deleted user' }}</div>
+                                    <div class="sn-user-sub">
+                                        {{ $user->email ?? 'Account removed' }}
+                                        @if($user)
+                                            · {{ $user->role_label ?? \App\Models\User::formatRoleLabel($user->role) }}
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                            @if(!empty($data['content_title']) || !empty($data['event_title']) || !empty($data['application_business_name']))
+                                <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">
+                                    @if(!empty($data['content_title']))
+                                        <span class="sn-pill meta">Content: {{ \Illuminate\Support\Str::limit($data['content_title'], 28) }}</span>
+                                    @endif
+                                    @if(!empty($data['event_title']))
+                                        <span class="sn-pill meta">Event: {{ \Illuminate\Support\Str::limit($data['event_title'], 28) }}</span>
+                                    @endif
+                                    @if(!empty($data['application_business_name']))
+                                        <span class="sn-pill meta">Franchise: {{ \Illuminate\Support\Str::limit($data['application_business_name'], 28) }}</span>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                        <div class="sn-side">
+                            <div class="sn-time">
+                                <div>{{ $notification->created_at->diffForHumans() }}</div>
+                                <div>{{ $notification->created_at->format('M j · g:i A') }}</div>
+                            </div>
+                            <span class="sn-pill {{ $isRead ? 'read' : 'unread' }}">
+                                <i class="fas fa-{{ $isRead ? 'check' : 'envelope' }}"></i>
+                                {{ $isRead ? 'Read' : 'Unread' }}
+                            </span>
+                            <div class="sn-item-actions">
+                                @if(!$isRead)
+                                    <button type="button" class="sn-icon-btn mark-read-btn" data-id="{{ $notification->id }}" title="Mark as read">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                @endif
+                                <button type="button"
+                                        class="sn-icon-btn view-details"
+                                        title="View details"
+                                        data-notification='@json($payload)'>
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button type="button" class="sn-icon-btn danger delete-btn" data-id="{{ $notification->id }}" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+
+            <div class="sn-foot">
+                <div>Showing {{ $notifications->firstItem() }}–{{ $notifications->lastItem() }} of {{ number_format($notifications->total()) }}</div>
+                <div>{{ $notifications->withQueryString()->links() }}</div>
+            </div>
+        @else
+            <div class="sn-empty">
+                <div class="sn-empty-icon"><i class="fas fa-bell-slash"></i></div>
+                <h3>No notifications found</h3>
+                <p>
+                    @if($hasFilters)
+                        Try adjusting your filters to see more results.
+                    @else
+                        The system is quiet — nothing has been logged yet.
+                    @endif
+                </p>
+                @if($hasFilters)
+                    <a href="{{ route('superadmin.notifications.index') }}" class="sn-btn primary" style="margin-top:14px;">
+                        <i class="fas fa-times"></i> Clear filters
+                    </a>
+                @endif
+            </div>
+        @endif
+    </div>
+</div>
+
+<div class="sn-modal-backdrop" id="notificationModal" aria-hidden="true">
+    <div class="sn-modal" role="dialog" aria-modal="true" aria-labelledby="snModalTitle">
+        <div class="sn-modal-head">
+            <h3 id="snModalTitle">Notification details</h3>
+            <button type="button" class="sn-icon-btn" id="closeNotificationModal" aria-label="Close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="sn-modal-body" id="notificationDetails"></div>
+        <div class="sn-modal-foot">
+            <button type="button" class="sn-btn" id="closeNotificationModalBtn">Close</button>
+            <button type="button" class="sn-btn primary" id="markAsReadFromModal">Mark as read</button>
+        </div>
+    </div>
+</div>
+
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+document.addEventListener('DOMContentLoaded', function () {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
     let currentNotificationId = null;
+    const modal = document.getElementById('notificationModal');
 
-    // Select All Checkbox
-    const selectAll = document.getElementById('selectAll');
-    if (selectAll) {
-        selectAll.addEventListener('change', function() {
-            const checkboxes = document.querySelectorAll('.notification-checkbox');
-            checkboxes.forEach(checkbox => {
-                checkbox.checked = this.checked;
-            });
-        });
+    function openModal() {
+        modal?.classList.add('open');
+        modal?.setAttribute('aria-hidden', 'false');
     }
 
-    // Mark as Read (single)
-    document.querySelectorAll('.mark-read-btn').forEach(button => {
-        button.addEventListener('click', function() {
-            const notificationId = this.getAttribute('data-id');
-            markAsRead([notificationId]);
+    function closeModal() {
+        modal?.classList.remove('open');
+        modal?.setAttribute('aria-hidden', 'true');
+        currentNotificationId = null;
+    }
+
+    document.getElementById('closeNotificationModal')?.addEventListener('click', closeModal);
+    document.getElementById('closeNotificationModalBtn')?.addEventListener('click', closeModal);
+    modal?.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    document.getElementById('selectAll')?.addEventListener('change', function () {
+        document.querySelectorAll('.notification-checkbox').forEach((cb) => {
+            cb.checked = this.checked;
         });
     });
 
-    // Bulk Mark as Read
-    const bulkMarkRead = document.getElementById('bulkMarkRead');
-    if (bulkMarkRead) {
-        bulkMarkRead.addEventListener('click', function() {
-            const selectedIds = getSelectedNotificationIds();
-            if (selectedIds.length > 0) {
-                markAsRead(selectedIds);
-            } else {
-                showToast('warning', 'Please select at least one notification');
-            }
+    document.querySelectorAll('.mark-read-btn').forEach((button) => {
+        button.addEventListener('click', function () {
+            markAsRead([this.getAttribute('data-id')]);
         });
-    }
+    });
 
-    // Delete (single)
-    document.querySelectorAll('.delete-btn').forEach(button => {
-        button.addEventListener('click', function() {
-            const notificationId = this.getAttribute('data-id');
-            if (confirm('Are you sure you want to delete this notification?')) {
-                deleteNotifications([notificationId]);
+    document.getElementById('bulkMarkRead')?.addEventListener('click', function () {
+        const selectedIds = getSelectedNotificationIds();
+        if (!selectedIds.length) return showToast('warning', 'Select at least one notification');
+        markAsRead(selectedIds);
+    });
+
+    document.querySelectorAll('.delete-btn').forEach((button) => {
+        button.addEventListener('click', function () {
+            if (confirm('Delete this notification?')) {
+                deleteNotifications([this.getAttribute('data-id')]);
             }
         });
     });
 
-    // Bulk Delete
-    const bulkDelete = document.getElementById('bulkDelete');
-    if (bulkDelete) {
-        bulkDelete.addEventListener('click', function() {
-            const selectedIds = getSelectedNotificationIds();
-            if (selectedIds.length > 0) {
-                if (confirm(`Are you sure you want to delete ${selectedIds.length} selected notification(s)?`)) {
-                    deleteNotifications(selectedIds);
-                }
-            } else {
-                showToast('warning', 'Please select at least one notification');
+    document.getElementById('bulkDelete')?.addEventListener('click', function () {
+        const selectedIds = getSelectedNotificationIds();
+        if (!selectedIds.length) return showToast('warning', 'Select at least one notification');
+        if (confirm(`Delete ${selectedIds.length} selected notification(s)?`)) {
+            deleteNotifications(selectedIds);
+        }
+    });
+
+    document.getElementById('markAllRead')?.addEventListener('click', function () {
+        if (confirm('Mark all notifications as read?')) markAllNotificationsAsRead();
+    });
+
+    document.getElementById('clearAllNotifications')?.addEventListener('click', function () {
+        if (confirm('Clear ALL notifications? This cannot be undone.')) clearAllNotifications();
+    });
+
+    document.getElementById('refreshNotifications')?.addEventListener('click', () => window.location.reload());
+
+    document.querySelectorAll('.view-details').forEach((button) => {
+        button.addEventListener('click', function () {
+            try {
+                const notificationData = JSON.parse(this.getAttribute('data-notification'));
+                currentNotificationId = notificationData.id;
+                showNotificationDetails(notificationData);
+                openModal();
+            } catch (e) {
+                showToast('error', 'Could not open notification details');
             }
-        });
-    }
-
-    // Mark All as Read
-    const markAllRead = document.getElementById('markAllRead');
-    if (markAllRead) {
-        markAllRead.addEventListener('click', function() {
-            if (confirm('Are you sure you want to mark all notifications as read?')) {
-                markAllNotificationsAsRead();
-            }
-        });
-    }
-
-    // Clear All Notifications
-    const clearAll = document.getElementById('clearAllNotifications');
-    if (clearAll) {
-        clearAll.addEventListener('click', function() {
-            if (confirm('Are you sure you want to clear ALL notifications? This action cannot be undone.')) {
-                clearAllNotifications();
-            }
-        });
-    }
-
-    // Refresh Notifications
-    const refreshBtn = document.getElementById('refreshNotifications');
-    if (refreshBtn) {
-        refreshBtn.addEventListener('click', function() {
-            window.location.reload();
-        });
-    }
-
-    // Notification Details Modal
-    document.querySelectorAll('.view-details').forEach(button => {
-        button.addEventListener('click', function() {
-            const notificationData = JSON.parse(this.getAttribute('data-notification'));
-            currentNotificationId = notificationData.id;
-            showNotificationDetails(notificationData);
         });
     });
 
-    // Mark as Read from Modal
-    const markAsReadFromModal = document.getElementById('markAsReadFromModal');
-    if (markAsReadFromModal) {
-        markAsReadFromModal.addEventListener('click', function() {
-            if (currentNotificationId) {
-                markAsRead([currentNotificationId]);
-                $('#notificationModal').modal('hide');
-            }
-        });
-    }
+    document.getElementById('markAsReadFromModal')?.addEventListener('click', function () {
+        if (!currentNotificationId) return;
+        markAsRead([currentNotificationId]);
+        closeModal();
+    });
 
-    // Helper Functions
     function getSelectedNotificationIds() {
-        const checkboxes = document.querySelectorAll('.notification-checkbox:checked');
-        return Array.from(checkboxes).map(cb => cb.value);
+        return Array.from(document.querySelectorAll('.notification-checkbox:checked')).map((cb) => cb.value);
     }
 
-    function markAsRead(notificationIds) {
-        if (notificationIds.length === 1) {
-            // Single notification
-            fetch(`/superadmin/notifications/${notificationIds[0]}/read`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showToast('success', 'Notification marked as read');
-                    setTimeout(() => window.location.reload(), 1000);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showToast('error', 'Failed to mark as read');
-            });
-        } else {
-            // Bulk operation - you'll need to implement a bulk endpoint
-            showToast('info', 'Bulk mark as read feature coming soon');
+    async function postJson(url, method = 'POST') {
+        const response = await fetch(url, {
+            method,
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            credentials: 'same-origin',
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.success === false) {
+            throw new Error(data.message || data.error || 'Request failed');
+        }
+        return data;
+    }
+
+    async function markAsRead(notificationIds) {
+        try {
+            if (notificationIds.length === 1) {
+                await postJson(`/superadmin/notifications/${notificationIds[0]}/read`);
+                showToast('success', 'Marked as read');
+                setTimeout(() => window.location.reload(), 700);
+                return;
+            }
+            await Promise.all(notificationIds.map((id) => postJson(`/superadmin/notifications/${id}/read`)));
+            showToast('success', `${notificationIds.length} marked as read`);
+            setTimeout(() => window.location.reload(), 700);
+        } catch (e) {
+            showToast('error', e.message || 'Failed to mark as read');
         }
     }
 
-    function markAllNotificationsAsRead() {
-        fetch('/superadmin/notifications/mark-all-read', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrfToken
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                showToast('success', 'All notifications marked as read');
-                setTimeout(() => window.location.reload(), 1000);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showToast('error', 'Failed to mark all as read');
-        });
-    }
-
-    function deleteNotifications(notificationIds) {
-        // For single delete
-        if (notificationIds.length === 1) {
-            fetch(`/superadmin/notifications/${notificationIds[0]}`, {
-                method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showToast('success', 'Notification deleted');
-                    setTimeout(() => window.location.reload(), 1000);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showToast('error', 'Failed to delete notification');
-            });
-        } else {
-            // Bulk delete - you'll need to implement a bulk endpoint
-            showToast('info', 'Bulk delete feature coming soon');
+    async function markAllNotificationsAsRead() {
+        try {
+            await postJson('/superadmin/notifications/mark-all-read');
+            showToast('success', 'All notifications marked as read');
+            setTimeout(() => window.location.reload(), 700);
+        } catch (e) {
+            showToast('error', e.message || 'Failed to mark all as read');
         }
     }
 
-    function clearAllNotifications() {
-        fetch('/superadmin/notifications/clear-all', {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrfToken
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                showToast('success', data.message);
-                setTimeout(() => window.location.reload(), 1000);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showToast('error', 'Failed to clear all notifications');
-        });
+    async function deleteNotifications(notificationIds) {
+        try {
+            await Promise.all(notificationIds.map((id) => postJson(`/superadmin/notifications/${id}`, 'DELETE')));
+            showToast('success', notificationIds.length === 1 ? 'Notification deleted' : `${notificationIds.length} deleted`);
+            setTimeout(() => window.location.reload(), 700);
+        } catch (e) {
+            showToast('error', e.message || 'Failed to delete');
+        }
+    }
+
+    async function clearAllNotifications() {
+        try {
+            const data = await postJson('/superadmin/notifications', 'DELETE');
+            showToast('success', data.message || 'All notifications cleared');
+            setTimeout(() => window.location.reload(), 700);
+        } catch (e) {
+            showToast('error', e.message || 'Failed to clear notifications');
+        }
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text ?? '';
+        return div.innerHTML;
     }
 
     function showNotificationDetails(data) {
         const modalBody = document.getElementById('notificationDetails');
         const userInfo = data.user ? `
-            <div class="detail-item">
-                <div class="detail-label">User Information</div>
-                <div class="detail-value">
-                    <div class="d-flex align-items-center mb-2">
-                        ${data.user.avatar ? `
-                            <img src="${data.user.avatar}"
-                                 alt="${data.user.name}"
-                                 class="rounded-circle me-2"
-                                 width="40"
-                                 height="40">
-                        ` : `
-                            <div class="avatar-circle me-2">
-                                ${data.user.name.charAt(0).toUpperCase()}
-                            </div>
-                        `}
+            <div class="sn-detail">
+                <div class="sn-detail-label">User</div>
+                <div class="sn-detail-value">
+                    <div class="sn-user">
+                        <div class="sn-avatar">
+                            ${data.user.avatar
+                                ? `<img src="${escapeHtml(data.user.avatar)}" alt="">`
+                                : escapeHtml((data.user.name || '?').charAt(0).toUpperCase())}
+                        </div>
                         <div>
-                            <div class="fw-bold">${data.user.name}</div>
-                            <div class="text-muted">${data.user.email}</div>
-                            <span class="badge bg-secondary">${data.user.role}</span>
+                            <div class="sn-user-name">${escapeHtml(data.user.name)}</div>
+                            <div class="sn-user-sub">${escapeHtml(data.user.email)} · ${escapeHtml(data.user.role)}</div>
                         </div>
                     </div>
                 </div>
-            </div>
-        ` : '<div class="detail-item"><div class="detail-label">User</div><div class="detail-value text-muted">User account deleted</div></div>';
+            </div>` : `
+            <div class="sn-detail">
+                <div class="sn-detail-label">User</div>
+                <div class="sn-detail-value" style="color:var(--muted)">User account deleted</div>
+            </div>`;
 
-        const detailsHtml = `
-            <div class="detail-item">
-                <div class="detail-label">Notification Type</div>
-                <div class="detail-value">
-                    <span class="badge bg-primary">${data.type}</span>
-                </div>
+        modalBody.innerHTML = `
+            <div class="sn-detail">
+                <div class="sn-detail-label">Type</div>
+                <div class="sn-detail-value"><span class="sn-pill meta">${escapeHtml(data.type)}</span></div>
             </div>
-
             ${userInfo}
-
-            <div class="detail-item">
-                <div class="detail-label">Title</div>
-                <div class="detail-value fw-bold">${data.data?.title || 'No title'}</div>
+            <div class="sn-detail">
+                <div class="sn-detail-label">Title</div>
+                <div class="sn-detail-value" style="font-weight:800">${escapeHtml(data.data?.title || 'No title')}</div>
             </div>
-
-            <div class="detail-item">
-                <div class="detail-label">Message</div>
-                <div class="detail-value">${data.data?.message || 'No message'}</div>
+            <div class="sn-detail">
+                <div class="sn-detail-label">Message</div>
+                <div class="sn-detail-value">${escapeHtml(data.data?.message || 'No message')}</div>
             </div>
-
-            <div class="detail-item">
-                <div class="detail-label">Status</div>
-                <div class="detail-value">
-                    ${data.is_read ?
-                        '<span class="badge bg-success"><i class="fas fa-check me-1"></i> Read</span>' :
-                        '<span class="badge bg-warning"><i class="fas fa-envelope me-1"></i> Unread</span>'
-                    }
+            <div class="sn-detail">
+                <div class="sn-detail-label">Status</div>
+                <div class="sn-detail-value">
+                    <span class="sn-pill ${data.is_read ? 'read' : 'unread'}">
+                        <i class="fas fa-${data.is_read ? 'check' : 'envelope'}"></i>
+                        ${data.is_read ? 'Read' : 'Unread'}
+                    </span>
                 </div>
             </div>
-
-            <div class="detail-item">
-                <div class="detail-label">Created At</div>
-                <div class="detail-value">${data.created_at}</div>
+            <div class="sn-detail">
+                <div class="sn-detail-label">Created</div>
+                <div class="sn-detail-value">${escapeHtml(data.created_at)}</div>
             </div>
-
             ${data.read_at ? `
-                <div class="detail-item">
-                    <div class="detail-label">Read At</div>
-                    <div class="detail-value">${data.read_at}</div>
-                </div>
-            ` : ''}
-
+                <div class="sn-detail">
+                    <div class="sn-detail-label">Read at</div>
+                    <div class="sn-detail-value">${escapeHtml(data.read_at)}</div>
+                </div>` : ''}
             ${data.data ? `
-                <div class="detail-item">
-                    <div class="detail-label">Additional Data</div>
-                    <div class="detail-value">
-                        <pre class="bg-light p-3 rounded" style="max-height: 200px; overflow-y: auto;">${JSON.stringify(data.data, null, 2)}</pre>
-                    </div>
-                </div>
-            ` : ''}
+                <div class="sn-detail">
+                    <div class="sn-detail-label">Payload</div>
+                    <pre class="sn-pre">${escapeHtml(JSON.stringify(data.data, null, 2))}</pre>
+                </div>` : ''}
         `;
 
-        modalBody.innerHTML = detailsHtml;
-
-        // Show/hide mark as read button based on status
-        const markAsReadBtn = document.getElementById('markAsReadFromModal');
-        if (markAsReadBtn) {
-            markAsReadBtn.style.display = data.is_read ? 'none' : 'block';
-        }
+        const markBtn = document.getElementById('markAsReadFromModal');
+        if (markBtn) markBtn.style.display = data.is_read ? 'none' : '';
     }
 
     function showToast(type, message) {
-        const toast = $(`
-            <div class="toast align-items-center text-white bg-${type} border-0 position-fixed bottom-0 end-0 m-3" role="alert" aria-live="assertive" aria-atomic="true">
-                <div class="d-flex">
-                    <div class="toast-body">
-                        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'} me-2"></i>
-                        ${message}
-                    </div>
-                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-                </div>
-            </div>
-        `);
-
-        $('body').append(toast);
-        const bsToast = new bootstrap.Toast(toast[0]);
-        bsToast.show();
-
-        toast.on('hidden.bs.toast', function() {
-            $(this).remove();
-        });
+        document.querySelectorAll('.sn-toast').forEach((el) => el.remove());
+        const toast = document.createElement('div');
+        toast.className = `sn-toast ${type}`;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2800);
     }
-
-    // Update badge count periodically
-    setInterval(() => {
-        fetch('/superadmin/notifications/counts')
-            .then(response => response.json())
-            .then(data => {
-                // Update badge in navbar if exists
-                const badge = document.getElementById('notificationBadge');
-                if (badge) {
-                    if (data.unread_count > 0) {
-                        badge.textContent = data.unread_count > 99 ? '99+' : data.unread_count;
-                        badge.style.display = 'flex';
-                    } else {
-                        badge.style.display = 'none';
-                    }
-                }
-            })
-            .catch(console.error);
-    }, 60000); // Every minute
 });
 </script>
 </x-layouts.app>

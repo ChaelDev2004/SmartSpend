@@ -45,6 +45,7 @@
     .chat-container {
         height: calc(100vh - 220px);
         min-height: 520px;
+        max-height: calc(100vh - 180px);
         background: var(--surface);
         border-radius: 18px;
         border: 1px solid var(--line);
@@ -59,6 +60,9 @@
         overflow: hidden;
         display: flex;
         flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
     }
 
     .chat-main {
@@ -66,6 +70,10 @@
         display: flex;
         flex-direction: column;
         background: var(--surface);
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
     }
 
     .chat-header {
@@ -75,6 +83,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-shrink: 0;
     }
 
     .chat-user-info {
@@ -258,9 +267,13 @@
     }
 
     .messages-container {
-        flex: 1;
+        flex: 1 1 0%;
+        min-height: 0;
         padding: 20px;
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         background: #eef5f3;
     }
 
@@ -329,11 +342,17 @@
     .search-contacts {
         padding: 15px;
         border-bottom: 1px solid #e9ecef;
+        flex-shrink: 0;
     }
 
     .contacts-list {
-        flex: 1;
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-x: hidden;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-gutter: stable;
     }
 
     .contact-item {
@@ -450,6 +469,7 @@
     .chat-tabs {
         border-bottom: 1px solid #e9ecef;
         padding: 0 15px;
+        flex-shrink: 0;
     }
 
     .chat-tab {
@@ -564,6 +584,7 @@
         display: flex;
         align-items: center;
         gap: 10px;
+        flex-shrink: 0;
     }
 
     .current-user-avatar {
