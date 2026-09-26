@@ -223,7 +223,7 @@
                             @php
                                 $name = $attachment['original_name'] ?? ('Attachment '.($index + 1));
                                 $kind = \App\Support\FilePreview::kind($name, $attachment['type'] ?? '');
-                                $id = $attachment['id'] ?? $index;
+                                $id = ! empty($attachment['id']) ? $attachment['id'] : $index;
                                 $viewUrl = route('student.activities.download-submission-attachment', [$existing->id, $id]).'?inline=1';
                                 $dlUrl = route('student.activities.download-submission-attachment', [$existing->id, $id]);
                             @endphp

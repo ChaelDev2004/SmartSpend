@@ -120,17 +120,28 @@ class ChatController extends Controller
             abort(403, 'You are not allowed to message this user.');
         }
 
-        $messages = Message::where(function($query) use ($user, $otherUser) {
-                $query->where('sender_id', $user->id)
-                      ->where('receiver_id', $otherUser->id);
+        $latestIds = Message::query()
+            ->whereNull('group_id')
+            ->where(function ($query) use ($user, $otherUser) {
+                $query->where(function ($q) use ($user, $otherUser) {
+                    $q->where('sender_id', $user->id)
+                        ->where('receiver_id', $otherUser->id);
+                })->orWhere(function ($q) use ($user, $otherUser) {
+                    $q->where('sender_id', $otherUser->id)
+                        ->where('receiver_id', $user->id);
+                });
             })
-            ->orWhere(function($query) use ($user, $otherUser) {
-                $query->where('sender_id', $otherUser->id)
-                      ->where('receiver_id', $user->id);
-            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(300)
+            ->pluck('id');
+
+        $messages = Message::query()
+            ->whereIn('id', $latestIds)
             ->with(['sender', 'receiver'])
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
 
         // Mark messages as read
         Message::where('sender_id', $otherUser->id)
@@ -141,7 +152,10 @@ class ChatController extends Controller
                 'read_at' => now()
             ]);
 
-        return response()->json($messages);
+        return response()->json([
+            'success' => true,
+            'data' => $messages,
+        ]);
     }
 
     /**

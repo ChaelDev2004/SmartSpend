@@ -156,12 +156,68 @@ class FilePreview
 
     public static function exists(?string $path): bool
     {
-        $relative = static::storagePath($path);
-        if ($relative === '' || str_starts_with((string) $path, 'http://') || str_starts_with((string) $path, 'https://')) {
-            return $relative !== '' || str_starts_with((string) $path, 'http');
+        if (str_starts_with((string) $path, 'http://') || str_starts_with((string) $path, 'https://')) {
+            return true;
         }
 
-        return Storage::disk('public')->exists($relative);
+        return static::resolvePublicPath($path) !== null;
+    }
+
+    /**
+     * Resolve a public-disk relative path, trying common upload folders when
+     * the DB value is a bare filename or an older folder layout.
+     */
+    public static function resolvePublicPath(?string $path): ?string
+    {
+        $relative = static::storagePath($path);
+        if ($relative === '') {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+        if ($disk->exists($relative)) {
+            return $relative;
+        }
+
+        $base = basename($relative);
+        if ($base === '' || $base === '.' || $base === '..') {
+            return null;
+        }
+
+        $candidates = [
+            $base,
+            'contents/'.$base,
+            'contents/videos/'.$base,
+            'content/attachments/'.$base,
+            'content/featured-images/'.$base,
+            'events/'.$base,
+            'events/payment_qr/'.$base,
+            'documents/'.$base,
+            'profiles/'.$base,
+            'profile_images/'.$base,
+            'chat/files/'.$base,
+            'chat/uploads/'.$base,
+            'submission_attachments/'.$base,
+            'activity_attachments/files/'.$base,
+            'activity_attachments/images/'.$base,
+            'activity_submissions/files/'.$base,
+            'activity_submissions/images/'.$base,
+            'activity_submissions/attachments/'.$base,
+        ];
+
+        // Also try keeping the first folder segment when only the leaf moved.
+        if (str_contains($relative, '/')) {
+            $dir = dirname($relative);
+            $candidates[] = $dir.'/'.$base;
+        }
+
+        foreach (array_unique($candidates) as $candidate) {
+            if ($candidate !== $relative && $disk->exists($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     public static function fromStorage(?string $path, ?string $name = null, ?string $type = null, ?string $view = null, ?string $download = null): ?array
@@ -289,20 +345,21 @@ class FilePreview
 
     public static function respond(Request $request, string $path, string $name, ?string $mime = null, bool $inline = false)
     {
-        if (!Storage::disk('public')->exists($path)) {
+        $resolved = static::resolvePublicPath($path);
+        if ($resolved === null) {
             abort(404, 'File not found.');
         }
 
-        $mime = static::mime($name ?: $path, $mime);
+        $mime = static::mime($name ?: $resolved, $mime);
         $safeName = str_replace(['"', "\r", "\n"], '', $name);
 
         if ($inline || $request->boolean('inline') || $request->query('inline')) {
-            return response()->file(Storage::disk('public')->path($path), [
+            return response()->file(Storage::disk('public')->path($resolved), [
                 'Content-Type' => $mime,
                 'Content-Disposition' => 'inline; filename="'.$safeName.'"',
             ]);
         }
 
-        return Storage::disk('public')->download($path, $safeName);
+        return Storage::disk('public')->download($resolved, $safeName);
     }
 }

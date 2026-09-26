@@ -11,6 +11,9 @@ class MessageResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'sender_id' => $this->sender_id,
+            'receiver_id' => $this->receiver_id,
+            'group_id' => $this->group_id,
             'message' => $this->message,
             'type' => $this->type,
             'file_path' => $this->file_path ? \App\Support\FilePreview::storageUrl($this->file_path) : null,

@@ -736,8 +736,8 @@ class ChatSystem {
 
         document.getElementById('emptyState').style.display = 'none';
         document.getElementById('chatHeader').style.display = 'flex';
-        document.getElementById('messagesContainer').style.display = 'block';
-        document.getElementById('composer').style.display = 'block';
+        document.getElementById('messagesContainer').style.display = '';
+        document.getElementById('composer').style.display = '';
 
         const img = this.selectedContact.profile_image_url;
         document.getElementById('chatUserInfo').innerHTML = `
@@ -766,17 +766,30 @@ class ChatSystem {
         if (contact) contact.unread_count = 0;
     }
 
+    normalizeMessagesPayload(payload) {
+        if (!payload) return [];
+        if (Array.isArray(payload)) return payload;
+        if (Array.isArray(payload.data)) return payload.data;
+        if (payload.data && Array.isArray(payload.data.data)) return payload.data.data;
+        if (Array.isArray(payload.messages)) return payload.messages;
+        return [];
+    }
+
     async loadMessages() {
         if (!this.selectedContact) return;
         try {
             const { data } = await axios.get(`${this.baseUrl}/chat/messages/${this.selectedContact.id}`, {
-                headers: { 'X-CSRF-TOKEN': this.csrfToken }
+                headers: {
+                    'X-CSRF-TOKEN': this.csrfToken,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
             });
-            const messages = data.data || data;
-            const list = Array.isArray(messages) ? messages : [];
+            const list = this.normalizeMessagesPayload(data);
             this.lastMessageSignature = list.map(m => m.id).sort((a, b) => a - b).join(',');
             this.renderMessages(list);
         } catch (error) {
+            console.error('Failed to load messages', error);
             this.showError('Failed to load messages');
         }
     }
@@ -805,7 +818,7 @@ class ChatSystem {
     }
 
     createMessageElement(message) {
-        const isSent = Number(message.sender_id) === Number(this.currentUser.id);
+        const isSent = Number(message.sender_id ?? message.sender?.id) === Number(this.currentUser.id);
         const wrapper = document.createElement('div');
         wrapper.className = `sa-msg ${isSent ? 'sent' : 'recv'}`;
 
@@ -931,9 +944,13 @@ class ChatSystem {
         this.isRefreshing = true;
         try {
             const { data } = await axios.get(`${this.baseUrl}/chat/messages/${this.selectedContact.id}`, {
-                headers: { 'X-CSRF-TOKEN': this.csrfToken }
+                headers: {
+                    'X-CSRF-TOKEN': this.csrfToken,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
             });
-            const messages = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+            const messages = this.normalizeMessagesPayload(data);
             const signature = messages.map(m => m.id).sort((a, b) => a - b).join(',');
             if (signature === this.lastMessageSignature) return;
 

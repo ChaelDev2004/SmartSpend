@@ -536,13 +536,18 @@ Route::middleware(['auth', 'role:cbma_student'])->group(function () {
         [App\Http\Controllers\Student\ActivityController::class, 'downloadActivityAttachment'])
         ->name('student.activities.download-attachment');
 
-    // Download submission attachments
-    Route::get('/submissions/{submission}/attachments/{attachmentId}/download',
+    // Download primary submission file (file_path / image_path) or a specific attachment.
+    // attachmentId is optional so views can link the main file without a dummy id.
+    Route::get('/submissions/{submission}/download/{attachmentId?}',
         [App\Http\Controllers\Student\ActivityController::class, 'downloadSubmissionAttachment'])
         ->name('student.activities.download-submission-attachment');
 
+    // Legacy path (still used by some hardcoded fetch URLs).
+    Route::get('/submissions/{submission}/attachments/{attachmentId}/download',
+        [App\Http\Controllers\Student\ActivityController::class, 'downloadSubmissionAttachment']);
+
     // Remove submission attachments
-    Route::delete('/submissions/{submission}/attachments/{attachmentId}/remove',
+    Route::delete('/submissions/{submission}/attachments/{attachmentId?}/remove',
         [App\Http\Controllers\Student\ActivityController::class, 'removeSubmissionAttachment'])
         ->name('student.submissions.remove-attachment');
 });

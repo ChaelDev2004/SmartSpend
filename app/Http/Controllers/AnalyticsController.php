@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Attendance;
 use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 
 class AnalyticsController extends Controller
 {
@@ -14,78 +15,67 @@ class AnalyticsController extends Controller
      */
     public function index(Request $request)
     {
-        // Get date range from request or use default (last 30 days)
-        $startDate = $request->get('start_date', Carbon::today()->subDays(30)->format('Y-m-d'));
-        $endDate = $request->get('end_date', Carbon::today()->format('Y-m-d'));
+        [$startDate, $endDate] = $this->resolveDateRange($request);
 
-        // Validate dates
-        $startDate = Carbon::parse($startDate);
-        $endDate = Carbon::parse($endDate);
-
-        // Total counts
         $totalInstructors = User::where('role', 'instructor_admin')->count();
         $totalStudents = User::where('role', 'cbma_student')->count();
-        $todayAttendance = Attendance::whereDate('created_at', Carbon::today())->count();
-        // Filtered total scans based on date range
-        $totalScans = Attendance::whereBetween('date', [$startDate, $endDate])->count();
+        $todayAttendance = Attendance::query()
+            ->where(function ($query) {
+                $query->whereDate('date', Carbon::today())
+                    ->orWhere(function ($q) {
+                        $q->whereNull('date')
+                            ->whereDate('created_at', Carbon::today());
+                    });
+            })
+            ->count();
+        $totalScans = $this->attendanceInRange($startDate, $endDate)->count();
 
-        // Get daily attendance for last 7 days
-        $dailyAttendance = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = Carbon::today()->subDays($i);
-            $dailyAttendance[$date->format('D')] = Attendance::whereDate('date', $date)->count();
-        }
+        $dailyAttendance = $this->buildDailyAttendance($startDate, $endDate);
 
-        // Get top scanned instructors (filtered by date range)
-        $topInstructors = Attendance::select('instructor_id')
+        $topInstructors = $this->attendanceInRange($startDate, $endDate)
+            ->select('instructor_id')
             ->selectRaw('COUNT(*) as scan_count')
             ->with('instructor')
-            ->whereBetween('date', [$startDate, $endDate])
             ->groupBy('instructor_id')
             ->orderByDesc('scan_count')
             ->limit(5)
             ->get();
 
-        // Get recent activity
-        $recentActivity = Attendance::with(['instructor', 'scannedBy'])
-            ->orderBy('created_at', 'desc')
+        $recentActivity = $this->attendanceInRange($startDate, $endDate)
+            ->with(['instructor', 'scannedBy'])
+            ->orderByDesc('created_at')
             ->limit(5)
             ->get();
 
-        // Monthly attendance data for chart (last 6 months)
-        $monthlyData = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $month = Carbon::now()->subMonths($i);
-            $monthlyData[$month->format('M')] = Attendance::whereYear('date', $month->year)
-                ->whereMonth('date', $month->month)
-                ->count();
-        }
+        $monthlyData = $this->buildMonthlyData($startDate, $endDate);
 
-        // Attendance by day of week
         $dayOfWeekData = [];
         $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
         foreach ($days as $day) {
-            $dayOfWeekData[$day] = Attendance::whereRaw("DAYNAME(date) = ?", [$day])->count();
+            $dayOfWeekData[$day] = $this->attendanceInRange($startDate, $endDate)
+                ->whereRaw('DAYNAME(COALESCE(date, DATE(created_at))) = ?', [$day])
+                ->count();
         }
 
-        // Get scanner performance
-        $scannerPerformance = Attendance::select('scanned_by')
+        $scannerPerformance = $this->attendanceInRange($startDate, $endDate)
+            ->select('scanned_by')
             ->selectRaw('COUNT(*) as scan_count')
+            ->selectRaw('MAX(created_at) as last_scan_at')
             ->with('scannedBy')
-            ->whereBetween('date', [$startDate, $endDate])
             ->groupBy('scanned_by')
             ->orderByDesc('scan_count')
             ->limit(5)
             ->get();
 
-        // Calculate attendance rate
-        $attendanceRate = $totalInstructors > 0 ? round(($todayAttendance / $totalInstructors) * 100) : 0;
+        $attendanceRate = $totalInstructors > 0
+            ? round(($todayAttendance / $totalInstructors) * 100)
+            : 0;
 
-        // Get peak hours
         $peakHours = [];
         for ($hour = 0; $hour < 24; $hour++) {
             $hourFormatted = sprintf('%02d:00', $hour);
-            $peakHours[$hourFormatted] = Attendance::whereTime('time', '>=', $hourFormatted)
+            $peakHours[$hourFormatted] = $this->attendanceInRange($startDate, $endDate)
+                ->whereTime('time', '>=', $hourFormatted)
                 ->whereTime('time', '<', sprintf('%02d:00', $hour + 1))
                 ->count();
         }
@@ -123,28 +113,122 @@ class AnalyticsController extends Controller
      */
     private function getAnalyticsData(Request $request)
     {
-        $startDate = $request->get('start_date', Carbon::today()->subDays(30)->format('Y-m-d'));
-        $endDate = $request->get('end_date', Carbon::today()->format('Y-m-d'));
+        [$startDate, $endDate] = $this->resolveDateRange($request);
 
-        $startDate = Carbon::parse($startDate);
-        $endDate = Carbon::parse($endDate);
-
-        // Your existing analytics logic here...
         $totalInstructors = User::where('role', 'instructor_admin')->count();
         $totalStudents = User::where('role', 'cbma_student')->count();
-        $todayAttendance = Attendance::whereDate('created_at', Carbon::today())->count();
-        $totalScans = Attendance::whereBetween('date', [$startDate, $endDate])->count();
+        $todayAttendance = Attendance::query()
+            ->where(function ($query) {
+                $query->whereDate('date', Carbon::today())
+                    ->orWhere(function ($q) {
+                        $q->whereNull('date')
+                            ->whereDate('created_at', Carbon::today());
+                    });
+            })
+            ->count();
+        $totalScans = $this->attendanceInRange($startDate, $endDate)->count();
 
-        // Return structured data
         return [
             'total_instructors' => $totalInstructors,
             'total_students' => $totalStudents,
             'today_attendance' => $todayAttendance,
             'total_scans' => $totalScans,
             'date_range' => [
-                'start' => $startDate->format('Y-m-d'),
-                'end' => $endDate->format('Y-m-d')
-            ]
+                'start' => $startDate->toDateString(),
+                'end' => $endDate->toDateString(),
+            ],
         ];
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function resolveDateRange(Request $request): array
+    {
+        try {
+            $startDate = Carbon::parse(
+                $request->get('start_date', Carbon::today()->subDays(30)->toDateString())
+            )->startOfDay();
+        } catch (\Throwable $e) {
+            $startDate = Carbon::today()->subDays(30)->startOfDay();
+        }
+
+        try {
+            $endDate = Carbon::parse(
+                $request->get('end_date', Carbon::today()->toDateString())
+            )->endOfDay();
+        } catch (\Throwable $e) {
+            $endDate = Carbon::today()->endOfDay();
+        }
+
+        if ($startDate->gt($endDate)) {
+            [$startDate, $endDate] = [$endDate->copy()->startOfDay(), $startDate->copy()->endOfDay()];
+        }
+
+        return [$startDate, $endDate];
+    }
+
+    private function attendanceInRange(Carbon $start, Carbon $end)
+    {
+        $startDate = $start->toDateString();
+        $endDate = $end->toDateString();
+
+        return Attendance::query()->where(function ($query) use ($startDate, $endDate) {
+            $query->where(function ($q) use ($startDate, $endDate) {
+                $q->whereNotNull('date')
+                    ->whereDate('date', '>=', $startDate)
+                    ->whereDate('date', '<=', $endDate);
+            })->orWhere(function ($q) use ($startDate, $endDate) {
+                $q->whereNull('date')
+                    ->whereDate('created_at', '>=', $startDate)
+                    ->whereDate('created_at', '<=', $endDate);
+            });
+        });
+    }
+
+    private function buildDailyAttendance(Carbon $start, Carbon $end): array
+    {
+        $dailyAttendance = [];
+        $spanDays = $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay());
+        $chartStart = $spanDays > 31
+            ? $end->copy()->startOfDay()->subDays(30)
+            : $start->copy()->startOfDay();
+
+        if ($chartStart->lt($start)) {
+            $chartStart = $start->copy()->startOfDay();
+        }
+
+        foreach (CarbonPeriod::create($chartStart, $end->copy()->startOfDay()) as $day) {
+            $label = $spanDays > 6 ? $day->format('M j') : $day->format('D');
+            $dailyAttendance[$label] = $this->attendanceInRange(
+                $day->copy()->startOfDay(),
+                $day->copy()->endOfDay()
+            )->count();
+        }
+
+        return $dailyAttendance;
+    }
+
+    private function buildMonthlyData(Carbon $start, Carbon $end): array
+    {
+        $monthlyData = [];
+        $cursor = $start->copy()->startOfMonth();
+        $lastMonth = $end->copy()->startOfMonth();
+
+        while ($cursor->lte($lastMonth)) {
+            $monthStart = $cursor->copy()->startOfMonth();
+            $monthEnd = $cursor->copy()->endOfMonth();
+            $rangeStart = $monthStart->lt($start) ? $start->copy() : $monthStart;
+            $rangeEnd = $monthEnd->gt($end) ? $end->copy() : $monthEnd;
+
+            $monthlyData[$cursor->format('M Y')] = $this->attendanceInRange($rangeStart, $rangeEnd)->count();
+            $cursor->addMonth();
+        }
+
+        if (empty($monthlyData)) {
+            $monthlyData[$start->format('M Y')] = 0;
+        }
+
+        return $monthlyData;
     }
 }

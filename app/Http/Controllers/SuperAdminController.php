@@ -1145,17 +1145,28 @@ class SuperAdminController extends Controller
         $user = Auth::user();
         $otherUser = User::findOrFail($userId);
 
-        $messages = Message::where(function($query) use ($user, $otherUser) {
-                $query->where('sender_id', $user->id)
-                      ->where('receiver_id', $otherUser->id);
-            })
-            ->orWhere(function($query) use ($user, $otherUser) {
-                $query->where('sender_id', $otherUser->id)
-                      ->where('receiver_id', $user->id);
-            })
+        // Keep newest history readable: pull latest 300, then return chronological.
+        $latestIds = Message::query()
             ->whereNull('group_id')
+            ->where(function ($query) use ($user, $otherUser) {
+                $query->where(function ($q) use ($user, $otherUser) {
+                    $q->where('sender_id', $user->id)
+                        ->where('receiver_id', $otherUser->id);
+                })->orWhere(function ($q) use ($user, $otherUser) {
+                    $q->where('sender_id', $otherUser->id)
+                        ->where('receiver_id', $user->id);
+                });
+            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(300)
+            ->pluck('id');
+
+        $messages = Message::query()
+            ->whereIn('id', $latestIds)
+            ->with(['sender:id,name,role,profile_image', 'receiver:id,name,role,profile_image'])
             ->orderBy('created_at', 'asc')
-            ->limit(200)
+            ->orderBy('id', 'asc')
             ->get();
 
         Message::where('sender_id', $otherUser->id)
@@ -1166,7 +1177,33 @@ class SuperAdminController extends Controller
                 'read_at' => now()
             ]);
 
-        return response()->json(['data' => $messages]);
+        return response()->json([
+            'success' => true,
+            'data' => $messages->map(function (Message $message) {
+                return [
+                    'id' => $message->id,
+                    'sender_id' => $message->sender_id,
+                    'receiver_id' => $message->receiver_id,
+                    'group_id' => $message->group_id,
+                    'message' => $message->message,
+                    'type' => $message->type,
+                    'file_path' => $message->file_path,
+                    'is_read' => (bool) $message->is_read,
+                    'read_at' => $message->read_at,
+                    'created_at' => optional($message->created_at)->toIso8601String(),
+                    'updated_at' => optional($message->updated_at)->toIso8601String(),
+                    'sender' => $message->sender ? [
+                        'id' => $message->sender->id,
+                        'name' => $message->sender->name,
+                        'role' => $message->sender->role,
+                    ] : null,
+                    'receiver' => $message->receiver ? [
+                        'id' => $message->receiver->id,
+                        'name' => $message->receiver->name,
+                    ] : null,
+                ];
+            })->values(),
+        ]);
     }
 
     /**

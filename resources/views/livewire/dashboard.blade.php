@@ -1,49 +1,3 @@
-@php
-use App\Models\User;
-use App\Models\Attendance;
-use Carbon\Carbon;
-
-$totalInstructors = User::where('role', 'instructor_admin')->count();
-$totalStudents    = User::where('role', 'cbma_student')->count();
-$todayAttendance  = Attendance::whereDate('date', Carbon::today())->count();
-$totalScans       = Attendance::count();
-
-$dailyAttendance = [];
-for ($i = 6; $i >= 0; $i--) {
-    $date = Carbon::today()->subDays($i);
-    $dailyAttendance[$date->format('D')] = Attendance::whereDate('date', $date)->count();
-}
-
-$topInstructors = Attendance::select('instructor_id')
-    ->selectRaw('COUNT(*) as scan_count')
-    ->with('instructor')
-    ->groupBy('instructor_id')
-    ->orderByDesc('scan_count')
-    ->limit(5)->get();
-
-$recentActivity = Attendance::with(['instructor', 'scannedBy'])
-    ->orderBy('created_at', 'desc')
-    ->limit(5)->get();
-
-$monthlyData = [];
-for ($i = 5; $i >= 0; $i--) {
-    $month = Carbon::now()->subMonths($i);
-    $monthlyData[$month->format('M')] = Attendance::whereYear('date', $month->year)
-        ->whereMonth('date', $month->month)->count();
-}
-
-$scannerPerformance = Attendance::select('scanned_by')
-    ->selectRaw('COUNT(*) as scan_count')
-    ->with('scannedBy')
-    ->groupBy('scanned_by')
-    ->orderByDesc('scan_count')
-    ->limit(5)->get();
-
-$attendanceRate = $totalInstructors > 0
-    ? round(($todayAttendance / $totalInstructors) * 100)
-    : 0;
-@endphp
-
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
@@ -581,9 +535,9 @@ $attendanceRate = $totalInstructors > 0
                 </svg>
                 Range
             </span>
-            <input class="ad-date-input" type="date" id="start-date" value="{{ Carbon::today()->subDays(30)->format('Y-m-d') }}">
+            <input class="ad-date-input" type="date" id="start-date" value="{{ $startDate }}" max="{{ $endDate }}">
             <span class="ad-sep">→</span>
-            <input class="ad-date-input" type="date" id="end-date" value="{{ Carbon::today()->format('Y-m-d') }}">
+            <input class="ad-date-input" type="date" id="end-date" value="{{ $endDate }}" min="{{ $startDate }}">
             <button class="ad-apply-btn" type="button" onclick="updateDateRange()">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"/>
@@ -606,8 +560,8 @@ $attendanceRate = $totalInstructors > 0
             <div class="ad-stat-value">{{ number_format($totalScans) }}</div>
             <span class="ad-stat-change up">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
-                All time
-                <span class="ad-stat-change-sub">recorded scans</span>
+                {{ $rangeLabel }}
+                <span class="ad-stat-change-sub">scans in range</span>
             </span>
         </div>
 
@@ -679,7 +633,7 @@ $attendanceRate = $totalInstructors > 0
                 <div class="ad-chart-legend">
                     <div class="ad-legend-item">
                         <div class="ad-legend-swatch" style="background:var(--accent);"></div>
-                        Attendance Count
+                        Attendance in selected range
                     </div>
                 </div>
             </div>
@@ -692,7 +646,7 @@ $attendanceRate = $totalInstructors > 0
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
                     </svg>
-                    Last 7 Days Attendance
+                    {{ $dailyChartLabel }}
                 </span>
             </div>
             <div class="ad-card-body">
@@ -792,10 +746,7 @@ $attendanceRate = $totalInstructors > 0
                         </td>
                         <td><span class="ad-scan-count">{{ $scanner->scan_count }}</span></td>
                         <td>
-                            @php
-                                $lastScan = Attendance::where('scanned_by', $scanner->scanned_by)->orderBy('created_at','desc')->first();
-                            @endphp
-                            <span class="ad-time-ago">{{ $lastScan ? $lastScan->created_at->diffForHumans() : 'Never' }}</span>
+                            <span class="ad-time-ago">{{ $scanner->last_scan_at ? \Carbon\Carbon::parse($scanner->last_scan_at)->diffForHumans() : 'Never' }}</span>
                         </td>
                     </tr>
                     @endforeach
@@ -854,18 +805,20 @@ $attendanceRate = $totalInstructors > 0
 
 </div>
 
-<button class="ad-fab" type="button" onclick="exportData()">
+<button class="ad-fab" type="button" wire:click="exportData" wire:loading.attr="disabled">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
     </svg>
-    Export Data
+    <span wire:loading.remove wire:target="exportData">Export Data</span>
+    <span wire:loading wire:target="exportData">Exporting...</span>
 </button>
 
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+@script
 <script>
-document.addEventListener('DOMContentLoaded', function () {
+(() => {
     let monthlyChart = null;
     let dailyChart = null;
 
@@ -876,7 +829,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function themeColors() {
         const dark = document.documentElement.classList.contains('dark-mode');
-        const cs = getComputedStyle(document.querySelector('.ad-wrap'));
+        const wrap = document.querySelector('.ad-wrap');
+        if (!wrap) return {
+            accent: dark ? '#3db89f' : '#0e7c6b',
+            success: dark ? '#3ecf8e' : '#1f9d6c',
+            grid: dark ? 'rgba(255,255,255,0.06)' : 'rgba(16,32,24,0.06)',
+            tick: dark ? '#9bb0a8' : '#8aa098',
+            tooltipBg: dark ? '#14201c' : '#102018',
+            tooltipBody: dark ? '#c8d9d3' : '#d7e2de',
+        };
+        const cs = getComputedStyle(wrap);
         return {
             accent: cs.getPropertyValue('--accent').trim() || (dark ? '#3db89f' : '#0e7c6b'),
             success: cs.getPropertyValue('--success').trim() || (dark ? '#3ecf8e' : '#1f9d6c'),
@@ -888,6 +850,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function buildCharts() {
+        const monthlyEl = document.getElementById('monthlyChart');
+        const dailyEl = document.getElementById('dailyChart');
+        if (!monthlyEl || !dailyEl || typeof Chart === 'undefined') return;
+
         const c = themeColors();
         const tooltipDefaults = {
             backgroundColor: c.tooltipBg,
@@ -902,7 +868,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (monthlyChart) monthlyChart.destroy();
         if (dailyChart) dailyChart.destroy();
 
-        monthlyChart = new Chart(document.getElementById('monthlyChart').getContext('2d'), {
+        monthlyChart = new Chart(monthlyEl.getContext('2d'), {
             type: 'line',
             data: {
                 labels: monthlyLabels,
@@ -932,7 +898,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        dailyChart = new Chart(document.getElementById('dailyChart').getContext('2d'), {
+        dailyChart = new Chart(dailyEl.getContext('2d'), {
             type: 'bar',
             data: {
                 labels: dailyLabels,
@@ -960,36 +926,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
     buildCharts();
     window.addEventListener('themechange', buildCharts);
-});
+})();
 
-function updateDateRange() {
-    const s = document.getElementById('start-date').value;
-    const e = document.getElementById('end-date').value;
+window.updateDateRange = function updateDateRange() {
+    const s = document.getElementById('start-date')?.value;
+    const e = document.getElementById('end-date')?.value;
     if (!s || !e) { alert('Please select both dates.'); return; }
-    window.location.href = window.location.pathname + '?start_date=' + s + '&end_date=' + e;
-}
-
-function exportData() {
-    const data = {
-        stats: {
-            totalScans: {{ $totalScans }},
-            todayAttendance: {{ $todayAttendance }},
-            totalInstructors: {{ $totalInstructors }},
-            totalStudents: {{ $totalStudents }},
-        },
-        monthlyData: @json($monthlyData),
-        dailyAttendance: @json($dailyAttendance),
-        exportedAt: new Date().toISOString(),
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url  = URL.createObjectURL(blob);
-    const a    = Object.assign(document.createElement('a'), {
-        href: url,
-        download: `analytics-${new Date().toISOString().split('T')[0]}.json`,
-    });
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-}
+    if (s > e) { alert('Start date must be on or before end date.'); return; }
+    const params = new URLSearchParams(window.location.search);
+    params.set('start_date', s);
+    params.set('end_date', e);
+    window.location.href = window.location.pathname + '?' + params.toString();
+};
 </script>
+@endscript

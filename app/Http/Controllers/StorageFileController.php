@@ -23,16 +23,17 @@ class StorageFileController extends Controller
             abort(404);
         }
 
-        if (! Storage::disk('public')->exists($path)) {
+        $resolved = FilePreview::resolvePublicPath($path);
+        if ($resolved === null) {
             abort(404);
         }
 
-        $mime = FilePreview::mime($path);
+        $mime = FilePreview::mime($resolved);
         $download = $request->boolean('download');
-        $name = basename($path);
+        $name = basename($resolved);
 
         return Storage::disk('public')->response(
-            $path,
+            $resolved,
             $name,
             [
                 'Content-Type' => $mime,

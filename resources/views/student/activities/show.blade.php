@@ -446,7 +446,7 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                                         $name = $attachment['original_name'] ?? ('File '.($index + 1));
                                         $ft = $attachment['type'] ?? '';
                                         $kind = \App\Support\FilePreview::kind($name, $ft);
-                                        $id = $attachment['id'] ?? $index;
+                                        $id = ! empty($attachment['id']) ? $attachment['id'] : $index;
                                         $viewUrl = route('student.activities.download-attachment', [$activity->id, $id]).'?inline=1';
                                         $dlUrl = route('student.activities.download-attachment', [$activity->id, $id]);
                                         $ico = match ($kind) {
@@ -561,7 +561,7 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                                 @php
                                     $name = $attachment['original_name'] ?? ('Attachment '.($index + 1));
                                     $kind = \App\Support\FilePreview::kind($name, $attachment['type'] ?? '');
-                                    $id = $attachment['id'] ?? $index;
+                                    $id = ! empty($attachment['id']) ? $attachment['id'] : $index;
                                     $viewUrl = route('student.activities.download-submission-attachment', [$submission->id, $id]).'?inline=1';
                                     $dlUrl = route('student.activities.download-submission-attachment', [$submission->id, $id]);
                                 @endphp
