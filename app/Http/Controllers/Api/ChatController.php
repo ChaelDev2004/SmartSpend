@@ -98,38 +98,129 @@ class ChatController extends Controller
     {
         $user = Auth::user();
 
-        $groups = ChatGroup::whereHas('members', function($query) use ($user) {
-            $query->where('user_id', $user->id);
-        })
-        ->with(['members', 'creator']);
+        $groups = ChatService::groupsFor($user);
 
         // Search functionality
-        if ($request->has('search')) {
-            $search = $request->search;
-            $groups->where('name', 'like', "%{$search}%");
-        }
-
-        $groups = $groups->get();
-
-        // Get group unread counts
-        $groupUnreadCounts = Message::whereIn('group_id', $groups->pluck('id'))
-            ->where('is_read', false)
-            ->where('sender_id', '!=', $user->id)
-            ->selectRaw('group_id, COUNT(*) as count')
-            ->groupBy('group_id')
-            ->get()
-            ->pluck('count', 'group_id');
-
-        foreach ($groups as $group) {
-            $group->unread_count = $groupUnreadCounts[$group->id] ?? 0;
-            $group->member_count = $group->members->count();
-            $membership = $group->members->firstWhere('id', $user->id);
-            $group->is_admin = (bool) ($membership?->pivot?->is_admin);
+        if ($request->filled('search')) {
+            $search = strtolower((string) $request->search);
+            $groups = $groups->filter(function ($group) use ($search) {
+                return str_contains(strtolower((string) $group->name), $search)
+                    || str_contains(strtolower((string) ($group->description ?? '')), $search);
+            })->values();
         }
 
         return response()->json([
             'success' => true,
             'data' => $this->mapGroupsForApi($groups, $user),
+            'meta' => [
+                'can_create_group' => ChatService::canCreateGroup($user),
+                'total' => $groups->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * Permissions for the authenticated chat user:
+     * who can create groups, which roles they can message / invite.
+     */
+    public function permissions()
+    {
+        $user = Auth::user();
+
+        return response()->json([
+            'success' => true,
+            'data' => ChatService::permissionsFor($user),
+        ]);
+    }
+
+    /**
+     * Users the auth user can invite into a (new or existing) group.
+     *
+     * Query: allowed_roles[] optional, group_id optional (exclude existing members), q optional search
+     */
+    public function eligibleGroupMembers(Request $request, $groupId = null)
+    {
+        $user = Auth::user();
+
+        if (!ChatService::canCreateGroup($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to create or manage groups.',
+                'data' => [],
+            ], 403);
+        }
+
+        $allowedRoles = $request->input('allowed_roles', []);
+        if (is_string($allowedRoles)) {
+            $allowedRoles = json_decode($allowedRoles, true) ?: [];
+        }
+        $allowedRoles = ChatService::normalizeRoles((array) $allowedRoles);
+
+        $groupId = $groupId ?: ($request->filled('group_id') ? (int) $request->group_id : null);
+        if ($groupId) {
+            $group = ChatGroup::findOrFail($groupId);
+            $isAdmin = $group->members()
+                ->where('user_id', $user->id)
+                ->where('is_admin', true)
+                ->exists();
+
+            if (!$isAdmin && (int) $group->created_by !== (int) $user->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only group admins can view invite candidates.',
+                ], 403);
+            }
+
+            if (empty($allowedRoles)) {
+                $allowedRoles = ChatService::normalizeRoles((array) ($group->allowed_roles ?? []));
+            }
+        }
+
+        $members = ChatService::eligibleGroupMembers($user, $allowedRoles, $groupId ? (int) $groupId : null);
+
+        if ($request->filled('q')) {
+            $search = strtolower((string) $request->q);
+            $members = $members->filter(function ($member) use ($search) {
+                return str_contains(strtolower((string) $member->name), $search)
+                    || str_contains(strtolower((string) ($member->email ?? '')), $search)
+                    || str_contains(strtolower((string) ($member->role_display ?? $member->role)), $search);
+            })->values();
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $members->values(),
+            'meta' => [
+                'can_create_group' => true,
+                'creatable_group_roles' => ChatService::creatableGroupRoles($user),
+                'total' => $members->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * Show a single group the auth user belongs to.
+     */
+    public function showGroup($groupId)
+    {
+        $user = Auth::user();
+        $group = ChatGroup::with(['members', 'creator'])->findOrFail($groupId);
+
+        if (!$group->isMember($user->id)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not a member of this group.',
+            ], 403);
+        }
+
+        $mapped = $this->mapGroupsForApi(collect([$group]), $user)->first();
+        $mapped['can_message'] = $group->isAllowedRole($user->role);
+        $mapped['can_add_members'] = (bool) ($group->members->firstWhere('id', $user->id)?->pivot?->is_admin
+            || (int) $group->created_by === (int) $user->id);
+
+        return response()->json([
+            'success' => true,
+            'data' => $mapped,
         ]);
     }
 
@@ -251,19 +342,30 @@ class ChatController extends Controller
     }
 
     /**
-     * Send a private or group message
+     * Send a private or group message (text, image, file, or link).
+     *
+     * Multipart fields:
+     * - message (optional caption / text)
+     * - file or image (optional upload)
+     * - link or url (optional http/https link)
+     * - receiver_id or group_id
      *
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function sendMessage(Request $request)
     {
+        $this->normalizeChatPayload($request);
+
         $validator = Validator::make($request->all(), [
             'receiver_id' => 'required_without:group_id|exists:users,id',
             'group_id' => 'required_without:receiver_id|exists:chat_groups,id',
-            'message' => 'required_without:file|nullable|string|max:5000',
+            'message' => 'required_without_all:file,image,link,url|nullable|string|max:5000',
             'file' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif,mp4,pdf,doc,docx,xls,xlsx,txt',
-            'type' => 'nullable|in:text,image,file'
+            'image' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
+            'link' => 'nullable|url|max:2048',
+            'url' => 'nullable|url|max:2048',
+            'type' => 'nullable|in:text,image,file,video,pdf,document,link'
         ]);
 
         if ($validator->fails()) {
@@ -272,6 +374,77 @@ class ChatController extends Controller
                 'errors' => $validator->errors()
             ], 422);
         }
+
+        $user = Auth::user();
+
+        if ($request->filled('group_id')) {
+            return $this->sendGroupMessage($user, $request);
+        }
+
+        return $this->sendPrivateMessage($user, $request);
+    }
+
+    /**
+     * Send an image message (multipart: image or file + optional caption).
+     *
+     * POST /api/chat/send-image
+     */
+    public function sendImage(Request $request)
+    {
+        $this->normalizeChatPayload($request);
+
+        $validator = Validator::make($request->all(), [
+            'receiver_id' => 'required_without:group_id|exists:users,id',
+            'group_id' => 'required_without:receiver_id|exists:chat_groups,id',
+            'message' => 'nullable|string|max:5000',
+            'image' => 'required_without:file|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
+            'file' => 'required_without:image|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $request->merge(['type' => 'image']);
+
+        $user = Auth::user();
+
+        if ($request->filled('group_id')) {
+            return $this->sendGroupMessage($user, $request);
+        }
+
+        return $this->sendPrivateMessage($user, $request);
+    }
+
+    /**
+     * Send a link message.
+     *
+     * POST /api/chat/send-link
+     * Body: receiver_id|group_id, link|url, optional message (caption)
+     */
+    public function sendLink(Request $request)
+    {
+        $this->normalizeChatPayload($request);
+
+        $validator = Validator::make($request->all(), [
+            'receiver_id' => 'required_without:group_id|exists:users,id',
+            'group_id' => 'required_without:receiver_id|exists:chat_groups,id',
+            'link' => 'required_without:url|url|max:2048',
+            'url' => 'required_without:link|url|max:2048',
+            'message' => 'nullable|string|max:5000',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $request->merge(['type' => 'link']);
 
         $user = Auth::user();
 
@@ -309,6 +482,8 @@ class ChatController extends Controller
         ];
 
         $this->applyUploadedFile($messageData, $request);
+        $this->applyLinkPayload($messageData, $request);
+        $messageData['message'] = $messageData['message'] ?: $this->fallbackMessageBody($messageData);
 
         $message = Message::create($messageData);
         $message->load(['sender', 'receiver']);
@@ -316,7 +491,7 @@ class ChatController extends Controller
         $chatUrl = ChatService::chatUrlForUser($receiver, $user->id);
         NotificationService::send($receiver, 'new_message', [
             'title' => 'New Message',
-            'message' => $user->name . ': ' . \Illuminate\Support\Str::limit($message->message ?: 'Sent you a file', 80),
+            'message' => $user->name . ': ' . \Illuminate\Support\Str::limit($this->previewText($message), 80),
             'icon' => 'comment',
             'color' => 'primary',
             'action_url' => $chatUrl,
@@ -375,11 +550,13 @@ class ChatController extends Controller
         ];
 
         $this->applyUploadedFile($messageData, $request);
+        $this->applyLinkPayload($messageData, $request);
+        $messageData['message'] = $messageData['message'] ?: $this->fallbackMessageBody($messageData);
 
         $message = Message::create($messageData);
         $message->load(['sender', 'group']);
 
-        $preview = \Illuminate\Support\Str::limit($message->message ?: 'Sent a file', 80);
+        $preview = \Illuminate\Support\Str::limit($this->previewText($message), 80);
         $members = $group->members()->get()->reject(fn ($member) => (int) $member->id === (int) $user->id);
 
         foreach ($members as $member) {
@@ -415,17 +592,35 @@ class ChatController extends Controller
     /**
      * Create a new group chat
      *
+     * Auth users who can create: super_admin, sub_admin, admin, franchising_admin, instructor_admin.
+     * Invited members are attached immediately and can see + message the group.
+     *
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
     public function createGroup(Request $request)
     {
+        $user = Auth::user();
+
+        if (!ChatService::canCreateGroup($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to create groups.',
+            ], 403);
+        }
+
+        $members = $request->input('members', []);
+        if (is_string($members)) {
+            $members = json_decode($members, true) ?: [];
+        }
+
         $allowedRoles = $request->input('allowed_roles', []);
         if (is_string($allowedRoles)) {
             $allowedRoles = json_decode($allowedRoles, true) ?: [];
         }
 
         $request->merge([
+            'members' => array_values(array_map('intval', (array) $members)),
             'allowed_roles' => ChatService::normalizeRoles((array) $allowedRoles),
         ]);
 
@@ -445,43 +640,79 @@ class ChatController extends Controller
             ], 422);
         }
 
-        $user = Auth::user();
+        $memberIds = collect($request->members)->unique()->values();
+        $creatorRole = ChatService::canonicalRole($user->role);
 
-        // Check if user can create groups
-        if (!ChatService::canCreateGroup($user)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You do not have permission to create groups.'
-            ], 403);
+        if ($creatorRole === 'instructor_admin') {
+            $memberIds = $memberIds
+                ->intersect(ChatService::instructorStudentIds($user))
+                ->values();
+
+            if ($memberIds->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Select at least one of your own students for the group.',
+                ], 422);
+            }
+
+            $allowedRoles = ['cbma_student', 'instructor_admin'];
+        } else {
+            $allowedRoles = $request->allowed_roles ?: ChatService::creatableGroupRoles($user);
+
+            if (!ChatService::validateGroupCreation($user, $allowedRoles)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid roles for this group.',
+                ], 422);
+            }
+
+            $memberIds = ChatService::filterAddableMemberIds($user, $memberIds->all(), $allowedRoles);
+
+            if ($memberIds->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Select at least one user you are allowed to message.',
+                ], 422);
+            }
         }
+
+        $memberModels = User::whereIn('id', $memberIds)->get();
+        $allowedRoles = ChatService::resolveGroupAllowedRoles($user, $allowedRoles, $memberModels);
 
         DB::beginTransaction();
 
         try {
-            // Create group
             $group = ChatGroup::create([
                 'name' => $request->name,
                 'description' => $request->description,
-                'allowed_roles' => $request->allowed_roles,
+                'allowed_roles' => $allowedRoles,
                 'created_by' => $user->id
             ]);
 
-            // Add creator as admin member
+            // Creator is group admin and can see + message immediately
             $group->members()->attach($user->id, ['is_admin' => true]);
 
-            // Add other members
             $addedMembers = [];
-            foreach ($request->members as $memberId) {
-                $member = User::find($memberId);
-                if ($member && $group->isAllowedRole($member->role) && (int) $member->id !== (int) $user->id) {
-                    $exists = $group->members()->where('user_id', $member->id)->exists();
-                    if ($exists) {
-                        continue;
-                    }
-                    $group->members()->attach($memberId, ['is_admin' => false]);
-                    $addedMembers[] = $member;
+            foreach ($memberModels as $member) {
+                if ((int) $member->id === (int) $user->id) {
+                    continue;
                 }
+
+                if (!$group->isAllowedRole($member->role)) {
+                    continue;
+                }
+
+                $group->members()->attach($member->id, ['is_admin' => false]);
+                $addedMembers[] = $member;
             }
+
+            Message::create([
+                'group_id' => $group->id,
+                'sender_id' => $user->id,
+                'message' => $user->name . ' created the group'
+                    . (count($addedMembers) ? ' and added ' . collect($addedMembers)->pluck('name')->join(', ') : ''),
+                'type' => 'system',
+            ]);
 
             DB::commit();
 
@@ -489,10 +720,12 @@ class ChatController extends Controller
                 ChatService::notifyAddedToGroup($user, $group, $addedMembers);
             }
 
+            $group->load(['members', 'creator']);
+
             return response()->json([
                 'success' => true,
                 'message' => 'Group created successfully',
-                'data' => $group->load(['members', 'creator'])
+                'data' => $this->mapGroupsForApi(collect([$group]), $user)->first(),
             ], 201);
 
         } catch (\Exception $e) {
@@ -516,18 +749,25 @@ class ChatController extends Controller
         $user = Auth::user();
         $group = ChatGroup::findOrFail($groupId);
 
-        // Check if user is admin of group
         $isAdmin = $group->members()
             ->where('user_id', $user->id)
             ->where('is_admin', true)
             ->exists();
 
-        if (!$isAdmin) {
+        if (!$isAdmin && (int) $group->created_by !== (int) $user->id) {
             return response()->json([
                 'success' => false,
                 'message' => 'Only group admins can add members.'
             ], 403);
         }
+
+        $members = $request->input('members', []);
+        if (is_string($members)) {
+            $members = json_decode($members, true) ?: [];
+        }
+        $request->merge([
+            'members' => array_values(array_map('intval', (array) $members)),
+        ]);
 
         $validator = Validator::make($request->all(), [
             'members' => 'required|array|min:1',
@@ -541,6 +781,9 @@ class ChatController extends Controller
             ], 422);
         }
 
+        $groupAllowedRoles = ChatService::normalizeRoles((array) ($group->allowed_roles ?? []));
+        $addableIds = ChatService::filterAddableMemberIds($user, $request->members, $groupAllowedRoles);
+
         $addedMembers = [];
         $addedMemberModels = [];
         $failedMembers = [];
@@ -548,18 +791,34 @@ class ChatController extends Controller
         foreach ($request->members as $memberId) {
             $member = User::find($memberId);
 
-            // Check if already a member
-            $exists = $group->members()->where('user_id', $memberId)->exists();
-
-            if ($exists) {
-                $failedMembers[] = $member->name ?? ('User #' . $memberId);
+            if (!$member) {
+                $failedMembers[] = 'User #' . $memberId;
                 continue;
             }
 
-            // Check if role is allowed
-            if (!$member || !$group->isAllowedRole($member->role)) {
-                $failedMembers[] = $member->name ?? ('User #' . $memberId);
+            if ((int) $member->id === (int) $user->id) {
                 continue;
+            }
+
+            if ($group->members()->where('user_id', $memberId)->exists()) {
+                $failedMembers[] = $member->name;
+                continue;
+            }
+
+            if (!$addableIds->contains((int) $memberId)) {
+                $failedMembers[] = $member->name;
+                continue;
+            }
+
+            // Expand allowed_roles so newly added users can message immediately
+            if (!$group->isAllowedRole($member->role)) {
+                $expanded = ChatService::resolveGroupAllowedRoles(
+                    $user,
+                    (array) ($group->allowed_roles ?? []),
+                    [$member]
+                );
+                $group->allowed_roles = $expanded;
+                $group->save();
             }
 
             $group->members()->attach($memberId, ['is_admin' => false]);
@@ -567,7 +826,6 @@ class ChatController extends Controller
             $addedMemberModels[] = $member;
         }
 
-        // Add system message about new members
         if (!empty($addedMembers)) {
             Message::create([
                 'group_id' => $group->id,
@@ -579,12 +837,17 @@ class ChatController extends Controller
             ChatService::notifyAddedToGroup($user, $group, $addedMemberModels);
         }
 
+        $group->load(['members', 'creator']);
+
         return response()->json([
             'success' => true,
-            'message' => 'Members added successfully',
+            'message' => empty($addedMembers)
+                ? 'No new members were added'
+                : 'Members added successfully',
             'data' => [
                 'added' => $addedMembers,
-                'failed' => $failedMembers
+                'failed' => $failedMembers,
+                'group' => $this->mapGroupsForApi(collect([$group]), $user)->first(),
             ]
         ]);
     }
@@ -726,8 +989,12 @@ class ChatController extends Controller
             ], 403);
         }
 
-        // Delete file if exists
-        if ($message->file_path && Storage::disk('public')->exists($message->file_path)) {
+        // Delete stored file if exists (skip external link URLs)
+        if (
+            $message->file_path
+            && !preg_match('#^https?://#i', (string) $message->file_path)
+            && Storage::disk('public')->exists($message->file_path)
+        ) {
             Storage::disk('public')->delete($message->file_path);
         }
 
@@ -890,6 +1157,7 @@ class ChatController extends Controller
                 'data' => [
                     'contacts' => $this->mapContactsForApi($contacts),
                     'groups' => $this->mapGroupsForApi($groups, $user),
+                    'permissions' => ChatService::permissionsFor($user),
                     'current_user' => [
                         'id' => $user->id,
                         'name' => $user->name,
@@ -899,6 +1167,7 @@ class ChatController extends Controller
                         'profile_image' => $user->profile_image
                             ? asset('storage/' . $user->profile_image)
                             : null,
+                        'can_create_group' => ChatService::canCreateGroup($user),
                     ],
                 ],
             ]);
@@ -956,6 +1225,9 @@ class ChatController extends Controller
                 'member_count' => (int) ($group->member_count ?? $group->members_count ?? 0),
                 'members_count' => (int) ($group->members_count ?? $group->member_count ?? 0),
                 'is_admin' => (bool) ($membership?->pivot?->is_admin ?? false),
+                'can_message' => $group->isAllowedRole($user->role),
+                'can_add_members' => (bool) ($membership?->pivot?->is_admin ?? false)
+                    || (int) $group->created_by === (int) $user->id,
                 'last_message' => $group->last_message,
                 'last_message_time' => $group->last_message_time,
                 'created_at' => $group->created_at,
@@ -976,16 +1248,114 @@ class ChatController extends Controller
 
     private function applyUploadedFile(array &$messageData, Request $request): void
     {
-        if (!$request->hasFile('file')) {
+        $file = null;
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+        } elseif ($request->hasFile('file')) {
+            $file = $request->file('file');
+        }
+
+        if (!$file) {
             return;
         }
 
-        $file = $request->file('file');
         $messageData['type'] = $this->getFileType($file->getMimeType());
         $messageData['file_path'] = $file->store('chat/files', 'public');
         $messageData['message'] = $request->filled('message')
             ? $this->normalizeMessage($request->input('message'))
             : $file->getClientOriginalName();
+    }
+
+    /**
+     * Apply link/url payload. Stores the URL in file_path when type is link.
+     */
+    private function applyLinkPayload(array &$messageData, Request $request): void
+    {
+        // File/image already applied — do not overwrite with a link.
+        if (!empty($messageData['file_path']) && ($messageData['type'] ?? '') !== 'link') {
+            return;
+        }
+
+        $link = $this->extractLink($request);
+        if (!$link) {
+            // Auto-detect a lone URL in text as a link message.
+            $text = $messageData['message'] ?? null;
+            if (is_string($text) && preg_match('#^https?://\S+$#i', trim($text))) {
+                $link = trim($text);
+            } else {
+                return;
+            }
+        }
+
+        $caption = $this->normalizeMessage($request->input('message'));
+        $messageData['type'] = 'link';
+        $messageData['file_path'] = $link;
+        $messageData['message'] = $caption ?: $link;
+    }
+
+    private function extractLink(Request $request): ?string
+    {
+        $link = $request->input('link') ?: $request->input('url');
+        if (!is_string($link) || trim($link) === '') {
+            return null;
+        }
+
+        $link = trim($link);
+        if (!filter_var($link, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+
+        $scheme = strtolower((string) parse_url($link, PHP_URL_SCHEME));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        return $link;
+    }
+
+    private function normalizeChatPayload(Request $request): void
+    {
+        // Mobile clients sometimes send image under "photo" or "attachment".
+        if (!$request->hasFile('image') && !$request->hasFile('file')) {
+            foreach (['photo', 'attachment', 'media'] as $alias) {
+                if ($request->hasFile($alias)) {
+                    $request->files->set('image', $request->file($alias));
+                    break;
+                }
+            }
+        }
+
+        if (!$request->filled('link') && $request->filled('url')) {
+            $request->merge(['link' => $request->input('url')]);
+        }
+    }
+
+    private function previewText(Message $message): string
+    {
+        if (($message->type ?? '') === 'image') {
+            return $message->message ?: 'Sent an image';
+        }
+        if (($message->type ?? '') === 'link') {
+            return $message->message ?: ($message->file_path ?: 'Sent a link');
+        }
+        if (!empty($message->file_path)) {
+            return $message->message ?: 'Sent a file';
+        }
+
+        return (string) ($message->message ?? '');
+    }
+
+    private function fallbackMessageBody(array $messageData): string
+    {
+        $type = $messageData['type'] ?? 'text';
+
+        return match ($type) {
+            'image' => 'Image',
+            'link' => (string) ($messageData['file_path'] ?? 'Link'),
+            'video' => 'Video',
+            'pdf', 'document', 'file' => 'Attachment',
+            default => '',
+        };
     }
 
     /**

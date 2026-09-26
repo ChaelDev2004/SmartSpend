@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\GuestApiController;
 use App\Http\Controllers\Api\EventRegistrationController;
 use App\Http\Controllers\Api\AdminNotificationController;
+use App\Http\Controllers\Api\AdminProfileController;
 
 use App\Http\Controllers\StudentProfileController;
 
@@ -384,6 +385,12 @@ Route::prefix('admin')
         Route::post('/notifications/read-all', [AdminNotificationController::class, 'markAllRead']);
         Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markRead']);
 
+        // Own profile (edit + avatar) — admin & super_admin
+        Route::get('/profile', [AdminProfileController::class, 'show']);
+        Route::put('/profile', [AdminProfileController::class, 'update']);
+        Route::post('/profile', [AdminProfileController::class, 'update']); // multipart + _method=PUT
+        Route::delete('/profile/avatar', [AdminProfileController::class, 'removeAvatar']);
+
         // Instructor attendance scanner (same as web: super_admin / admin)
         Route::prefix('attendance')->group(function () {
             Route::post('/scan', [AttendanceScanController::class, 'scan']);
@@ -533,6 +540,9 @@ Route::prefix('chat')
         // Contacts & groups
         Route::get('/contacts', [ChatController::class, 'getContacts']);
         Route::get('/groups',   [ChatController::class, 'getGroups']);
+        Route::get('/groups/{groupId}', [ChatController::class, 'showGroup']);
+        Route::get('/permissions', [ChatController::class, 'permissions']);
+        Route::get('/group/eligible-members', [ChatController::class, 'eligibleGroupMembers']);
 
         // Unread count & search
         Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
@@ -542,6 +552,8 @@ Route::prefix('chat')
         Route::get('/messages/user/{userId}',   [ChatController::class, 'getMessages']);
         Route::get('/messages/group/{groupId}', [ChatController::class, 'getGroupMessages']);
         Route::post('/send',                    [ChatController::class, 'sendMessage']);
+        Route::post('/send-image',              [ChatController::class, 'sendImage']);
+        Route::post('/send-link',               [ChatController::class, 'sendLink']);
         Route::post('/mark-read',               [ChatController::class, 'markAsRead']);
         Route::delete('/message/{messageId}',   [ChatController::class, 'deleteMessage']);
         Route::post('/upload',                  [ChatController::class, 'uploadFile']);
@@ -549,6 +561,7 @@ Route::prefix('chat')
         // Group management
         Route::post('/group',                                       [ChatController::class, 'createGroup']);
         Route::post('/group/{groupId}/members',                     [ChatController::class, 'addGroupMembers']);
+        Route::get('/group/{groupId}/eligible-members',             [ChatController::class, 'eligibleGroupMembers']);
         Route::delete('/group/{groupId}/member/{memberId}',         [ChatController::class, 'removeGroupMember']);
         Route::post('/group/{groupId}/leave',                       [ChatController::class, 'leaveGroup']);
     });

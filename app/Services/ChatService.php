@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\ChatGroup;
 use App\Models\Message;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class ChatService
 {
@@ -295,6 +296,33 @@ class ChatService
         })->values();
     }
 
+    /**
+     * Compact user payload for group-member pickers.
+     */
+    public static function mapUserForApi($user): array
+    {
+        $role = self::canonicalRole((string) ($user->role ?? ''));
+        $profile = $user->profile_image ?? null;
+        $avatar = null;
+
+        if (isset($user->avatar_url) && $user->avatar_url) {
+            $avatar = $user->avatar_url;
+        } elseif ($profile) {
+            $avatar = str_starts_with((string) $profile, 'http')
+                ? $profile
+                : asset('storage/' . ltrim((string) $profile, '/'));
+        }
+
+        return [
+            'id' => (int) $user->id,
+            'name' => $user->name,
+            'email' => $user->email ?? null,
+            'role' => $role,
+            'role_display' => self::getRoleDisplayName($role),
+            'profile_image' => $avatar,
+        ];
+    }
+
     public static function groupsFor(User $user): Collection
     {
         $groups = ChatGroup::whereHas('members', function ($query) use ($user) {
@@ -343,7 +371,11 @@ class ChatService
             return true;
         }
 
-        return in_array($user->role, $allowedRoles);
+        return in_array(
+            self::canonicalRole($user->role),
+            self::normalizeRoles($allowedRoles),
+            true
+        );
     }
 
     /**
@@ -444,7 +476,164 @@ class ChatService
     public static function canCreateGroup(User $user): bool
     {
         $allowedRoles = ['super_admin', 'sub_admin', 'admin', 'franchising_admin', 'instructor_admin'];
-        return in_array($user->role, $allowedRoles);
+
+        return in_array(self::canonicalRole($user->role), $allowedRoles, true);
+    }
+
+    /**
+     * Roles the authenticated user may include when creating a group.
+     */
+    public static function creatableGroupRoles(User $user): array
+    {
+        if (!self::canCreateGroup($user)) {
+            return [];
+        }
+
+        $role = self::canonicalRole($user->role);
+
+        if ($role === 'instructor_admin') {
+            return ['cbma_student', 'instructor_admin'];
+        }
+
+        return self::getAllowedReceivers($role);
+    }
+
+    /**
+     * Chat capability snapshot for the authenticated user (API).
+     */
+    public static function permissionsFor(User $user): array
+    {
+        $role = self::canonicalRole($user->role);
+        $canCreate = self::canCreateGroup($user);
+
+        return [
+            'user_id' => $user->id,
+            'role' => $role,
+            'role_display' => self::getRoleDisplayName($role),
+            'can_create_group' => $canCreate,
+            'can_add_group_members' => $canCreate,
+            'messageable_roles' => self::getAllowedReceivers($role),
+            'creatable_group_roles' => self::creatableGroupRoles($user),
+            'available_roles' => collect(self::getRolesForDropdown())
+                ->map(fn ($label, $value) => [
+                    'value' => $value,
+                    'label' => $label,
+                ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Users the creator may invite into a group chat.
+     *
+     * @param  array<int, string>  $allowedRoles  optional filter by group allowed_roles
+     * @param  int|null  $excludeGroupId  skip users already in this group
+     */
+    public static function eligibleGroupMembers(User $creator, array $allowedRoles = [], ?int $excludeGroupId = null): Collection
+    {
+        if (!self::canCreateGroup($creator)) {
+            return collect();
+        }
+
+        $creatorRole = self::canonicalRole($creator->role);
+        $allowedRoles = self::normalizeRoles($allowedRoles);
+
+        if ($creatorRole === 'instructor_admin') {
+            $users = self::instructorStudents($creator);
+        } else {
+            $users = self::contactsFor($creator);
+        }
+
+        $existingMemberIds = collect();
+        if ($excludeGroupId) {
+            $existingMemberIds = DB::table('chat_group_members')
+                ->where('chat_group_id', $excludeGroupId)
+                ->pluck('user_id')
+                ->map(fn ($id) => (int) $id);
+        }
+
+        return $users
+            ->filter(function ($user) use ($creator, $allowedRoles, $existingMemberIds) {
+                if ((int) $user->id === (int) $creator->id) {
+                    return false;
+                }
+
+                if ($existingMemberIds->contains((int) $user->id)) {
+                    return false;
+                }
+
+                if (!empty($allowedRoles)) {
+                    $memberRole = self::canonicalRole($user->role);
+                    if (!in_array($memberRole, $allowedRoles, true) && !in_array((string) $user->role, $allowedRoles, true)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })
+            ->map(function ($user) {
+                return (object) self::mapUserForApi($user);
+            })
+            ->values();
+    }
+
+    /**
+     * Filter member IDs the creator is allowed to add.
+     *
+     * @param  array<int, int|string>  $memberIds
+     * @param  array<int, string>  $allowedRoles
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    public static function filterAddableMemberIds(User $creator, array $memberIds, array $allowedRoles = []): Collection
+    {
+        $memberIds = collect($memberIds)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->reject(fn ($id) => $id === (int) $creator->id)
+            ->values();
+
+        if ($memberIds->isEmpty()) {
+            return collect();
+        }
+
+        $eligibleIds = self::eligibleGroupMembers($creator, $allowedRoles)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id);
+
+        return $memberIds->intersect($eligibleIds)->values();
+    }
+
+    /**
+     * Ensure group allowed_roles always includes the creator + invited member roles
+     * so everyone added can see and message in the group.
+     *
+     * @param  array<int, string>  $allowedRoles
+     * @param  iterable<int|\App\Models\User>  $members
+     * @return array<int, string>
+     */
+    public static function resolveGroupAllowedRoles(User $creator, array $allowedRoles, iterable $members = []): array
+    {
+        $roles = self::normalizeRoles($allowedRoles);
+        $roles[] = self::canonicalRole($creator->role);
+
+        foreach ($members as $member) {
+            if (is_numeric($member)) {
+                $member = User::find($member);
+            }
+            if ($member instanceof User) {
+                $roles[] = self::canonicalRole($member->role);
+            }
+        }
+
+        if (self::canonicalRole($creator->role) === 'instructor_admin') {
+            $roles = array_values(array_intersect(
+                self::normalizeRoles($roles),
+                ['cbma_student', 'student', 'instructor_admin']
+            ));
+            // Keep canonical student role for messaging checks
+            $roles = self::normalizeRoles(array_merge($roles, ['cbma_student', 'instructor_admin']));
+        }
+
+        return self::normalizeRoles($roles);
     }
 
     /**
