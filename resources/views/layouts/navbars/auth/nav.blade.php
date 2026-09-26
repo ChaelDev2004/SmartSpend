@@ -274,7 +274,7 @@
 
             <!-- My Profile -->
             <li class="dropdown-item">
-              <a href="{{ route('account.profile') }}" class="dropdown-link">
+              <a href="{{ route('profile') }}" class="dropdown-link">
                 <span class="dropdown-icon">
                   <x-icon-profile />
                 </span>
@@ -307,7 +307,7 @@
 
             <!-- Settings -->
             <li class="dropdown-item">
-              <a href="{{ route('account.profile') }}" class="dropdown-link">
+              <a href="{{ route('profile') }}" class="dropdown-link">
                 <span class="dropdown-icon">
                   <i class="fa-solid fa-gear"></i>
                 </span>
@@ -2191,10 +2191,6 @@ function toggleDarkMode() {
 
   if (status) status.textContent = isDark ? 'On' : 'Off';
   window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
-
-  if (typeof showToast === 'function') {
-    showToast('info', isDark ? 'Dark mode enabled' : 'Light mode enabled');
-  }
 }
 
 // Check for saved dark mode preference

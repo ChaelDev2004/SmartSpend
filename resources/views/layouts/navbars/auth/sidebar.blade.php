@@ -161,11 +161,11 @@
 
         <li class="mt-0.5 w-full">
           <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
-              {{ (request()->routeIs('account.profile') || Request::is('user-profile') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400') }}"
-            href="{{ route('account.profile') }}">
+              {{ (request()->routeIs('profile') || request()->routeIs('account.profile') || Request::is('user-profile') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400') }}"
+            href="{{ route('profile') }}">
             <div
-              class="{{ (request()->routeIs('account.profile') || Request::is('user-profile') ? ' bg-gradient-fuchsia' : 'dark-mode:bg-gray-700') }} shadow-soft-2xl mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white bg-center stroke-0 text-center xl:p-2.5">
-              <x-icon-profile style="width:14px;height:14px;" class="{{ (request()->routeIs('account.profile') || Request::is('user-profile') ? 'text-white' : 'text-dark dark-mode:text-gray-300') }}" />
+              class="{{ (request()->routeIs('profile') || request()->routeIs('account.profile') || Request::is('user-profile') ? ' bg-gradient-fuchsia' : 'dark-mode:bg-gray-700') }} shadow-soft-2xl mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white bg-center stroke-0 text-center xl:p-2.5">
+              <x-icon-profile style="width:14px;height:14px;" class="{{ (request()->routeIs('profile') || request()->routeIs('account.profile') || Request::is('user-profile') ? 'text-white' : 'text-dark dark-mode:text-gray-300') }}" />
             </div>
             <span
               class="{{ (Request::is('rtl') ? 'mr-1' : 'ml-1') }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">User

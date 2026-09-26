@@ -39,6 +39,11 @@ class ProfileController extends Controller
                 ->with('warning', 'Profile settings are unavailable for guest accounts.');
         }
 
+        // Super Admin uses the Soft UI profile page.
+        if (($user->role ?? null) === 'super_admin') {
+            return redirect()->route('profile');
+        }
+
         $user->loadMissing('profile');
 
         return view('account.profile', [
@@ -252,6 +257,7 @@ class ProfileController extends Controller
     private function layoutFor(User $user): string
     {
         return match ($user->role) {
+            'super_admin' => 'layouts.account-app',
             'sub_admin' => 'layouts.sub-admin',
             'franchising_admin' => 'layouts.franchising-admin',
             'instructor_admin' => 'layouts.instructor',

@@ -8,13 +8,11 @@ use App\Http\Livewire\Auth\Register;
 use App\Http\Livewire\Auth\Login;
 use App\Http\Livewire\Dashboard;
 use App\Http\Livewire\Billing;
-use App\Http\Livewire\Profile;
 use App\Http\Livewire\Tables;
 use App\Http\Livewire\StaticSignIn;
 use App\Http\Livewire\StaticSignUp;
 use App\Http\Livewire\Rtl;
 
-use App\Http\Livewire\LaravelExamples\UserProfile;
 use App\Http\Livewire\LaravelExamples\UserManagement;
 use App\Http\Livewire\VirtualReality;
 use Illuminate\Http\Request;
@@ -109,11 +107,14 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
 
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
     Route::get('/billing', Billing::class)->name('billing');
-    Route::get('/profile', Profile::class)->name('profile');
+    Route::get('/profile', [SuperAdminController::class, 'myProfile'])->name('profile');
+    Route::put('/profile', [SuperAdminController::class, 'updateMyProfile'])->name('profile.update');
+    Route::put('/profile/password', [SuperAdminController::class, 'changeMyPassword'])->name('profile.password');
+    Route::delete('/profile/avatar', [SuperAdminController::class, 'removeMyAvatar'])->name('profile.avatar.remove');
     Route::get('/tables', Tables::class)->name('tables');
     Route::get('/rtl', Rtl::class)->name('rtl');
     Route::get('/virtual-reality', VirtualReality::class)->name('virtual-reality');
-    Route::get('/user-profile', UserProfile::class)->name('user-profile');
+    Route::get('/user-profile', fn () => redirect()->route('profile'))->name('user-profile');
     Route::get('/user-management', UserManagement::class)->name('user-management');
 
 

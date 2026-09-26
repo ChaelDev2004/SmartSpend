@@ -283,6 +283,108 @@ class SuperAdminController extends Controller
         ));
     }
 
+    /**
+     * Super Admin's own profile settings (photo + details + password).
+     */
+    public function myProfile()
+    {
+        $user = Auth::user();
+        $user->loadMissing('profile');
+
+        return view('superadmin.profile', compact('user'));
+    }
+
+    /**
+     * Update Super Admin's own profile information and photo.
+     */
+    public function updateMyProfile(Request $request)
+    {
+        $user = Auth::user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'profile_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:2048'],
+            'remove_image' => ['nullable', 'boolean'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'bio' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $userData = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+        ];
+
+        if (Schema::hasColumn('users', 'phone')) {
+            $userData['phone'] = $validated['phone'] ?? null;
+        }
+
+        $user->update($userData);
+
+        if (Schema::hasTable('profiles')) {
+            $user->profile()->updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'phone' => $validated['phone'] ?? null,
+                    'address' => $validated['address'] ?? null,
+                    'bio' => $validated['bio'] ?? null,
+                ]
+            );
+        }
+
+        if ($request->boolean('remove_image') && $user->profile_image) {
+            Storage::disk('public')->delete($user->profile_image);
+            $user->update(['profile_image' => null]);
+        }
+
+        if ($request->hasFile('profile_image')) {
+            if ($user->profile_image) {
+                Storage::disk('public')->delete($user->profile_image);
+            }
+
+            $user->update([
+                'profile_image' => $request->file('profile_image')->store('profiles', 'public'),
+            ]);
+        }
+
+        return redirect()->route('profile')->with('success', 'Profile updated successfully.');
+    }
+
+    /**
+     * Change Super Admin's own password.
+     */
+    public function changeMyPassword(Request $request)
+    {
+        $user = Auth::user();
+
+        $validated = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'confirmed', 'min:8'],
+        ]);
+
+        $user->update([
+            'password' => $validated['password'],
+        ]);
+
+        return redirect()->route('profile')->with('success', 'Password changed successfully.');
+    }
+
+    /**
+     * Remove Super Admin's own profile photo.
+     */
+    public function removeMyAvatar()
+    {
+        $user = Auth::user();
+
+        if ($user->profile_image) {
+            Storage::disk('public')->delete($user->profile_image);
+            $user->update(['profile_image' => null]);
+        }
+
+        return redirect()->route('profile')->with('success', 'Profile image removed successfully.');
+    }
+
     public function notifications(Request $request)
     {
         $query = Notification::with(['notifiable' => function($query) {
