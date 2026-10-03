@@ -413,8 +413,10 @@ class ActivityController extends Controller
             'activity_attachments/images/' . basename($path),
         ])));
 
+        // Use FilePreview::resolvePublicPath — exact Storage::exists() misses
+        // legacy/bare filenames that /media/ can still serve.
         foreach ($candidates as $candidate) {
-            if (Storage::disk('public')->exists($candidate)) {
+            if (FilePreview::resolvePublicPath($candidate) !== null) {
                 return FilePreview::respond($request, $candidate, $name, $mime);
             }
         }
@@ -476,7 +478,7 @@ class ActivityController extends Controller
                 str_starts_with($path, 'submission_attachments/') ? $path : 'submission_attachments/files/' . basename($path),
             ])));
             foreach ($candidates as $candidate) {
-                if (\Storage::disk('public')->exists($candidate)) {
+                if (FilePreview::resolvePublicPath($candidate) !== null) {
                     return FilePreview::respond(
                         $request,
                         $candidate,
@@ -582,7 +584,7 @@ class ActivityController extends Controller
         ])));
 
         foreach ($candidates as $candidate) {
-            if (\Storage::disk('public')->exists($candidate)) {
+            if (FilePreview::resolvePublicPath($candidate) !== null) {
                 return FilePreview::respond($request, $candidate, $name, $mime);
             }
         }
@@ -783,6 +785,9 @@ public function getUnreadCount(Request $request)
                 $att['preview_url'] = $downloadPath . '?inline=1';
                 // Prefer API download over brittle public /media links
                 $att['url'] = $downloadPath;
+            }
+            if (!empty($att['path'])) {
+                $att['media_url'] = FilePreview::storageUrl($att['path']);
             }
             return $att;
         })->toArray();
