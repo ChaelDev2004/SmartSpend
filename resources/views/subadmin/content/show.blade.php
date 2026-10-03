@@ -161,7 +161,7 @@
                         <i class="fas fa-edit"></i> Edit Content
                     </a>
 
-                    <form action="{{ route('subadmin.content.destroy', $content) }}"
+                    <form action="{{ route('subadmin.content.delete', $content) }}"
                           method="POST"
                           onsubmit="return confirm('Are you sure you want to delete this content?')">
                         @csrf

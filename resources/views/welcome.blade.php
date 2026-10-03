@@ -1144,7 +1144,7 @@
                     </div>
                 </div>
             @else
-                <a href="{{ route('login') }}" class="lp-btn lp-btn-primary" style="padding:10px 18px;">Login</a>
+                <a href="{{ route('login') }}" class="lp-btn lp-btn-primary" style="padding:10px 18px; color: #000;">Login</a>
             @endauth
         </div>
 

@@ -260,7 +260,8 @@ Route::prefix('franchising-admin')
             Route::get('/{content}', [FranchisingAdminController::class, 'showContent']);
             Route::post('/{content}', [FranchisingAdminController::class, 'updateContent']); // multipart update
             Route::put('/{content}', [FranchisingAdminController::class, 'updateContent']);
-            Route::delete('/{content}', [FranchisingAdminController::class, 'destroyContent']);
+            Route::delete('/{content}', [FranchisingAdminController::class, 'destroyContent'])
+                ->name('api.franchising-admin.content.destroy');
             Route::post('/{content}/approve', [FranchisingAdminController::class, 'approveContent']);
             Route::post('/{content}/reject', [FranchisingAdminController::class, 'rejectContent']);
         });
@@ -275,7 +276,8 @@ Route::prefix('franchising-admin')
             Route::get('/{event}/edit', [FranchisingAdminController::class, 'editEvent']);
             Route::put('/{event}', [FranchisingAdminController::class, 'updateEvent']);
             Route::post('/{event}', [FranchisingAdminController::class, 'updateEvent']); // multipart update
-            Route::delete('/{event}', [FranchisingAdminController::class, 'deleteEvent']);
+            Route::delete('/{event}', [FranchisingAdminController::class, 'deleteEvent'])
+                ->name('api.franchising-admin.events.destroy');
             Route::post('/{event}/approve', [FranchisingAdminController::class, 'approveEvent']);
             Route::post('/{event}/cancel', [FranchisingAdminController::class, 'cancelEvent']);
             Route::get('/{event}/attendance', [FranchisingAdminController::class, 'eventAttendance']);
@@ -324,7 +326,8 @@ Route::prefix('sub-admin')
             Route::get('/{content}', [SubAdminController::class, 'showContent']);
             Route::post('/{content}/approve', [SubAdminController::class, 'approveContent']);
             Route::post('/{content}/reject', [SubAdminController::class, 'rejectContent']);
-            Route::delete('/{content}', [SubAdminController::class, 'destroyContent']);
+            Route::delete('/{content}', [SubAdminController::class, 'destroyContent'])
+                ->name('api.sub-admin.content.destroy');
         });
 
         Route::prefix('events')->group(function () {
@@ -333,7 +336,8 @@ Route::prefix('sub-admin')
             Route::get('/{event}', [SubAdminController::class, 'showEvent']);
             Route::put('/{event}', [SubAdminController::class, 'updateEvent']);
             Route::post('/{event}', [SubAdminController::class, 'updateEvent']);
-            Route::delete('/{event}', [SubAdminController::class, 'deleteEvent']);
+            Route::delete('/{event}', [SubAdminController::class, 'deleteEvent'])
+                ->name('api.sub-admin.events.destroy');
             Route::post('/{event}/approve', [SubAdminController::class, 'approveEvent']);
             Route::post('/{event}/cancel', [SubAdminController::class, 'cancelEvent']);
         });

@@ -225,15 +225,32 @@
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save"></i> Update Content
-                        </button>
-                        <a href="{{ route('subadmin.content.show', $content) }}" class="btn btn-secondary">
-                            Cancel
-                        </a>
+                    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Update Content
+                            </button>
+                            <a href="{{ route('subadmin.content.show', $content) }}" class="btn btn-secondary">
+                                Cancel
+                            </a>
+                        </div>
+                        @if(in_array($content->status, ['pending', 'draft', 'rejected']))
+                            <button type="button" class="btn btn-danger" onclick="confirmDeleteContent()">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        @endif
                     </div>
                 </form>
+
+                @if(in_array($content->status, ['pending', 'draft', 'rejected']))
+                    <form id="deleteContentForm"
+                          action="{{ route('subadmin.content.delete', $content) }}"
+                          method="POST"
+                          class="d-none">
+                        @csrf
+                        @method('DELETE')
+                    </form>
+                @endif
             </div>
         </div>
     </div>
@@ -249,6 +266,12 @@
 {{-- Include any JavaScript for rich text editor if needed --}}
 <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
 <script>
+    function confirmDeleteContent() {
+        if (confirm('Are you sure you want to delete this content? This action cannot be undone.')) {
+            document.getElementById('deleteContentForm').submit();
+        }
+    }
+
     // Optional: Initialize rich text editor
     // var quill = new Quill('#body', {
     //     theme: 'snow'

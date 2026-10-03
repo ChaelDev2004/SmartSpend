@@ -16,6 +16,7 @@ use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -306,15 +307,26 @@ class SubAdminController extends Controller
 
     public function destroyContent(Content $content)
     {
+        if (!in_array($content->status, ['pending', 'draft', 'rejected'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only pending, draft, or rejected content can be deleted.',
+            ], 422);
+        }
+
         if ($content->file_path && Storage::disk('public')->exists($content->file_path)) {
             Storage::disk('public')->delete($content->file_path);
         }
 
+        $contentId = $content->id;
         $content->delete();
 
         return response()->json([
             'success' => true,
             'message' => 'Content deleted successfully.',
+            'data' => [
+                'id' => $contentId,
+            ],
         ]);
     }
 
@@ -464,18 +476,36 @@ class SubAdminController extends Controller
 
     public function deleteEvent(Event $event)
     {
-        if ($event->image) {
+        if (Auth::id() !== (int) $event->created_by && !Auth::user()?->hasRole('admin')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not authorized to delete this event.',
+            ], 403);
+        }
+
+        if ($event->image && Storage::disk('public')->exists($event->image)) {
             Storage::disk('public')->delete($event->image);
         }
-        if ($event->payment_qr_path) {
+        if ($event->payment_qr_path && Storage::disk('public')->exists($event->payment_qr_path)) {
             Storage::disk('public')->delete($event->payment_qr_path);
         }
 
+        $event->loadMissing('registrations');
+        foreach ($event->registrations as $registration) {
+            if ($registration->ticket_qr_path && File::exists(public_path($registration->ticket_qr_path))) {
+                File::delete(public_path($registration->ticket_qr_path));
+            }
+        }
+
+        $eventId = $event->id;
         $event->delete();
 
         return response()->json([
             'success' => true,
             'message' => 'Event deleted successfully.',
+            'data' => [
+                'id' => $eventId,
+            ],
         ]);
     }
 

@@ -309,6 +309,48 @@ public function removeStudent(ClassRoom $class, User $student)
     return back()->with('success', 'Student removed successfully.');
 }
 
+public function deleteClass(ClassRoom $class)
+{
+    abort_if((int) $class->instructor_id !== (int) Auth::id(), 403);
+
+    $class->load(['activities.submissions']);
+
+    if ($class->qr_code_path && File::exists(public_path($class->qr_code_path))) {
+        File::delete(public_path($class->qr_code_path));
+    }
+
+    if ($class->image_path && Storage::disk('public')->exists($class->image_path)) {
+        Storage::disk('public')->delete($class->image_path);
+    }
+
+    foreach ($class->activities as $activity) {
+        foreach ($activity->attachments ?? [] as $attachment) {
+            if (!empty($attachment['path'])) {
+                Storage::disk('public')->delete($attachment['path']);
+            }
+        }
+
+        foreach ($activity->submissions as $submission) {
+            if (!empty($submission->file_path)) {
+                Storage::disk('public')->delete($submission->file_path);
+            }
+
+            foreach ($submission->attachments ?? [] as $attachment) {
+                if (!empty($attachment['path'])) {
+                    Storage::disk('public')->delete($attachment['path']);
+                }
+            }
+        }
+    }
+
+    $class->students()->detach();
+    $class->delete();
+
+    return redirect()
+        ->route('instructor.class.list')
+        ->with('success', 'Class deleted successfully.');
+}
+
 public function classList()
 {
     $classes = ClassRoom::where('instructor_id', auth()->id())

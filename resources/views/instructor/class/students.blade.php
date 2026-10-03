@@ -417,6 +417,15 @@
                 <button type="button" class="cs-btn cs-btn-ghost" onclick="document.getElementById('editPanel').scrollIntoView({behavior:'smooth'})">
                     <i class="fas fa-pen"></i> Edit details
                 </button>
+                <form method="POST"
+                      action="{{ route('instructor.class.destroy', $class) }}"
+                      onsubmit="return confirm('Delete this class? Students will be unenrolled and activities/submissions will be permanently removed.')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="cs-btn cs-btn-danger">
+                        <i class="fas fa-trash-alt"></i> Delete class
+                    </button>
+                </form>
             </div>
         </div>
     </section>
@@ -505,6 +514,22 @@
                     @csrf
                     <button type="submit" class="cs-btn cs-btn-ghost" style="width:100%;">
                         <i class="fas fa-rotate"></i> Regenerate QR & code
+                    </button>
+                </form>
+
+                <hr style="border:none; border-top:1px solid var(--line); margin:18px 0;">
+
+                <div class="cs-kicker" style="margin-bottom:10px;">Danger zone</div>
+                <p style="color:var(--muted); font-size:.85rem; margin:0 0 12px; line-height:1.5;">
+                    Deleting this class permanently removes the roster, activities, and submissions.
+                </p>
+                <form method="POST"
+                      action="{{ route('instructor.class.destroy', $class) }}"
+                      onsubmit="return confirm('Delete this class? Students will be unenrolled and activities/submissions will be permanently removed.')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="cs-btn cs-btn-danger" style="width:100%;">
+                        <i class="fas fa-trash-alt"></i> Delete class
                     </button>
                 </form>
             </div>

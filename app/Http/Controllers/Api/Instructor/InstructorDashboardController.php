@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use App\Models\ClassRoom;
 use App\Models\User;
 use Illuminate\Support\Str;
@@ -282,20 +283,42 @@ class InstructorDashboardController extends Controller
             ->where('instructor_id', Auth::id())
             ->firstOrFail();
 
-        // Delete QR code file
+        $class->load(['activities.submissions']);
+
         if ($class->qr_code_path && File::exists(public_path($class->qr_code_path))) {
             File::delete(public_path($class->qr_code_path));
         }
 
-        // Detach all students
-        $class->students()->detach();
+        if ($class->image_path && Storage::disk('public')->exists($class->image_path)) {
+            Storage::disk('public')->delete($class->image_path);
+        }
 
-        // Delete the class
+        foreach ($class->activities as $activity) {
+            foreach ($activity->attachments ?? [] as $attachment) {
+                if (!empty($attachment['path'])) {
+                    Storage::disk('public')->delete($attachment['path']);
+                }
+            }
+
+            foreach ($activity->submissions as $submission) {
+                if (!empty($submission->file_path)) {
+                    Storage::disk('public')->delete($submission->file_path);
+                }
+
+                foreach ($submission->attachments ?? [] as $attachment) {
+                    if (!empty($attachment['path'])) {
+                        Storage::disk('public')->delete($attachment['path']);
+                    }
+                }
+            }
+        }
+
+        $class->students()->detach();
         $class->delete();
 
         return response()->json([
             'success' => true,
-            'message' => 'Class deleted successfully'
+            'message' => 'Class deleted successfully.',
         ]);
     }
 

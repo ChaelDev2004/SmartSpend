@@ -21,6 +21,7 @@ use App\Services\EventEngagementService;
 use App\Services\EventRegistrationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -273,11 +274,15 @@ class FranchisingAdminController extends Controller
             Storage::disk('public')->delete($content->file_path);
         }
 
+        $contentId = $content->id;
         $content->delete();
 
         return response()->json([
             'success' => true,
             'message' => 'Content deleted successfully.',
+            'data' => [
+                'id' => $contentId,
+            ],
         ]);
     }
 
@@ -558,18 +563,29 @@ class FranchisingAdminController extends Controller
      */
     public function deleteEvent(Event $event)
     {
-        if ($event->image) {
+        if ($event->image && Storage::disk('public')->exists($event->image)) {
             Storage::disk('public')->delete($event->image);
         }
-        if ($event->payment_qr_path) {
+        if ($event->payment_qr_path && Storage::disk('public')->exists($event->payment_qr_path)) {
             Storage::disk('public')->delete($event->payment_qr_path);
         }
 
+        $event->loadMissing('registrations');
+        foreach ($event->registrations as $registration) {
+            if ($registration->ticket_qr_path && File::exists(public_path($registration->ticket_qr_path))) {
+                File::delete(public_path($registration->ticket_qr_path));
+            }
+        }
+
+        $eventId = $event->id;
         $event->delete();
 
         return response()->json([
             'success' => true,
-            'message' => 'Event deleted successfully.'
+            'message' => 'Event deleted successfully.',
+            'data' => [
+                'id' => $eventId,
+            ],
         ]);
     }
 

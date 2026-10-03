@@ -103,6 +103,32 @@
 
 .cl-btn-ghost:hover { border-color: #cbd5e1; color: var(--ink); }
 
+.cl-btn-danger {
+    background: rgba(220, 38, 38, .08);
+    color: #dc2626;
+    border-color: rgba(220, 38, 38, .18);
+}
+
+.cl-btn-danger:hover {
+    background: rgba(220, 38, 38, .14);
+    color: #b91c1c;
+    border-color: rgba(220, 38, 38, .28);
+}
+
+.cl-alert {
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    font-size: .9rem;
+    font-weight: 700;
+}
+
+.cl-alert-ok {
+    background: var(--ok-soft);
+    color: var(--ok);
+    border: 1px solid rgba(5, 150, 105, .18);
+}
+
 .cl-kpis {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -478,6 +504,10 @@
         </a>
     </div>
 
+    @if(session('success'))
+        <div class="cl-alert cl-alert-ok">{{ session('success') }}</div>
+    @endif
+
     @if($totalClasses)
         <div class="cl-kpis">
             <div class="cl-kpi">
@@ -589,6 +619,16 @@
                                     <i class="fas fa-qrcode"></i>
                                 </button>
                             @endif
+
+                            <form method="POST"
+                                  action="{{ route('instructor.class.destroy', $class) }}"
+                                  onsubmit="return confirm('Delete this class? Students will be unenrolled and activities/submissions will be permanently removed.')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="cl-btn cl-btn-danger" title="Delete class">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </form>
                         </div>
                     </div>
 

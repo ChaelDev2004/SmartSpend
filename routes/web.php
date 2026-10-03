@@ -390,6 +390,10 @@ Route::delete('/instructor/class/{class}/student/{student}',
     [InstructorDashboardController::class, 'removeStudent']
 )->name('instructor.class.student.remove');
 
+Route::delete('/instructor/class/{class}',
+    [InstructorDashboardController::class, 'deleteClass']
+)->name('instructor.class.destroy');
+
 Route::middleware(['auth', 'role:instructor_admin'])
     ->prefix('instructor')
     ->name('instructor.')

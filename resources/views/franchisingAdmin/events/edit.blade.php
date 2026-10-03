@@ -7,9 +7,20 @@
     <div class="page-header">
         <div class="header-content">
             <h2>Edit Event</h2>
-            <a href="{{ route('franchisingAdmin.events.index') }}" class="btn btn-secondary">
-                ← Back to Events
-            </a>
+            <div style="display:flex; gap:.75rem; flex-wrap:wrap; align-items:center;">
+                <a href="{{ route('franchisingAdmin.events.index') }}" class="btn btn-secondary">
+                    ← Back to Events
+                </a>
+                <form action="{{ route('franchisingAdmin.events.destroy', $event) }}"
+                      method="POST"
+                      onsubmit="return confirm('Delete this event? This action cannot be undone.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger">
+                        🗑️ Delete Event
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -284,6 +295,20 @@
                 </a>
             </div>
         </form>
+
+        <div class="danger-zone">
+            <h3>Danger zone</h3>
+            <p>Deleting removes this event permanently, including its image and payment QR.</p>
+            <form action="{{ route('franchisingAdmin.events.destroy', $event) }}"
+                  method="POST"
+                  onsubmit="return confirm('Delete this event? This action cannot be undone.');">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-danger">
+                    🗑️ Delete Event
+                </button>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -343,6 +368,35 @@
 
     .btn-secondary:hover {
         background-color: #4b5563;
+    }
+
+    .btn-danger {
+        background-color: #dc2626;
+        color: white;
+    }
+
+    .btn-danger:hover {
+        background-color: #b91c1c;
+    }
+
+    .danger-zone {
+        margin-top: 1.5rem;
+        padding: 1.5rem;
+        border: 1px solid #fecaca;
+        border-radius: 0.75rem;
+        background: #fff1f2;
+    }
+
+    .danger-zone h3 {
+        margin: 0 0 0.35rem;
+        font-size: 1.05rem;
+        color: #b91c1c;
+    }
+
+    .danger-zone p {
+        margin: 0 0 1rem;
+        color: #9f1239;
+        font-size: 0.9rem;
     }
 
     .form-card {

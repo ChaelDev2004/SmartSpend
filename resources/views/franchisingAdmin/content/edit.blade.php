@@ -20,10 +20,23 @@
 @endsection
 
 @section('header-actions')
-    <a href="{{ route('franchisingAdmin.content.index') }}" class="inline-flex items-center px-4 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg transition-all">
-        <i class="fas fa-arrow-left mr-2"></i>
-        Back to Content
-    </a>
+    <div class="flex items-center gap-2">
+        <a href="{{ route('franchisingAdmin.content.index') }}" class="inline-flex items-center px-4 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg transition-all">
+            <i class="fas fa-arrow-left mr-2"></i>
+            Back to Content
+        </a>
+        <form action="{{ route('franchisingAdmin.content.destroy', $content) }}"
+              method="POST"
+              onsubmit="return confirm('Delete this content/ad permanently?');">
+            @csrf
+            @method('DELETE')
+            <button type="submit"
+                    class="inline-flex items-center px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-all">
+                <i class="fas fa-trash mr-2"></i>
+                Delete
+            </button>
+        </form>
+    </div>
 @endsection
 
 @section('content')
@@ -126,6 +139,26 @@
                 </div>
             </div>
         </form>
+    </div>
+
+    <div class="mt-6 bg-white rounded-xl shadow-md overflow-hidden border border-rose-100">
+        <div class="px-6 py-4 border-b border-rose-100 bg-rose-50">
+            <h3 class="text-lg font-bold text-rose-700">Danger zone</h3>
+            <p class="text-sm text-rose-600 mt-1">Deleting removes this content/ad permanently, including its attachment.</p>
+        </div>
+        <div class="p-6">
+            <form action="{{ route('franchisingAdmin.content.destroy', $content) }}"
+                  method="POST"
+                  onsubmit="return confirm('Delete this content/ad permanently?');">
+                @csrf
+                @method('DELETE')
+                <button type="submit"
+                        class="inline-flex items-center px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-all">
+                    <i class="fas fa-trash mr-2"></i>
+                    Delete content / ad
+                </button>
+            </form>
+        </div>
     </div>
 </div>
 

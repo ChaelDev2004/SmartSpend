@@ -191,6 +191,20 @@
                                         <i class="fas fa-times"></i>
                                     </button>
 
+                                    <!-- Delete Button -->
+                                    <form action="{{ route('franchisingAdmin.content.destroy', $content) }}"
+                                          method="POST"
+                                          class="inline"
+                                          onsubmit="return confirm('Delete this content/ad permanently?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="text-rose-600 hover:text-rose-900 p-1 rounded hover:bg-rose-50"
+                                                title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+
                                     <!-- Quick Actions Dropdown -->
                                     <div class="relative inline-block">
                                         <button type="button"
