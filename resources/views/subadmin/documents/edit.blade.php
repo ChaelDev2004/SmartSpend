@@ -190,7 +190,7 @@
                                                         required>
                                                     @php
                                                         $currentRoles = old('viewable_by', json_decode($document->viewable_by, true) ?? []);
-                                                        $allRoles = ['admin', 'super_admin', 'sub_admin', 'cbma_student', 'guest', 'working', 'non_working', 'franchising_admin', 'instructor_admin', 'all'];
+                                                        $allRoles = ['admin', 'dean', 'super_admin', 'sub_admin', 'cbma_student', 'guest', 'working', 'non_working', 'instructor_admin', 'all'];
                                                     @endphp
                                                     @foreach($allRoles as $role)
                                                         <option value="{{ $role }}"

@@ -18,6 +18,12 @@ class EventRegistrationService
      */
     public function apply(Event $event, array $details, UploadedFile $proof, ?User $user = null): EventRegistration
     {
+        if ($event->purpose === Event::PURPOSE_MOP && ! $event->showsPaymentTo($user)) {
+            throw ValidationException::withMessages([
+                'event' => 'Payment details for this event are not available for your account.',
+            ]);
+        }
+
         if (! $event->isPaid()) {
             throw ValidationException::withMessages([
                 'event' => 'This event does not require paid registration.',
@@ -94,10 +100,13 @@ class EventRegistrationService
                 'reject_reason' => null,
             ]);
 
-            return $existing->fresh();
+            $existing->refresh();
+            $this->notifySuperAdminsOfSubmission($existing);
+
+            return $existing;
         }
 
-        return EventRegistration::create([
+        $registration = EventRegistration::create([
             'event_id' => $event->id,
             'user_id' => $user?->id,
             'full_name' => $details['full_name'],
@@ -106,6 +115,25 @@ class EventRegistrationService
             'proof_path' => $proofPath,
             'amount' => $event->payment_amount,
             'status' => EventRegistration::STATUS_PENDING,
+        ]);
+
+        $this->notifySuperAdminsOfSubmission($registration);
+
+        return $registration;
+    }
+
+    protected function notifySuperAdminsOfSubmission(EventRegistration $registration): void
+    {
+        $registration->loadMissing('event');
+
+        NotificationService::notifySuperAdmins('mop_registration_pending', [
+            'title' => 'MOP registration to review',
+            'message' => $registration->full_name . ' submitted payment for "' . $registration->event->title . '".',
+            'icon' => 'ticket',
+            'color' => 'warning',
+            'link' => route('superadmin.events.members.show', $registration->event),
+            'action_url' => route('superadmin.events.members.show', $registration->event),
+            'action_text' => 'Review member',
         ]);
     }
 
@@ -196,6 +224,44 @@ class EventRegistrationService
                     'title' => 'Event Registration Rejected',
                     'message' => "Your registration for \"{$registration->event->title}\" was rejected."
                         . ($reason ? " Reason: {$reason}" : ''),
+                    'event_id' => $registration->event_id,
+                    'icon' => 'times-circle',
+                    'color' => 'danger',
+                ]);
+            }
+        }
+
+        return $registration->fresh();
+    }
+
+    public function remove(EventRegistration $registration, User $reviewer, ?string $reason = null): EventRegistration
+    {
+        $registration->loadMissing('event');
+
+        if ($registration->user_id && $registration->event) {
+            $registration->event->attendees()->detach($registration->user_id);
+        }
+
+        if ($registration->ticket_qr_path && \Illuminate\Support\Facades\File::exists(public_path($registration->ticket_qr_path))) {
+            \Illuminate\Support\Facades\File::delete(public_path($registration->ticket_qr_path));
+        }
+
+        $registration->update([
+            'status' => EventRegistration::STATUS_REJECTED,
+            'reviewed_by' => $reviewer->id,
+            'reviewed_at' => now(),
+            'reject_reason' => $reason ?: 'Removed from the event by Super Admin.',
+            'ticket_code' => null,
+            'ticket_qr_path' => null,
+        ]);
+
+        if ($registration->user_id) {
+            $user = User::find($registration->user_id);
+            if ($user) {
+                NotificationService::send($user, 'system_notification', [
+                    'title' => 'Removed from event',
+                    'message' => 'Your place in "' . $registration->event->title . '" was removed.'
+                        . ($registration->reject_reason ? ' ' . $registration->reject_reason : ''),
                     'event_id' => $registration->event_id,
                     'icon' => 'times-circle',
                     'color' => 'danger',

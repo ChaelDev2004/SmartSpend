@@ -79,7 +79,7 @@ class Register extends Component
 
         session()->flash('success', 'Account created successfully. Awaiting role assignment by an administrator.');
 
-        return redirect()->route('guest.dashboard');
+        return redirect()->route('nonWorking.dashboard');
     }
 
     public function render()

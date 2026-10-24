@@ -1,4 +1,4 @@
-@extends('layouts.franchising-admin')
+@extends('layouts.app-cms')
 
 @section('title', 'Edit Profile')
 @section('subtitle', 'Update your profile information')

@@ -24,9 +24,7 @@ class EventRegistrationController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::where('status', 'approved')
-            ->whereNull('cancelled_at')
-            ->latest();
+        $query = Event::visible()->latest();
 
         if ($request->get('filter') === 'upcoming') {
             $query->where('event_date', '>=', now());
@@ -61,9 +59,9 @@ class EventRegistrationController extends Controller
     {
         $event = $event instanceof Event
             ? $event
-            : Event::where('status', 'approved')->whereNull('cancelled_at')->findOrFail($event);
+            : Event::visible()->findOrFail($event);
 
-        if ($event->status !== 'approved' || $event->cancelled_at) {
+        if (! $event->isVisible()) {
             abort(404);
         }
 
@@ -76,7 +74,7 @@ class EventRegistrationController extends Controller
                 'registration' => $registration
                     ? new EventRegistrationResource($registration)
                     : null,
-                'paid_slots_remaining' => $event->isPaid() ? $event->paidSlotsRemaining() : null,
+                'paid_slots_remaining' => $event->showsPaymentTo(Auth::user()) ? $event->paidSlotsRemaining() : null,
             ],
         ]);
     }

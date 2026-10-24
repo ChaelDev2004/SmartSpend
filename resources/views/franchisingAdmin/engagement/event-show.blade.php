@@ -1,4 +1,4 @@
-@extends('layouts.franchising-admin')
+@extends('layouts.app-cms')
 
 @section('title', 'Event engagement · ' . $event->title)
 @section('icon', 'calendar-alt')

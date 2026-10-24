@@ -13,6 +13,11 @@ class EventRegistrationController extends Controller
 {
     public function apply(Request $request, Event $event, EventRegistrationService $service)
     {
+        $role = Auth::user()?->role;
+        if (in_array($role, ['guest', 'working', 'non_working'], true) && ! $event->isVisible()) {
+            abort(404, 'This event is not open for applications.');
+        }
+
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
             'email' => 'required|email|max:255',

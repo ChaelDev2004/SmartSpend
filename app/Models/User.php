@@ -22,15 +22,84 @@ class User extends Authenticatable
     // The roles available in the system
     const ROLES = [
         'admin',
+        'dean',
         'cbma_student',
         'instructor_admin',
         'super_admin',
         'guest',
         'working',
         'non_working',
-        'franchising_admin',
         'sub_admin',
     ];
+
+    /**
+     * Dean uses the same access as the admin account.
+     */
+    public static function adminEquivalentRoles(): array
+    {
+        return ['admin', 'dean'];
+    }
+
+    public static function platformAdminRoles(): array
+    {
+        return array_values(array_unique(array_merge(
+            ['super_admin'],
+            self::adminEquivalentRoles()
+        )));
+    }
+
+    /**
+     * Guest, working, and non-working accounts share the same member screens.
+     */
+    public static function memberRoles(): array
+    {
+        return ['guest', 'working', 'non_working'];
+    }
+
+    /**
+     * Document audiences shown on the shared member pages.
+     *
+     * @return array<int, string>
+     */
+    public static function memberDocumentRoles(): array
+    {
+        return array_values(array_unique(array_merge(['all'], self::memberRoles())));
+    }
+
+    public function isMemberAccount(): bool
+    {
+        return in_array($this->role, self::memberRoles(), true);
+    }
+
+    public static function equivalentRoles(?string $role): array
+    {
+        $role = trim((string) $role);
+
+        if ($role === '') {
+            return [];
+        }
+
+        if (in_array($role, self::adminEquivalentRoles(), true)) {
+            return self::adminEquivalentRoles();
+        }
+
+        if (in_array($role, self::memberRoles(), true)) {
+            return self::memberRoles();
+        }
+
+        return [$role];
+    }
+
+    public static function expandRoles(array $roles): array
+    {
+        $expanded = [];
+
+        foreach ($roles as $role) {
+            $expanded = array_merge($expanded, self::equivalentRoles(is_string($role) ? $role : (string) $role));
+        }
+
+        return array_values(array_unique(array_filter($expanded)));
+    }
 
     /**
      * Human-readable role label for UI (no underscores).
@@ -45,13 +114,13 @@ class User extends Authenticatable
 
         $labels = [
             'admin' => 'Administrator',
+            'dean' => 'Dean',
             'cbma_student' => 'CBMA Student',
-            'instructor_admin' => 'Instructor/Dean',
+            'instructor_admin' => 'Instructor',
             'super_admin' => 'Super Admin',
             'guest' => 'Guest',
             'working' => 'Working Student',
             'non_working' => 'Non-Working Student',
-            'franchising_admin' => 'Franchising Admin',
             'sub_admin' => 'Sub Admin',
         ];
 
@@ -132,7 +201,39 @@ class User extends Authenticatable
      */
     public function hasRole($role)
     {
-        return $this->role === $role;
+        if (is_array($role)) {
+            return $this->hasAnyRole($role);
+        }
+
+        return in_array($this->role, self::equivalentRoles($role), true);
+    }
+
+    public function hasAnyRole(array $roles): bool
+    {
+        return in_array($this->role, self::expandRoles($roles), true);
+    }
+
+    public function isDean(): bool
+    {
+        return $this->role === 'dean';
+    }
+
+    public function isAdminAccount(): bool
+    {
+        return in_array($this->role, self::adminEquivalentRoles(), true);
+    }
+
+    public function dashboardRouteName(): string
+    {
+        return match ($this->role) {
+            'guest', 'working', 'non_working' => 'nonWorking.dashboard',
+            'instructor_admin' => 'instructor.dashboard',
+            'cbma_student' => 'student.dashboard',
+            'sub_admin' => 'subadmin.franchise.dashboard',
+            'super_admin' => 'dashboard',
+            'admin', 'dean' => 'admin.dashboard',
+            default => 'guest.dashboard',
+        };
     }
     public function isGuest(): bool
 {
@@ -254,13 +355,6 @@ public function submissions()
         return $query->where('role', 'working');
     }
 
-    /**
-     * Scope for franchising admin users
-     */
-    public function scopeFranchisingAdmin($query)
-    {
-        return $query->where('role', 'franchising_admin');
-    }
        public function profile(): HasOne
     {
         return $this->hasOne(Profile::class);
@@ -283,6 +377,19 @@ public function hasApprovedFranchiseApplication()
     return $this->franchiseApplications()
         ->where('status', 'approved')
 
+        ->exists();
+}
+
+public function franchiseApplyRequests()
+{
+    return $this->hasMany(FranchiseApplyRequest::class);
+}
+
+public function hasApprovedFranchiseApplyRequest(): bool
+{
+    return $this->franchiseApplyRequests()
+        ->where('status', 'approved')
+        ->whereHas('event', fn ($query) => $query->forApplicants())
         ->exists();
 }
  public function uploadedDocuments()
@@ -419,14 +526,9 @@ public function chatGroups()
 }
 
 //new Model
-  public function isAdmin()
+    public function isAdmin()
     {
-        return in_array($this->role, ['admin', 'super_admin', 'sub_admin', 'franchising_admin']);
-    }
-
-    public function isFranchisingAdmin()
-    {
-        return $this->role === 'franchising_admin';
+        return $this->hasAnyRole(['admin', 'super_admin', 'sub_admin']);
     }
 
     public function getAvatarUrlAttribute()

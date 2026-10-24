@@ -32,13 +32,6 @@ class ProfileController extends Controller
     {
         $user = Auth::user();
 
-        // Guests only browse content/events/docs — no profile management.
-        if (($user->role ?? null) === 'guest') {
-            return redirect()
-                ->route('guest.dashboard')
-                ->with('warning', 'Profile settings are unavailable for guest accounts.');
-        }
-
         // Super Admin uses the Soft UI profile page.
         if (($user->role ?? null) === 'super_admin') {
             return redirect()->route('profile');
@@ -67,12 +60,6 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         $user = Auth::user();
-
-        if (($user->role ?? null) === 'guest') {
-            return redirect()
-                ->route('guest.dashboard')
-                ->with('warning', 'Profile settings are unavailable for guest accounts.');
-        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -259,12 +246,9 @@ class ProfileController extends Controller
         return match ($user->role) {
             'super_admin' => 'layouts.account-app',
             'sub_admin' => 'layouts.sub-admin',
-            'franchising_admin' => 'layouts.franchising-admin',
             'instructor_admin' => 'layouts.instructor',
             'cbma_student' => 'layouts.student',
-            'working' => 'layouts.working',
-            'non_working' => 'layouts.nonworking',
-            'guest' => 'layouts.account-app',
+            'guest', 'working', 'non_working' => 'layouts.nonworking',
             default => 'layouts.account-app',
         };
     }

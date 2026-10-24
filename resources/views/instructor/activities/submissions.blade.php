@@ -5,7 +5,7 @@
 
 @section('content')
 @php
-    $maxPoints = $activity->points ?? 100;
+    $maxPoints = $activity->maxPoints();
     $pendingCount = $pendingStudents->count();
     $statusMeta = [
         'graded' => ['label' => 'Graded', 'tone' => 'ok'],

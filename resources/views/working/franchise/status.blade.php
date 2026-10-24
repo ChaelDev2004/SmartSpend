@@ -1,4 +1,4 @@
-@extends('layouts.working')
+@extends($layout ?? 'layouts.nonworking')
 
 @section('title', 'Franchise Application Status')
 @section('page-title', 'Franchise Application Status')
@@ -267,11 +267,19 @@
     }
 </style>
 
-@if($applications->count() > 0)
+@if(($postedEvents ?? collect())->isEmpty())
+    <div class="wfs-empty fade-in">
+        <div class="wfs-empty-icon"><i class="fas fa-lock" aria-hidden="true"></i></div>
+        <h3>Applications are closed</h3>
+        <p>You can view this page and apply only after Super Admin posts an event.</p>
+    </div>
+@elseif($applications->count() > 0)
     <div class="wfs-layout fade-in">
 
         <!-- Main column -->
         <div class="wfs-stack">
+
+            @include('working.franchise._posted-events')
 
             <!-- Latest Application Status -->
             <section class="wfs-card">
@@ -305,8 +313,8 @@
                                 <span>
                                     <strong>Congratulations!</strong> Your franchise application has been approved.
                                     <span class="wfs-alert-action d-block">
-                                        <a href="{{ route('franchisingAdmin.dashboard') }}" class="btn btn-primary">
-                                            Go to Franchising Dashboard
+                                        <a href="{{ route($franchiseRoutes['home']) }}" class="btn btn-primary">
+                                            Back to Dashboard
                                         </a>
                                     </span>
                                 </span>
@@ -382,7 +390,7 @@
 
                 @if($latestApplication->isPending())
                 <div class="wfs-card-foot">
-                    <form action="{{ route('working.franchise.cancel', $latestApplication) }}" method="POST"
+                    <form action="{{ route($franchiseRoutes['cancel'], $latestApplication) }}" method="POST"
                           onsubmit="return confirm('Are you sure you want to cancel this application?')">
                         @csrf
                         @method('DELETE')
@@ -498,7 +506,7 @@
                         <li><i class="fas fa-envelope" aria-hidden="true"></i> franchise@example.com</li>
                         <li><i class="fas fa-clock" aria-hidden="true"></i> Mon-Fri, 9AM-6PM</li>
                     </ul>
-                    <a href="{{ route('working.dashboard') }}" class="btn btn-outline wfs-btn-block">
+                    <a href="{{ route($franchiseRoutes['home']) }}" class="btn btn-outline wfs-btn-block">
                         <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Dashboard
                     </a>
                 </div>
@@ -506,13 +514,16 @@
         </div>
     </div>
 @else
+    @include('working.franchise._posted-events')
     <div class="wfs-empty fade-in">
         <div class="wfs-empty-icon"><i class="fas fa-file-alt" aria-hidden="true"></i></div>
         <h3>No Franchise Applications Found</h3>
-        <p>You haven't submitted any franchise applications yet.</p>
-        <a href="{{ route('working.franchise.apply') }}" class="btn btn-primary">
-            <i class="fas fa-plus" aria-hidden="true"></i> Apply for Franchise
-        </a>
+        <p>Request to apply on a posted event. The form opens after Super Admin approves that request.</p>
+        @if($canApply ?? false)
+            <a href="{{ route($franchiseRoutes['apply']) }}" class="btn btn-primary">
+                <i class="fas fa-plus" aria-hidden="true"></i> Apply for Franchise
+            </a>
+        @endif
     </div>
 @endif
 @endsection

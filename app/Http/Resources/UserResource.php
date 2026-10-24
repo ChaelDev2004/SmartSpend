@@ -111,12 +111,12 @@ class UserResource extends JsonResource
     {
         $roles = [
             'admin' => 'Administrator',
+            'dean' => 'Dean',
             'subadmin' => 'Sub Administrator',
-            'franchising_admin' => 'Franchising Admin',
             'working' => 'Working User',
             'non_working' => 'Non-Working Student',
             'cbma_student' => 'CBMA Student',
-            'instructor_admin' => 'Instructor Admin',
+            'instructor_admin' => 'Instructor',
         ];
 
         return $roles[$this->role] ?? ucfirst($this->role);
@@ -143,21 +143,18 @@ class UserResource extends JsonResource
                 'view_analytics' => true,
                 'manage_settings' => true,
             ],
+            'dean' => [
+                'manage_users' => true,
+                'manage_ads' => true,
+                'manage_events' => true,
+                'manage_franchise' => true,
+                'view_analytics' => true,
+                'manage_settings' => true,
+            ],
             'subadmin' => [
                 'manage_ads' => true,
                 'manage_events' => true,
                 'approve_content' => true,
-                'view_reports' => true,
-            ],
-            'franchising_admin' => [
-                'manage_franchise' => true,
-                'view_franchise_applications' => true,
-                'approve_franchise' => true,
-                'view_franchise_reports' => true,
-                'manage_ads' => true,
-                'manage_content' => true,
-                'approve_content' => true,
-                'manage_events' => true,
                 'view_reports' => true,
             ],
             'instructor_admin' => [

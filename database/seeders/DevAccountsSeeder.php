@@ -27,6 +27,11 @@ class DevAccountsSeeder extends Seeder
                 'role' => 'admin',
             ],
             [
+                'name' => 'Dean Dev',
+                'email' => 'dean@dev.test',
+                'role' => 'dean',
+            ],
+            [
                 'name' => 'Sub Admin Dev',
                 'email' => 'subadmin@dev.test',
                 'role' => 'sub_admin',
@@ -51,11 +56,6 @@ class DevAccountsSeeder extends Seeder
                 'name' => 'Non Working Dev',
                 'email' => 'nonworking@dev.test',
                 'role' => 'non_working',
-            ],
-            [
-                'name' => 'Franchising Admin Dev',
-                'email' => 'franchise@dev.test',
-                'role' => 'franchising_admin',
             ],
             [
                 'name' => 'Guest Dev',

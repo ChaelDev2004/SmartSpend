@@ -7,6 +7,7 @@ use App\Models\Content;
 use App\Models\Event;
 use App\Models\User;
 use App\Models\FranchiseApplication;
+use App\Models\FranchiseApplyRequest;
 use App\Models\Category;
 use App\Models\Faq;
 use Illuminate\Http\Request;
@@ -39,17 +40,8 @@ class WorkingApiController extends Controller
     {
         $user = Auth::user();
 
-        // Check if user has approved franchise application
-        if ($user->hasApprovedFranchiseApplication()) {
-            return response()->json([
-                'success' => true,
-                'redirect' => route('franchisingAdmin.dashboard'),
-                'message' => 'Welcome to Franchising Admin Dashboard!'
-            ]);
-        }
-
         // Get upcoming events
-        $upcomingEvents = Event::where('status', 'approved')
+        $upcomingEvents = Event::visible()
             ->latest('event_date')
             ->take(5)
             ->get();
@@ -69,7 +61,7 @@ class WorkingApiController extends Controller
         // Get statistics
         $stats = [
             'total_ads' => Content::where('status', 'approved')->count(),
-            'total_events' => Event::where('status', 'approved')->count(),
+            'total_events' => Event::visible()->count(),
             'total_users' => User::count(),
             'new_this_week' => Content::where('status', 'approved')
                 ->where('created_at', '>=', now()->subWeek())
@@ -207,7 +199,7 @@ class WorkingApiController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::where('status', 'approved')->latest();
+        $query = Event::visible()->latest();
 
         // Filter upcoming/past (compare by calendar date so same-day events stay visible)
         if ($request->has('filter')) {
@@ -249,7 +241,7 @@ class WorkingApiController extends Controller
      */
     public function showEvent($id)
     {
-        $event = Event::where('status', 'approved')->findOrFail($id);
+        $event = Event::visible()->findOrFail($id);
 
         $canAttend = $this->canUserAttendEvent(Auth::user(), $event);
         $isRegistered = $event->attendees()->where('user_id', Auth::id())->exists();
@@ -268,8 +260,8 @@ class WorkingApiController extends Controller
                 'event' => new EventResource($event),
                 'can_attend' => $canAttend,
                 'is_registered' => $isRegistered || ($paidRegistration && $paidRegistration->isApproved()),
-                'requires_payment' => $event->isPaid(),
-                'paid_slots_remaining' => $event->isPaid() ? $event->paidSlotsRemaining() : null,
+                'requires_payment' => $event->showsPaymentTo(Auth::user()),
+                'paid_slots_remaining' => $event->showsPaymentTo(Auth::user()) ? $event->paidSlotsRemaining() : null,
                 'registration' => $paidRegistration
                     ? new EventRegistrationResource($paidRegistration)
                     : null,
@@ -286,6 +278,13 @@ class WorkingApiController extends Controller
     {
         $event = Event::findOrFail($id);
         $user = Auth::user();
+
+        if ($event->purpose === Event::PURPOSE_MOP && ! $event->showsPaymentTo($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Payment details for this event are not available for your account.',
+            ], 403);
+        }
 
         if ($event->isPaid()) {
             return response()->json([
@@ -360,16 +359,16 @@ class WorkingApiController extends Controller
         $pastRegistrations = collect();
 
         try {
-            $upcomingRegistrations = Event::where('status', 'approved')
-                ->where('event_date', '>=', now())
+            $upcomingRegistrations = Event::visible()
+                ->whereDate('event_date', '>=', now()->toDateString())
                 ->whereHas('attendees', function($query) use ($user) {
                     $query->where('user_id', $user->id);
                 })
                 ->orderBy('event_date', 'asc')
                 ->get();
 
-            $pastRegistrations = Event::where('status', 'approved')
-                ->where('event_date', '<', now())
+            $pastRegistrations = Event::visible()
+                ->whereDate('event_date', '<', now()->toDateString())
                 ->whereHas('attendees', function($query) use ($user) {
                     $query->where('user_id', $user->id);
                 })
@@ -662,6 +661,20 @@ class WorkingApiController extends Controller
     {
         $user = Auth::user();
 
+        if (! Event::forApplicants()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Franchise applications open after Super Admin posts an event.'
+            ], 403);
+        }
+
+        if (! $user->hasApprovedFranchiseApplyRequest()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Super Admin must approve your apply request before you can submit the application.'
+            ], 403);
+        }
+
         if ($user->hasPendingFranchiseApplication()) {
             return response()->json([
                 'success' => false,
@@ -762,6 +775,58 @@ class WorkingApiController extends Controller
         ]);
     }
 
+    public function requestFranchiseApply(Event $event)
+    {
+        $user = Auth::user();
+
+        if (! $event->isForApplicants()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'That event is not open for apply requests.',
+            ], 404);
+        }
+
+        $existing = FranchiseApplyRequest::where('user_id', $user->id)
+            ->where('event_id', $event->id)
+            ->first();
+
+        if ($existing?->isApproved()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Your apply request is already approved.',
+                'data' => ['status' => 'approved'],
+            ]);
+        }
+
+        if ($existing && $existing->status === 'pending') {
+            return response()->json([
+                'success' => true,
+                'message' => 'Your apply request is already waiting for Super Admin.',
+                'data' => ['status' => 'pending'],
+            ]);
+        }
+
+        FranchiseApplyRequest::updateOrCreate(
+            ['user_id' => $user->id, 'event_id' => $event->id],
+            ['status' => 'pending', 'reviewed_by' => null, 'reviewed_at' => null, 'admin_notes' => null]
+        );
+
+        NotificationService::notifySuperAdmins('apply_request_pending', [
+            'title' => 'New apply request',
+            'message' => $user->name . ' requested to apply for "' . $event->title . '".',
+            'icon' => 'store',
+            'color' => 'info',
+            'link' => route('superadmin.franchise.requests'),
+            'action_url' => route('superadmin.franchise.requests'),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Apply request sent. You can submit the application after Super Admin approves it.',
+            'data' => ['status' => 'pending'],
+        ]);
+    }
+
     /**
      * GET /api/working/franchise/status
      * Get franchise application status
@@ -775,25 +840,32 @@ class WorkingApiController extends Controller
             ->get();
 
         $latestApplication = $applications->first();
-
-        if ($latestApplication && $latestApplication->isApproved()) {
-            return response()->json([
-                'success' => true,
-                'redirect' => route('franchisingAdmin.dashboard'),
-                'message' => 'Welcome to Franchising Admin Dashboard!',
-                'data' => [
-                    'applications' => FranchiseApplicationResource::collection($applications),
-                    'latest_application' => new FranchiseApplicationResource($latestApplication)
-                ]
-            ]);
-        }
+        $postedEvents = Event::forApplicants()->latest('event_date')->get(['id', 'title', 'event_date', 'location', 'purpose']);
+        $requests = $user->franchiseApplyRequests()->get()->keyBy('event_id');
+        $applicationsOpen = $postedEvents->isNotEmpty();
 
         return response()->json([
             'success' => true,
             'data' => [
-                'applications' => FranchiseApplicationResource::collection($applications),
-                'latest_application' => $latestApplication ? new FranchiseApplicationResource($latestApplication) : null,
-                'can_apply' => !$latestApplication || !$latestApplication->isPending()
+                'applications' => $applicationsOpen
+                    ? FranchiseApplicationResource::collection($applications)
+                    : [],
+                'latest_application' => $applicationsOpen && $latestApplication
+                    ? new FranchiseApplicationResource($latestApplication)
+                    : null,
+                'posted_events' => $postedEvents->map(function ($event) use ($requests) {
+                    return [
+                        'id' => $event->id,
+                        'title' => $event->title,
+                        'event_date' => $event->event_date,
+                        'location' => $event->location,
+                        'apply_request_status' => $requests->get($event->id)?->status,
+                    ];
+                })->values(),
+                'can_apply' => $user->hasApprovedFranchiseApplyRequest() && (
+                    ! $latestApplication
+                    || (! $latestApplication->isPending() && ! $latestApplication->isApproved())
+                ),
             ]
         ]);
     }

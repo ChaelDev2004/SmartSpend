@@ -10,7 +10,7 @@ class AppDownloadController extends Controller
     public function __invoke(): Response
     {
         if (! AndroidApp::isAvailable()) {
-            if (auth()->check() && in_array(auth()->user()->role, ['super_admin', 'admin'], true)) {
+            if (auth()->check() && auth()->user()->hasAnyRole(['super_admin', 'admin'])) {
                 return redirect()
                     ->route('superadmin.android-app')
                     ->with('error', 'Publish an APK first. Visitors download it from the landing page — no Play Store listing is needed.');

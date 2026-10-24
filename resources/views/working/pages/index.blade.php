@@ -12,9 +12,11 @@
 @section('page-description', 'Advertisers, publishers, content and events — everything ' . config('app.name', 'SmartSpend') . ' offers, in one place.')
 
 @section('page-actions')
+    @if($franchiseOpen ?? false)
     <a href="{{ route('working.franchise.apply') }}" class="btn btn-primary">
         <i class="fas fa-rocket" aria-hidden="true"></i> Start
     </a>
+    @endif
 @endsection
 
 @section('content')
@@ -1414,9 +1416,11 @@
     <section class="wpi-cta wpi-reveal" aria-labelledby="wpi-cta-title">
         <h3 class="wpi-cta-title" id="wpi-cta-title">Ready to get started?</h3>
         <p class="wpi-cta-text">Join thousands of advertisers and publishers today.</p>
+        @if($franchiseOpen ?? false)
         <a href="{{ route('working.franchise.apply') }}" class="wpi-hero-cta">
             <i class="fas fa-rocket" aria-hidden="true"></i> Start now
         </a>
+        @endif
         <div class="wpi-cta-links">
             <a href="#">Privacy Policy</a>
             <a href="#">Terms of Service</a>

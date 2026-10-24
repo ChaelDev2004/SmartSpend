@@ -75,23 +75,7 @@ class Login extends Component
             return redirect()->to(url('/student/join/qr/' . strtoupper((string) $pendingJoin)));
         }
 
-        return redirect()->intended($this->redirectForRole($user->role));
-    }
-
-    protected function redirectForRole(?string $role): string
-    {
-        return match ($role) {
-            'guest' => route('guest.dashboard'),
-            'instructor_admin' => route('instructor.dashboard'),
-            'cbma_student' => route('student.dashboard'),
-            'sub_admin' => route('subadmin.franchise.dashboard'),
-            'franchising_admin' => route('franchisingAdmin.dashboard'),
-            'working' => route('working.dashboard'),
-            'non_working' => route('nonWorking.dashboard'),
-            'super_admin' => route('dashboard'),
-            'admin' => route('admin.dashboard'),
-            default => route('guest.dashboard'),
-        };
+        return redirect()->intended(route($user->dashboardRouteName()));
     }
 
     public function render()

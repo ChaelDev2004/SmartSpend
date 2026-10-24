@@ -307,7 +307,7 @@
 
             @include('partials.event-payment-info', ['event' => $event])
 
-            @if($event->isPaid() && $isUpcoming && $isApproved && $event->paidSlotsRemaining() > 0 && empty($paidRegistration))
+            @if($event->showsPaymentTo(auth()->user()) && $isUpcoming && $isApproved && $event->paidSlotsRemaining() > 0 && empty($paidRegistration))
                 @include('partials.event-apply-form', [
                     'event' => $event,
                     'applyRoute' => route('working.events.apply', $event),
@@ -390,7 +390,7 @@
         <div class="wes-panel" id="register">
             <div class="wes-panel-head"><h6>Registration</h6></div>
             <div class="wes-panel-body">
-                @if($event->isPaid())
+                @if($event->showsPaymentTo(auth()->user()))
                     @if(!empty($paidRegistration) && $paidRegistration->isApproved())
                         @include('partials.event-ticket-card', [
                             'registration' => $paidRegistration,

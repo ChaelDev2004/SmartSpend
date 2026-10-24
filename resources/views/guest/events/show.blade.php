@@ -47,7 +47,7 @@
         @include('partials.event-payment-info', ['event' => $event])
 
         @php $paidRegistration = $paidRegistration ?? null; @endphp
-        @if($event->isPaid())
+        @if($event->showsPaymentTo(auth()->user()))
             <section>
                 <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Avail this event</h2>
                 @if($paidRegistration && $paidRegistration->isApproved())

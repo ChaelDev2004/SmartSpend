@@ -223,6 +223,155 @@
   </a>
 </li>
 
+@if(auth()->user()?->role === 'super_admin')
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.events.create') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('superadmin.events.create') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.events.create') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-calendar-plus text-sm {{ request()->routeIs('superadmin.events.create') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Create Event</span>
+  </a>
+</li>
+<li class="mt-0.5 w-full">
+  <a
+    class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
+    {{ request()->routeIs('superadmin.events.post') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('superadmin.events.post') }}">
+    <div
+      class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl
+      {{ request()->routeIs('superadmin.events.post') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-bullhorn text-sm {{ request()->routeIs('superadmin.events.post') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">
+      Post Events
+    </span>
+  </a>
+</li>
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.events.members*') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('superadmin.events.members') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.events.members*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-ticket text-sm {{ request()->routeIs('superadmin.events.members*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Event Members</span>
+  </a>
+</li>
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors dark-mode:hover:bg-gray-800 dark-mode:text-gray-400"
+    href="{{ route('superadmin.franchise.requests') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white shadow-soft-2xl dark-mode:bg-gray-700">
+      <i class="fa-solid fa-store text-sm text-dark dark-mode:text-gray-300" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Apply Requests</span>
+  </a>
+</li>
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.content.create') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('superadmin.content.create') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.content.create') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-file-circle-plus text-sm {{ request()->routeIs('superadmin.content.create') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Create Content</span>
+  </a>
+</li>
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors dark-mode:hover:bg-gray-800 dark-mode:text-gray-400"
+    href="{{ route('superadmin.content.pending') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white shadow-soft-2xl dark-mode:bg-gray-700">
+      <i class="fa-solid fa-file-circle-check text-sm text-dark dark-mode:text-gray-300" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Pending Content</span>
+  </a>
+</li>
+@endif
+
+@if(auth()->user()?->role === 'dean')
+{{-- Academics only (dean). Hidden from admin and super admin. --}}
+<li class="w-full mt-4">
+  <h6 class="{{ (Request::is('rtl') ? 'pr-6 mr-2' : 'pl-6 ml-2') }} font-bold leading-tight uppercase text-size-xs opacity-60 dark-mode:text-gray-500">
+    Academics
+  </h6>
+</li>
+
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
+    {{ request()->routeIs('franchisingAdmin.content.index', 'franchising.content.index') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('franchisingAdmin.content.index') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchisingAdmin.content.index', 'franchising.content.index') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-file-lines text-sm {{ request()->routeIs('franchisingAdmin.content.index', 'franchising.content.index') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
+    </div>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content</span>
+  </a>
+</li>
+
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
+    {{ request()->routeIs('franchisingAdmin.content.create', 'franchising.content.create') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('franchisingAdmin.content.create') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchisingAdmin.content.create', 'franchising.content.create') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-plus text-sm {{ request()->routeIs('franchisingAdmin.content.create', 'franchising.content.create') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
+    </div>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Create Content</span>
+  </a>
+</li>
+
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
+    {{ request()->routeIs('franchisingAdmin.pending', 'franchising.content.pending') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('franchisingAdmin.pending') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchisingAdmin.pending', 'franchising.content.pending') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-clock text-sm {{ request()->routeIs('franchisingAdmin.pending', 'franchising.content.pending') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
+    </div>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Pending Approval</span>
+  </a>
+</li>
+
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
+    {{ request()->routeIs('franchisingAdmin.events.index') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('franchisingAdmin.events.index') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchisingAdmin.events.index') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-calendar-days text-sm {{ request()->routeIs('franchisingAdmin.events.index') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
+    </div>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Events</span>
+  </a>
+</li>
+
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
+    {{ request()->routeIs('franchisingAdmin.events.create') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('franchisingAdmin.events.create') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchisingAdmin.events.create') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-calendar-plus text-sm {{ request()->routeIs('franchisingAdmin.events.create') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
+    </div>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Create Event</span>
+  </a>
+</li>
+
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
+    {{ request()->routeIs('franchising.engagement.*') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('franchising.engagement.index') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchising.engagement.*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-heart text-sm {{ request()->routeIs('franchising.engagement.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
+    </div>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Engagement</span>
+  </a>
+</li>
+
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
+    {{ request()->routeIs('franchisingAdmin.reports') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('franchisingAdmin.reports') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchisingAdmin.reports') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-chart-column text-sm {{ request()->routeIs('franchisingAdmin.reports') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
+    </div>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Reports</span>
+  </a>
+</li>
+@endif
+
         {{-- <li class="w-full mt-4">
           <h6
             class="{{ (Request::is('rtl') ? 'pr-6 mr-2' : 'pl-6 ml-2') }} font-bold leading-tight uppercase text-size-xs opacity-60 dark-mode:text-gray-500">

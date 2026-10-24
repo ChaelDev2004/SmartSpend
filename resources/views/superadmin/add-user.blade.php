@@ -221,7 +221,9 @@
 <script>
 const roleStyles = {
     'super_admin':      { bg: '#FAEEDA', color: '#854F0B', label: 'Super Admin' },
-    'instructor_admin': { bg: '#E6F1FB', color: '#185FA5', label: 'Instructor Admin' },
+    'admin':            { bg: '#FCEBEB', color: '#A32D2D', label: 'Administrator' },
+    'dean':             { bg: '#FAEEDA', color: '#854F0B', label: 'Dean' },
+    'instructor_admin': { bg: '#E6F1FB', color: '#185FA5', label: 'Instructor' },
     'cbma_student':     { bg: '#E1F5EE', color: '#0F6E56', label: 'CBMA Student' },
 };
 

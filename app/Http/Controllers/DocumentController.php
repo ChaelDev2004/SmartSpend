@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
+use App\Models\User;
 use App\Models\DocumentView;
 use App\Models\DocumentDownload;
 use Illuminate\Http\Request;
@@ -26,6 +27,60 @@ class DocumentController extends Controller
     }
 
     /**
+     * Roles used to filter the document library.
+     * Signed-in member accounts share one list.
+     *
+     * @return array<int, string>
+     */
+    private function rolesForDocumentFilter(): array
+    {
+        $role = $this->getUserRole();
+
+        if (Auth::check() && in_array($role, User::memberRoles(), true)) {
+            return User::memberRoles();
+        }
+
+        return $role !== '' ? [$role] : [];
+    }
+
+    private function constrainViewable($query): void
+    {
+        $roles = $this->rolesForDocumentFilter();
+
+        $query->where(function ($q) use ($roles) {
+            $q->where(function ($subQ) {
+                $subQ->where('viewable_by', 'LIKE', '%"all"%')
+                    ->orWhere('viewable_by', 'LIKE', '%all%')
+                    ->orWhere('viewable_by', 'LIKE', '%\["all"%')
+                    ->orWhere('viewable_by', 'LIKE', '%\"all\"%');
+            });
+
+            foreach ($roles as $role) {
+                if ($role === '' || $role === 'all') {
+                    continue;
+                }
+
+                $q->orWhere(function ($subQ) use ($role) {
+                    $subQ->where('viewable_by', 'LIKE', '%"' . $role . '"%')
+                        ->orWhere('viewable_by', 'LIKE', '%' . $role . '%')
+                        ->orWhere('viewable_by', 'LIKE', '%\"' . $role . '\"%');
+                });
+            }
+        });
+    }
+
+    private function constrainViewableJson($query): void
+    {
+        $roles = array_values(array_unique(array_merge(['all'], $this->rolesForDocumentFilter())));
+
+        $query->where(function ($q) use ($roles) {
+            foreach ($roles as $role) {
+                $q->orWhereJsonContains('viewable_by', $role);
+            }
+        });
+    }
+
+    /**
      * Check if user can access document
      */
     private function canAccessDocument(Document $document, $userRole = null)
@@ -33,7 +88,7 @@ class DocumentController extends Controller
         $userRole = $userRole ?? $this->getUserRole();
 
         // Allow super_admin and admin to view all documents
-        if (in_array($userRole, ['super_admin', 'admin'])) {
+        if (in_array($userRole, User::platformAdminRoles())) {
             return true;
         }
 
@@ -47,7 +102,16 @@ class DocumentController extends Controller
             return false;
         }
 
-        // Check if user's role is in viewable_by list
+        if (!Auth::check()) {
+            $viewableBy = $document->viewable_by;
+            if (is_string($viewableBy)) {
+                $viewableBy = json_decode($viewableBy, true);
+            }
+
+            return is_array($viewableBy)
+                && (in_array('all', $viewableBy, true) || in_array('guest', $viewableBy, true));
+        }
+
         return $document->isViewableBy($userRole);
     }
 
@@ -60,39 +124,18 @@ class DocumentController extends Controller
 
     \Log::info("=== DEBUG: Document Index ===");
     \Log::info("User Role: " . $userRole);
-    \Log::info("Is Admin?: " . (in_array($userRole, ['super_admin', 'admin']) ? 'Yes' : 'No'));
+    \Log::info("Is Admin?: " . (in_array($userRole, User::platformAdminRoles()) ? 'Yes' : 'No'));
 
     $query = Document::query();
 
     // For regular users, only show published documents they can view
-    if (!in_array($userRole, ['super_admin', 'admin'])) {
+    if (!in_array($userRole, User::platformAdminRoles())) {
         $query->where('is_published', true);
         \Log::info("Applied published filter");
     }
 
-    // FIXED: Handle double-encoded JSON strings
-    if (!in_array($userRole, ['super_admin', 'admin'])) {
-        $query->where(function($q) use ($userRole) {
-            // Method 1: Try to decode the JSON string first
-            // Since it's double-encoded, we need to check both formats
-
-            // Check for "all" in various formats
-            $q->where(function($subQ) {
-                $subQ->where('viewable_by', 'LIKE', '%"all"%')
-                     ->orWhere('viewable_by', 'LIKE', '%all%')
-                     ->orWhere('viewable_by', 'LIKE', '%\["all"%')  // ["all
-                     ->orWhere('viewable_by', 'LIKE', '%\"all\"%'); // \"all\"
-            });
-
-            // Also check for the user's role
-            if ($userRole && $userRole !== 'all') {
-                $q->orWhere(function($subQ) use ($userRole) {
-                    $subQ->where('viewable_by', 'LIKE', '%"' . $userRole . '"%')
-                         ->orWhere('viewable_by', 'LIKE', '%' . $userRole . '%')
-                         ->orWhere('viewable_by', 'LIKE', '%\"' . $userRole . '\"%');
-                });
-            }
-        });
+    if (!in_array($userRole, User::platformAdminRoles())) {
+        $this->constrainViewable($query);
         \Log::info("Applied viewable_by filter for role: " . $userRole);
     }
 
@@ -163,20 +206,9 @@ class DocumentController extends Controller
     foreach ($categories as $category) {
         $countQuery = Document::where('category', $category);
 
-        if (!in_array($userRole, ['super_admin', 'admin'])) {
-            $countQuery->where('is_published', true)
-                ->where(function($q) use ($userRole) {
-                    $q->where('viewable_by', 'LIKE', '%"all"%')
-                      ->orWhere('viewable_by', 'LIKE', '%all%')
-                      ->orWhere('viewable_by', 'LIKE', '%\["all"%')
-                      ->orWhere('viewable_by', 'LIKE', '%\"all\"%');
-
-                    if ($userRole && $userRole !== 'all') {
-                        $q->orWhere('viewable_by', 'LIKE', '%"' . $userRole . '"%')
-                          ->orWhere('viewable_by', 'LIKE', '%' . $userRole . '%')
-                          ->orWhere('viewable_by', 'LIKE', '%\"' . $userRole . '\"%');
-                    }
-                });
+        if (!in_array($userRole, User::platformAdminRoles())) {
+            $countQuery->where('is_published', true);
+            $this->constrainViewable($countQuery);
         }
 
         $categoryCounts[$category] = $countQuery->count();
@@ -190,20 +222,9 @@ class DocumentController extends Controller
     // Featured documents
     $featuredQuery = Document::query();
 
-    if (!in_array($userRole, ['super_admin', 'admin'])) {
-        $featuredQuery->where('is_published', true)
-            ->where(function($q) use ($userRole) {
-                $q->where('viewable_by', 'LIKE', '%"all"%')
-                  ->orWhere('viewable_by', 'LIKE', '%all%')
-                  ->orWhere('viewable_by', 'LIKE', '%\["all"%')
-                  ->orWhere('viewable_by', 'LIKE', '%\"all\"%');
-
-                if ($userRole && $userRole !== 'all') {
-                    $q->orWhere('viewable_by', 'LIKE', '%"' . $userRole . '"%')
-                      ->orWhere('viewable_by', 'LIKE', '%' . $userRole . '%')
-                      ->orWhere('viewable_by', 'LIKE', '%\"' . $userRole . '\"%');
-                }
-            });
+    if (!in_array($userRole, User::platformAdminRoles())) {
+        $featuredQuery->where('is_published', true);
+        $this->constrainViewable($featuredQuery);
     }
 
     $featuredDocuments = $featuredQuery->where('is_featured', true)
@@ -391,13 +412,10 @@ class DocumentController extends Controller
     {
         $query = Document::where('id', '!=', $document->id);
 
-        if (!in_array($userRole, ['super_admin', 'admin'])) {
-            $query->where('is_published', true)
-                  ->where(function($q) use ($userRole) {
-                      $q->whereJsonContains('viewable_by', 'all')
-                        ->orWhereJsonContains('viewable_by', $userRole);
-                  })
-                  ->where(function($q) {
+        if (!in_array($userRole, User::platformAdminRoles())) {
+            $query->where('is_published', true);
+            $this->constrainViewableJson($query);
+            $query->where(function($q) {
                       $q->whereNull('expires_at')
                         ->orWhere('expires_at', '>', now());
                   });
@@ -419,13 +437,10 @@ class DocumentController extends Controller
     {
         $query = Document::where('id', '!=', $document->id);
 
-        if (!in_array($userRole, ['super_admin', 'admin'])) {
-            $query->where('is_published', true)
-                  ->where(function($q) use ($userRole) {
-                      $q->whereJsonContains('viewable_by', 'all')
-                        ->orWhereJsonContains('viewable_by', $userRole);
-                  })
-                  ->where(function($q) {
+        if (!in_array($userRole, User::platformAdminRoles())) {
+            $query->where('is_published', true);
+            $this->constrainViewableJson($query);
+            $query->where(function($q) {
                       $q->whereNull('expires_at')
                         ->orWhere('expires_at', '>', now());
                   });
@@ -452,17 +467,15 @@ class DocumentController extends Controller
         $query = Document::query();
 
         // For regular users, only show published documents they can view
-        if (!in_array($userRole, ['super_admin', 'admin'])) {
+        if (!in_array($userRole, User::platformAdminRoles())) {
             $query->where('is_published', true);
         }
 
         // Filter documents viewable by user's role
-        if (!in_array($userRole, ['super_admin', 'admin'])) {
-            $query->where(function($q) use ($userRole) {
-                $q->whereJsonContains('viewable_by', 'all')
-                  ->orWhereJsonContains('viewable_by', $userRole);
-            })
-            ->where(function($q) {
+        if (!in_array($userRole, User::platformAdminRoles())) {
+            $query->where('is_published', true);
+            $this->constrainViewableJson($query);
+            $query->where(function($q) {
                 $q->whereNull('expires_at')
                   ->orWhere('expires_at', '>', now());
             });
@@ -495,7 +508,7 @@ class DocumentController extends Controller
     {
         // Check if user is admin
         $userRole = $this->getUserRole();
-        if (!in_array($userRole, ['super_admin', 'admin', 'sub_admin'])) {
+        if (!in_array($userRole, User::expandRoles(['super_admin', 'admin', 'sub_admin']))) {
             abort(403, 'Access denied. Admin privileges required.');
         }
 
@@ -630,7 +643,7 @@ class DocumentController extends Controller
         }
 
         $userRole = $this->getUserRole();
-        if (!in_array($userRole, ['super_admin', 'admin', 'sub_admin'])) {
+        if (!in_array($userRole, User::expandRoles(['super_admin', 'admin', 'sub_admin']))) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 

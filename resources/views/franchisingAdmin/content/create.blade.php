@@ -1,4 +1,4 @@
-@extends('layouts.franchising-admin')
+@extends('layouts.app-cms')
 
 @section('title', 'Create Content & Ad')
 @section('icon', 'plus-circle')

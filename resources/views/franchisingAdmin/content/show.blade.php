@@ -1,4 +1,4 @@
-@extends('layouts.franchising-admin')
+@extends('layouts.app-cms')
 
 @section('title', 'Review · ' . $content->title)
 @section('icon', 'file-alt')

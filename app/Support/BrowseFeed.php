@@ -64,9 +64,7 @@ class BrowseFeed
 
     protected static function events(int $limit): Collection
     {
-        return Event::query()
-            ->where('status', 'approved')
-            ->whereNull('cancelled_at')
+        return Event::visible()
             ->with('creator')
             ->withCount(['likes', 'comments'])
             ->latest('created_at')

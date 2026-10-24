@@ -44,14 +44,14 @@ class LoginController extends Controller
             return route('super-admin.dashboard');
         }
 
-        // Admin
-        if ($user->role === 'admin') {
+        // Admin / Dean (dean uses the admin dashboard)
+        if ($user->isAdminAccount()) {
             return route('admin.dashboard');
         }
 
-        // Guests (role not yet assigned)
-        if ($user->role === 'guest') {
-            return route('welcome'); // redirect to welcome page
+        // Guest, working, and non-working share one member dashboard
+        if (in_array($user->role, \App\Models\User::memberRoles(), true)) {
+            return route('nonWorking.dashboard');
         }
 
         // CBMA Students
@@ -64,23 +64,9 @@ class LoginController extends Controller
             return route('instructor.dashboard');
         }
 
-        // Franchising Admin
-        if ($user->role === 'franchising_admin') {
-            return route('franchise.dashboard');
-        }
-
         // Sub Admin
         if ($user->role === 'sub_admin') {
             return route('sub-admin.dashboard');
-        }
-
-        // Working / Non-working
-        if ($user->role === 'working') {
-            return route('working.dashboard');
-        }
-
-        if ($user->role === 'non_working') {
-            return route('non-working.dashboard');
         }
 
         // Default fallback

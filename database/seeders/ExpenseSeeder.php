@@ -18,7 +18,6 @@ class ExpenseSeeder extends Seeder
             'guest',
             'working',
             'non_working',
-            'franchising_admin',
         ];
 
         $sampleExpenses = [

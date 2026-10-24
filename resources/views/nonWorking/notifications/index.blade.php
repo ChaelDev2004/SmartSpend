@@ -1,24 +1,14 @@
 
 @extends('layouts.nonworking')
 
+@section('title', 'Notifications')
+@section('page-title', 'Notifications')
 
 @section('content')
-    <div class="d-flex gap-2">
-        @if($notifications->count() > 0)
-            <button type="button" class="btn btn-sm btn-outline-success" onclick="markAllAsRead()">
-                <i class="fas fa-check-double me-1"></i> Mark All as Read
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearAll()">
-                <i class="fas fa-trash-alt me-1"></i> Clear All
-            </button>
-        @endif
-
-
 <div class="notifications-container">
-    <!-- Filter Tabs -->
     <div class="card mb-4">
         <div class="card-body">
-            <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="nw-notify-toolbar">
                 <div class="btn-group" role="group">
                     <a href="{{ route('nonWorking.notifications.index', ['filter' => 'all']) }}"
                        class="btn btn-sm {{ request('filter', 'all') == 'all' ? 'btn-primary' : 'btn-outline-primary' }}">
@@ -37,9 +27,8 @@
                     </a>
                 </div>
 
-                <div class="ms-auto d-flex gap-2">
-                    <!-- Type Filter -->
-                    <select class="form-select form-select-sm" style="width: 150px;" onchange="filterByType(this.value)">
+                <div class="nw-notify-filters">
+                    <select class="form-select form-select-sm" onchange="filterByType(this.value)">
                         <option value="all">All Types</option>
                         @foreach($types as $type => $count)
                             <option value="{{ $type }}" {{ request('type') == $type ? 'selected' : '' }}>
@@ -49,7 +38,7 @@
                     </select>
 
                     <!-- Date Filter -->
-                    <select class="form-select form-select-sm" style="width: 130px;" onchange="filterByDate(this.value)">
+                    <select class="form-select form-select-sm" onchange="filterByDate(this.value)">
                         <option value="all">All Time</option>
                         <option value="today" {{ request('date') == 'today' ? 'selected' : '' }}>Today</option>
                         <option value="this_week" {{ request('date') == 'this_week' ? 'selected' : '' }}>This Week</option>
@@ -57,12 +46,22 @@
                     </select>
 
                     <!-- Sort -->
-                    <select class="form-select form-select-sm" style="width: 130px;" onchange="sortBy(this.value)">
+                    <select class="form-select form-select-sm" onchange="sortBy(this.value)">
                         <option value="latest" {{ request('sort', 'latest') == 'latest' ? 'selected' : '' }}>Latest First</option>
                         <option value="oldest" {{ request('sort') == 'oldest' ? 'selected' : '' }}>Oldest First</option>
                         <option value="unread_first" {{ request('sort') == 'unread_first' ? 'selected' : '' }}>Unread First</option>
-                    </select>
+                        </select>
                 </div>
+                @if($notifications->count() > 0)
+                    <div class="nw-notify-actions">
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="markAllAsRead()">
+                            <i class="fas fa-check-double me-1"></i> Mark all read
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearAll()">
+                            <i class="fas fa-trash-alt me-1"></i> Clear all
+                        </button>
+                    </div>
+                @endif
             </div>
         </div>
     </div>
@@ -225,20 +224,6 @@
                                     </div>
                                 </div>
 
-                                <!-- Additional details expandable -->
-                                @if(!empty($data))
-                                    <div class="notification-details collapse" id="details-{{ $notification->id }}">
-                                        <div class="card card-body bg-light mt-2 p-2">
-                                            <pre class="mb-0 small">{{ json_encode($data, JSON_PRETTY_PRINT) }}</pre>
-                                        </div>
-                                    </div>
-                                    <button class="btn btn-link btn-sm p-0 mt-1"
-                                            type="button"
-                                            data-bs-toggle="collapse"
-                                            data-bs-target="#details-{{ $notification->id }}">
-                                        <i class="fas fa-chevron-down"></i> View Details
-                                    </button>
-                                @endif
                             </div>
                         </div>
                     @endforeach
@@ -275,298 +260,233 @@
 </div>
 
 <style>
-    /* Notifications Container */
-    .notifications-container {
-        padding: 1rem 0;
+    .notifications-container { padding: 0; }
+
+    .nw-notify-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .75rem 1rem;
     }
 
-    /* Stat Cards */
+    .nw-notify-filters,
+    .nw-notify-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    .nw-notify-filters { margin-left: auto; }
+
+    .nw-notify-filters .form-select {
+        width: auto;
+        min-width: 9.5rem;
+    }
+
     .stat-card-sm {
         background: #fff;
-        border-radius: 12px;
-        padding: 1.25rem;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border-radius: 18px;
+        padding: 1rem 1.1rem;
         display: flex;
         align-items: center;
-        gap: 1rem;
-        transition: all 0.3s ease;
-        border: 1px solid rgba(0,0,0,0.05);
-    }
-
-    .stat-card-sm:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        gap: .85rem;
+        border: 1px solid rgba(14,124,107,.14);
+        box-shadow: 0 10px 28px rgba(16,32,24,.05);
     }
 
     .stat-icon {
-        width: 50px;
-        height: 50px;
+        width: 42px;
+        height: 42px;
         border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.5rem;
-        color: white;
+        font-size: 1.05rem;
+        flex-shrink: 0;
     }
 
+    .stat-icon.bg-primary { background: rgba(14,124,107,.12); color: #0e7c6b; }
+    .stat-icon.bg-warning { background: rgba(180,120,20,.12); color: #a16207; }
+    .stat-icon.bg-success { background: rgba(14,116,144,.12); color: #0e7490; }
+    .stat-icon.bg-info { background: rgba(14,124,107,.12); color: #0e7c6b; }
+
     .stat-details h3 {
-        font-size: 1.8rem;
-        font-weight: 700;
-        color: #1f2937;
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: #12332c;
         margin: 0;
-        line-height: 1.2;
+        line-height: 1.1;
+        letter-spacing: -.03em;
     }
 
     .stat-details p {
-        color: #6b7280;
-        font-size: 0.85rem;
-        margin: 0;
+        color: #6b7f79;
+        font-size: .72rem;
+        font-weight: 800;
+        margin: .15rem 0 0;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
+        letter-spacing: .06em;
     }
 
-    /* Notifications List */
-    .notifications-list {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-    }
+    .notifications-list { display: flex; flex-direction: column; gap: .75rem; }
 
     .notification-item {
+        display: flex;
+        align-items: flex-start;
+        gap: .9rem;
         background: #fff;
-        border-radius: 12px;
-        padding: 1.25rem;
-        transition: all 0.3s ease;
-        border: 1px solid rgba(0,0,0,0.05);
-        position: relative;
-        overflow: hidden;
+        border-radius: 18px;
+        padding: 1rem 1.1rem;
+        border: 1px solid rgba(14,124,107,.14);
     }
 
     .notification-item.unread {
-        background: #f0f9ff;
-        border-left: 4px solid #3b82f6;
-    }
-
-    .notification-item.unread::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        right: 0;
-        width: 8px;
-        height: 8px;
-        background: #3b82f6;
-        border-radius: 50%;
-        margin: 1rem;
-    }
-
-    .notification-item:hover {
-        transform: translateX(5px);
-        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-    }
-
-    .notification-item.unread:hover {
-        background: #e6f3ff;
+        background: #f3f8f6;
+        border-color: rgba(14,124,107,.28);
     }
 
     .notification-icon {
-        width: 50px;
-        height: 50px;
+        width: 42px;
+        height: 42px;
         border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.5rem;
-        color: white;
-        margin-right: 1rem;
+        font-size: 1rem;
+        margin: 0;
         flex-shrink: 0;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: #e7f5f1;
+        color: #0b5c4e;
     }
 
-    .notification-icon.bg-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-    .notification-icon.bg-success { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-    .notification-icon.bg-warning { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-    .notification-icon.bg-danger { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
-    .notification-icon.bg-info { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); }
-    .notification-icon.bg-secondary { background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%); }
+    .notification-icon i { color: inherit; }
 
-    .notification-content {
-        flex: 1;
-    }
+    .notification-icon.bg-primary,
+    .notification-icon.bg-info { background: rgba(14,124,107,.12); color: #0e7c6b; }
+    .notification-icon.bg-success { background: rgba(14,116,144,.12); color: #0e7490; }
+    .notification-icon.bg-warning,
+    .notification-icon.bg-danger { background: rgba(180,120,20,.12); color: #a16207; }
+    .stat-icon.bg-secondary,
+    .notification-icon.bg-secondary { background: #e7f5f1; color: #0b5c4e; }
+
+    .notification-content { flex: 1; min-width: 0; }
 
     .notification-title {
-        font-size: 1.1rem;
-        font-weight: 600;
-        color: #1f2937;
-        margin-bottom: 0.5rem;
+        font-size: .98rem;
+        font-weight: 800;
+        color: #12332c;
+        margin: 0 0 .25rem;
+        letter-spacing: -.02em;
     }
 
     .notification-message {
-        color: #4b5563;
-        margin-bottom: 0.5rem;
-        font-size: 0.95rem;
+        color: #334640;
+        margin: 0 0 .45rem;
+        font-size: .92rem;
+        line-height: 1.45;
     }
 
     .notification-metadata {
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
-        margin-bottom: 0.5rem;
+        gap: .4rem;
+        margin-bottom: .45rem;
     }
 
     .metadata-item {
-        background: #e5e7eb;
-        padding: 0.25rem 0.75rem;
-        border-radius: 20px;
-        font-size: 0.8rem;
-        color: #4b5563;
+        background: rgba(14,124,107,.08);
+        padding: .2rem .65rem;
+        border-radius: 999px;
+        font-size: .75rem;
+        font-weight: 700;
+        color: #0e7c6b;
     }
 
     .notification-reason,
     .notification-notes {
-        background: #f3f4f6;
-        padding: 0.5rem 1rem;
-        border-radius: 8px;
-        margin-bottom: 0.5rem;
-        font-size: 0.9rem;
-        border-left: 3px solid #3b82f6;
+        background: #f3f8f6;
+        padding: .55rem .8rem;
+        border-radius: 12px;
+        margin-bottom: .45rem;
+        font-size: .88rem;
+        border-left: 3px solid #0e7c6b;
+        color: #12332c;
     }
 
-    .notification-notes {
-        border-left-color: #f59e0b;
-    }
+    .notification-notes { border-left-color: #a16207; }
 
     .notification-time {
-        font-size: 0.8rem;
-        color: #6b7280;
+        font-size: .78rem;
+        color: #6b7f79;
         display: flex;
         align-items: center;
-        gap: 0.5rem;
-        margin-top: 0.5rem;
+        gap: .4rem;
+        margin-top: .35rem;
     }
 
     .notification-actions {
         display: flex;
-        gap: 0.5rem;
+        gap: .35rem;
         align-items: center;
+        flex-shrink: 0;
     }
 
     .notification-actions .btn {
         width: 32px;
         height: 32px;
         padding: 0;
-        display: flex;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        border-radius: 8px;
-        transition: all 0.3s ease;
+        border-radius: 10px;
     }
 
-    .notification-actions .btn:hover {
-        transform: scale(1.1);
-    }
-
-    /* Empty State */
-    .empty-state {
-        text-align: center;
-        padding: 4rem 2rem;
-    }
-
+    .empty-state { text-align: center; padding: 3rem 1.5rem; }
     .empty-state-icon {
-        width: 100px;
-        height: 100px;
-        background: #f3f4f6;
-        border-radius: 50%;
+        width: 72px;
+        height: 72px;
+        background: rgba(14,124,107,.1);
+        color: #0e7c6b;
+        border-radius: 18px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 3rem;
-        color: #9ca3af;
-        margin: 0 auto 1.5rem;
+        font-size: 1.6rem;
+        margin: 0 auto 1rem;
     }
+    .empty-state h4 { font-size: 1.15rem; font-weight: 800; color: #12332c; margin-bottom: .35rem; }
 
-    .empty-state h4 {
-        font-size: 1.5rem;
-        color: #1f2937;
-        margin-bottom: 0.5rem;
-    }
-
-    /* Animation for new notifications */
-    @keyframes slideIn {
-        from {
-            opacity: 0;
-            transform: translateY(-20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    .notification-item {
-        animation: slideIn 0.3s ease forwards;
-    }
-
-    /* Responsive */
     @media (max-width: 768px) {
-        .notification-item .d-flex {
-            flex-direction: column;
-        }
-
-        .notification-actions {
-            margin-top: 1rem;
-            justify-content: flex-end;
-            width: 100%;
-        }
-
-        .notification-metadata {
-            flex-direction: column;
-            gap: 0.5rem;
-        }
-
-        .stat-card-sm {
-            padding: 1rem;
-        }
-
-        .stat-icon {
-            width: 40px;
-            height: 40px;
-            font-size: 1.2rem;
-        }
-
-        .stat-details h3 {
-            font-size: 1.4rem;
-        }
-    }
-
-    /* Custom Scrollbar */
-    .notifications-list::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    .notifications-list::-webkit-scrollbar-track {
-        background: #f1f1f1;
-        border-radius: 10px;
-    }
-
-    .notifications-list::-webkit-scrollbar-thumb {
-        background: #cbd5e0;
-        border-radius: 10px;
-    }
-
-    .notifications-list::-webkit-scrollbar-thumb:hover {
-        background: #94a3b8;
+        .nw-notify-filters,
+        .nw-notify-actions { margin-left: 0; width: 100%; }
+        .nw-notify-filters .form-select { flex: 1; min-width: 0; }
+        .notification-item .d-flex { flex-direction: column; }
+        .notification-actions { margin-top: .75rem; }
     }
 </style>
 
 <script>
-    // Mark notification as read
+    const notifyApi = {
+        read: @json(url('/non-working/notifications')) + '/',
+        readAll: @json(route('nonWorking.notifications.read-all')),
+        clearAll: @json(route('nonWorking.notifications.clear-all')),
+        unread: @json(route('nonWorking.notifications.unread-count')),
+        checkNew: @json(route('nonWorking.notifications.check-new')),
+    };
+
+    function notifyHeaders() {
+        return {
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        };
+    }
+
     function markAsRead(notificationId) {
-        fetch(`/notifications/${notificationId}/read`, {
+        fetch(notifyApi.read + notificationId + '/read', {
             method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                'Content-Type': 'application/json'
-            }
+            headers: notifyHeaders()
         })
         .then(response => response.json())
         .then(data => {
@@ -594,12 +514,9 @@
     function markAllAsRead() {
         if (!confirm('Mark all notifications as read?')) return;
 
-        fetch('/notifications/read-all', {
+        fetch(notifyApi.readAll, {
             method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                'Content-Type': 'application/json'
-            }
+            headers: notifyHeaders()
         })
         .then(response => response.json())
         .then(data => {
@@ -626,12 +543,9 @@
     function deleteNotification(notificationId) {
         if (!confirm('Delete this notification?')) return;
 
-        fetch(`/notifications/${notificationId}`, {
+        fetch(notifyApi.read + notificationId, {
             method: 'DELETE',
-            headers: {
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                'Content-Type': 'application/json'
-            }
+            headers: notifyHeaders()
         })
         .then(response => response.json())
         .then(data => {
@@ -662,12 +576,9 @@
     function clearAll() {
         if (!confirm('Delete all notifications? This action cannot be undone.')) return;
 
-        fetch('/notifications/clear-all', {
+        fetch(notifyApi.clearAll, {
             method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                'Content-Type': 'application/json'
-            }
+            headers: notifyHeaders()
         })
         .then(response => response.json())
         .then(data => {
@@ -680,7 +591,7 @@
 
     // Update unread count in header
     function updateUnreadCount() {
-        fetch('/notifications/unread-count')
+        fetch(notifyApi.unread, { headers: { 'Accept': 'application/json' } })
             .then(response => response.json())
             .then(data => {
                 const badge = document.querySelector('.notifications-badge');
@@ -786,7 +697,7 @@
     // Auto-refresh notifications every minute
     let refreshInterval = setInterval(() => {
         // Check for new notifications
-        fetch('/notifications/check-new')
+        fetch(notifyApi.checkNew, { headers: { 'Accept': 'application/json' } })
             .then(response => response.json())
             .then(data => {
                 if (data.hasNew) {

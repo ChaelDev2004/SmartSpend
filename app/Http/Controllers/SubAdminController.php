@@ -1809,9 +1809,8 @@ public function franchiseApplications(Request $request)
                 'reviewed_at' => now(),
             ]);
  NotificationService::notifyFranchiseApplicationStatus($application, 'approved', $request->admin_notes);
-            // Update user role to franchising_admin
+            // Keep applicant as working — Super Admin owns CMS; mark franchise approved
             $application->user->update([
-                'role' => 'franchising_admin',
                 'franchise_approved_at' => now(),
             ]);
 
@@ -1821,7 +1820,7 @@ public function franchiseApplications(Request $request)
 
         return redirect()
             ->route('subadmin.franchise.applications')
-            ->with('success', 'Franchise application approved successfully! User has been upgraded to Franchising Admin.');
+            ->with('success', 'Franchise application approved successfully.');
     }
 
     /**
@@ -1979,7 +1978,6 @@ public function franchiseApplications(Request $request)
 
                 foreach ($applications->get() as $app) {
                     $app->user->update([
-                        'role' => 'franchising_admin',
                         'franchise_approved_at' => now(),
                     ]);
                     $this->sendApplicationStatusEmail($app, 'approved');
@@ -2175,13 +2173,13 @@ public function franchiseApplications(Request $request)
 // Add this constant at the top of your SubAdminController class
 private const ALL_ROLES = [
     'admin',
+    'dean',
     'cbma_student',
     'instructor_admin',
     'super_admin',
     'guest',
     'working',
     'non_working',
-    'franchising_admin',
     'sub_admin',
     'all'
 ];
@@ -2289,7 +2287,7 @@ public function documentManagement(Request $request)
     $filterRoles = array_diff(self::ALL_ROLES, ['all']);
 
     // Get uploaders for filtering
-    $uploaders = \App\Models\User::whereIn('role', ['admin', 'sub_admin', 'super_admin'])
+    $uploaders = \App\Models\User::whereIn('role', \App\Models\User::expandRoles(['admin', 'sub_admin', 'super_admin']))
         ->orWhereHas('uploadedDocuments')
         ->orderBy('name')
         ->get(['id', 'name', 'role']);

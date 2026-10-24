@@ -28,13 +28,13 @@ class SubAdminController extends Controller
 {
     private const DOCUMENT_ROLES = [
         'admin',
+        'dean',
         'cbma_student',
         'instructor_admin',
         'super_admin',
         'guest',
         'working',
         'non_working',
-        'franchising_admin',
         'sub_admin',
         'all',
     ];
@@ -1038,7 +1038,6 @@ class SubAdminController extends Controller
 
             if ($application->user) {
                 $application->user->update([
-                    'role' => 'franchising_admin',
                     'franchise_approved_at' => now(),
                 ]);
             }
@@ -1058,7 +1057,7 @@ class SubAdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Franchise application approved. User upgraded to franchising admin.',
+            'message' => 'Franchise application approved.',
             'data' => $application->fresh(['user', 'reviewer']),
         ]);
     }

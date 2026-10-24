@@ -748,15 +748,15 @@ class ChatSystem {
     getRoleDisplayName(role) {
         return {
             admin: 'Administrator',
+            dean: 'Dean',
             sub_admin: 'Sub Admin',
             super_admin: 'Super Admin',
             cbma_student: 'CBMA Student',
-            instructor_admin: 'Instructor/Dean',
+            instructor_admin: 'Instructor',
             instructor: 'Instructor',
             guest: 'Guest',
             working: 'Working Student',
-            non_working: 'Non-Working Student',
-            franchising_admin: 'Franchising Admin'
+            non_working: 'Non-Working Student'
         }[role] || String(role || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     }
 

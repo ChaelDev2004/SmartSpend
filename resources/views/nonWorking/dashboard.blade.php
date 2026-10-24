@@ -14,32 +14,32 @@
 
     /* Welcome Card */
     .welcome-card {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        border-radius: 16px;
-        padding: 2rem;
-        color: white;
-        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        background: #0b1714;
+        border-radius: 18px;
+        padding: 1.75rem 2rem;
+        color: #e7f3ee;
         position: relative;
         overflow: hidden;
-        margin-bottom: 2rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .welcome-kicker {
+        margin: 0 0 .35rem;
+        font-size: .72rem;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #1db89a;
     }
 
     .welcome-card::before {
         content: '';
         position: absolute;
-        top: -50%;
-        right: -50%;
-        width: 100%;
-        height: 200%;
-        background: radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px);
-        background-size: 20px 20px;
-        opacity: 0.3;
-        animation: float 20s linear infinite;
-    }
-
-    @keyframes float {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #1db89a;
     }
 
     .welcome-content {
@@ -51,16 +51,11 @@
     }
 
     .welcome-text h1 {
-        font-size: 2.2rem;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
-    }
-
-    .gradient-text {
-        background: linear-gradient(45deg, #ffd700, #ff6b6b);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
+        font-size: 1.75rem;
+        font-weight: 800;
+        letter-spacing: -.03em;
+        margin: 0 0 .85rem;
+        color: #fff;
     }
 
     .welcome-text .lead {
@@ -74,27 +69,22 @@
         gap: 2rem;
     }
 
-    .meta-item {
+    .welcome-meta-item {
         display: flex;
         align-items: center;
         gap: 0.5rem;
         font-size: 0.9rem;
-        opacity: 0.9;
+        font-weight: 600;
+        color: #f4fbf8;
     }
 
-    .meta-item i {
+    .welcome-meta-item i {
+        color: #8ee0cc;
         font-size: 1rem;
     }
 
     .welcome-illustration {
-        font-size: 5rem;
-        opacity: 0.8;
-        animation: bounce 2s infinite;
-    }
-
-    @keyframes bounce {
-        0%, 100% { transform: translateY(0); }
-        50% { transform: translateY(-10px); }
+        display: none;
     }
 
     /* Enhanced Stat Cards */
@@ -127,8 +117,8 @@
         top: 0;
         left: 0;
         width: 100%;
-        height: 4px;
-        background: var(--primary-gradient);
+        height: 3px;
+        background: #0e7c6b;
     }
 
     .stat-icon-container {
@@ -139,16 +129,21 @@
         align-items: center;
         justify-content: center;
         font-size: 1.75rem;
-        color: white;
         margin-bottom: 1rem;
     }
 
-    .bg-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important; }
-    .bg-success { background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important; }
-    .bg-warning { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important; }
-    .bg-info { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important; }
-    .bg-danger { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important; }
-    .bg-purple { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%) !important; }
+    .stat-icon-container.bg-primary,
+    .quick-action-icon.bg-primary { background: rgba(14,124,107,.12); color: #0e7c6b; }
+    .stat-icon-container.bg-success,
+    .quick-action-icon.bg-success { background: rgba(14,116,144,.12); color: #0e7490; }
+    .stat-icon-container.bg-warning,
+    .quick-action-icon.bg-warning,
+    .stat-icon-container.bg-danger,
+    .quick-action-icon.bg-danger { background: rgba(180,120,20,.12); color: #a16207; }
+    .stat-icon-container.bg-info,
+    .quick-action-icon.bg-info,
+    .stat-icon-container.bg-purple,
+    .quick-action-icon.bg-purple { background: rgba(14,124,107,.12); color: #0e7c6b; }
 
     .stat-content {
         flex: 1;
@@ -182,7 +177,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
-        color: #667eea;
+        color: #0e7c6b;
         text-decoration: none;
         font-weight: 500;
         font-size: 0.9rem;
@@ -192,7 +187,7 @@
 
     .stat-action-btn:hover {
         gap: 0.75rem;
-        color: #764ba2;
+        color: #0b5c4e;
     }
 
     /* Dashboard Cards */
@@ -223,7 +218,7 @@
     }
 
     .card-header.enhanced h5 i {
-        color: #667eea;
+        color: #0e7c6b;
     }
 
     /* Chart Containers */
@@ -245,7 +240,7 @@
         padding: 1.25rem;
         border-radius: 12px;
         background: #f9fafb;
-        border-left: 4px solid #667eea;
+        border-left: 4px solid #0e7c6b;
         transition: all 0.3s ease;
     }
 
@@ -304,8 +299,11 @@
         align-items: center;
         gap: 0.25rem;
         font-size: 0.8rem;
-        color: #9ca3af;
+        font-weight: 600;
+        color: #3d524c;
     }
+
+    .meta-item i { color: #0e7c6b; }
 
     /* Events Timeline */
     .events-timeline {
@@ -335,8 +333,8 @@
         align-items: center;
         justify-content: center;
         min-width: 60px;
-        background: #10b981;
-        color: white;
+        background: #e7f5f1;
+        color: #0b5c4e;
         border-radius: 8px;
         padding: 0.5rem;
     }
@@ -412,7 +410,8 @@
         align-items: center;
         justify-content: center;
         font-size: 1rem;
-        color: white;
+        color: #0b5c4e;
+        background: #e7f5f1;
         flex-shrink: 0;
     }
 
@@ -460,9 +459,8 @@
 
     .quick-action-card:hover {
         background: #fff;
-        border-color: #667eea;
-        transform: translateY(-3px);
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
+        border-color: rgba(14,124,107,.35);
+        box-shadow: 0 4px 12px rgba(14,124,107,.08);
     }
 
     .quick-action-icon {
@@ -473,7 +471,7 @@
         align-items: center;
         justify-content: center;
         font-size: 1.25rem;
-        color: white;
+        color: inherit;
         flex-shrink: 0;
     }
 
@@ -500,7 +498,7 @@
     }
 
     .quick-action-card:hover .quick-action-arrow {
-        color: #667eea;
+        color: #0e7c6b;
         transform: translateX(5px);
     }
 
@@ -533,7 +531,8 @@
         align-items: center;
         justify-content: center;
         font-size: 1.25rem;
-        color: white;
+        color: #0b5c4e;
+        background: #e7f5f1;
         flex-shrink: 0;
     }
 
@@ -594,7 +593,7 @@
         width: 30px;
         height: 30px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: #0e7c6b;
         color: white;
         display: flex;
         align-items: center;
@@ -733,6 +732,19 @@
     .stat-card.enhanced:nth-child(4) { animation-delay: 0.3s; }
     .stat-card.enhanced:nth-child(5) { animation-delay: 0.4s; }
     .stat-card.enhanced:nth-child(6) { animation-delay: 0.5s; }
+
+    .stat-label,
+    .content-description,
+    .document-meta,
+    .notification-time,
+    .notification-content p,
+    .quick-action-text p {
+        color: #3d524c;
+    }
+
+    .popular-rank {
+        color: #fff;
+    }
 </style>
 
 <div class="dashboard-container">
@@ -742,21 +754,18 @@
             <div class="welcome-card">
                 <div class="welcome-content">
                     <div class="welcome-text">
-                        <h1>Welcome back, <span class="gradient-text">{{ Auth::user()->name }}!</span></h1>
-                        <p class="lead">{{ now()->format('l, F j, Y') }}</p>
+                        <p class="welcome-kicker">{{ Auth::user()->role_label }}</p>
+                        <h1>Welcome back, {{ Auth::user()->name }}</h1>
                         <div class="welcome-meta">
-                            <div class="meta-item">
+                            <div class="welcome-meta-item">
                                 <i class="fas fa-calendar-day"></i>
                                 <span>{{ now()->format('l, F j, Y') }}</span>
                             </div>
-                            <div class="meta-item">
+                            <div class="welcome-meta-item">
                                 <i class="fas fa-clock"></i>
                                 <span id="currentTime"></span>
                             </div>
                         </div>
-                    </div>
-                    <div class="welcome-illustration">
-                        <i class="fas fa-user-astronaut"></i>
                     </div>
                 </div>
             </div>
@@ -773,10 +782,6 @@
                 <div class="stat-content">
                     <h3 class="stat-value">{{ $contentCount ?? 0 }}</h3>
                     <p class="stat-label">Total Content</p>
-                    <div class="stat-trend">
-                        <i class="fas fa-chart-line text-success"></i>
-                        <span class="text-success">+12% this week</span>
-                    </div>
                 </div>
                 <a href="{{ route('nonWorking.content.index') }}" class="stat-action-btn">
                     View All <i class="fas fa-arrow-right"></i>
@@ -1252,6 +1257,19 @@
                 </div>
                 <div class="card-body">
                     <div class="quick-actions-grid">
+                        <a href="{{ route('nonWorking.expenses.index') }}" class="quick-action-card">
+                            <div class="quick-action-icon bg-primary">
+                                <i class="fas fa-wallet"></i>
+                            </div>
+                            <div class="quick-action-text">
+                                <h6>Track Expenses</h6>
+                                <p>Record income and spending</p>
+                            </div>
+                            <div class="quick-action-arrow">
+                                <i class="fas fa-chevron-right"></i>
+                            </div>
+                        </a>
+
                         <a href="{{ route('nonWorking.content.index') }}" class="quick-action-card">
                             <div class="quick-action-icon bg-primary">
                                 <i class="fas fa-newspaper"></i>
@@ -1365,9 +1383,9 @@
                 datasets: [{
                     data: Object.values(contentTypeData),
                     backgroundColor: [
-                        '#667eea',
-                        '#10b981',
-                        '#f59e0b',
+                        '#0e7c6b',
+                        '#0e7490',
+                        '#a16207',
                         '#ef4444',
                         '#8b5cf6'
                     ],
@@ -1448,8 +1466,8 @@
                     {
                         label: 'Content Published',
                         data: weeklyData.map(item => item.content),
-                        borderColor: '#667eea',
-                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        borderColor: '#0e7c6b',
+                        backgroundColor: 'rgba(14, 124, 107, 0.12)',
                         tension: 0.4,
                         fill: true
                     },

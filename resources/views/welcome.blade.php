@@ -1083,17 +1083,9 @@
         ? collect(explode(' ', $user->name))->map(fn ($w) => strtoupper(substr($w, 0, 1)))->take(2)->implode('')
         : 'U';
 
-    $dashboardRoute = match ($user->role ?? null) {
-        'instructor_admin' => 'instructor.dashboard',
-        'cbma_student' => 'student.dashboard',
-        'sub_admin' => 'subadmin.franchise.dashboard',
-        'franchising_admin' => 'franchisingAdmin.dashboard',
-        'working' => 'working.dashboard',
-        'non_working' => 'nonWorking.dashboard',
-        'super_admin' => 'dashboard',
-        'guest' => 'guest.dashboard',
-        default => 'welcome',
-    };
+    $dashboardRoute = $user
+        ? $user->dashboardRouteName()
+        : 'welcome';
     $isGuestRole = ($user->role ?? null) === 'guest';
 @endphp
 
@@ -1305,7 +1297,7 @@
                         </span>
                     </span>
                     @auth
-                        @if(in_array(auth()->user()->role, ['super_admin', 'admin'], true))
+                        @if(auth()->user()->hasAnyRole(['super_admin', 'admin']))
                             <a href="{{ route('superadmin.android-app') }}" class="lp-app-meta" style="color:#fff;text-decoration:underline;">Publish the APK from Super Admin</a>
                         @elseif(auth()->user()->role === 'sub_admin')
                             <a href="{{ route('subadmin.settings.android-app') }}" class="lp-app-meta" style="color:#fff;text-decoration:underline;">Publish the APK from Settings</a>

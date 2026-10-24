@@ -9,8 +9,8 @@
         <div style="font-size:2.5rem;margin-bottom:0.75rem;">⏳</div>
         <h1 style="margin:0 0 0.5rem;font-size:1.5rem;font-weight:800;color:#111827;">Registration submitted</h1>
         <p style="margin:0 0 1.25rem;color:#4b5563;line-height:1.5;">
-            Your payment proof for <strong>{{ $event->title }}</strong> is pending review by the franchising admin.
-            You will receive your unique ticket code once approved.
+            Your payment proof for <strong>{{ $event->title }}</strong> is waiting for Super Admin.
+            When it is approved, you receive a ticket number and QR code.
         </p>
         <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:0.75rem;padding:1rem;text-align:left;font-size:0.875rem;color:#92400e;margin-bottom:1.25rem;">
             <div><strong>Name:</strong> {{ $registration->full_name }}</div>

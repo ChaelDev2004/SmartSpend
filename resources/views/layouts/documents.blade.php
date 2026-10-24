@@ -13,11 +13,13 @@
     <!-- Custom CSS -->
     <style>
         :root {
-            --primary-color: #2c3e50;
-            --secondary-color: #3498db;
-            --accent-color: #e74c3c;
-            --light-gray: #f8f9fa;
-            --dark-gray: #343a40;
+            --primary-color: #0b1714;
+            --secondary-color: #0e7c6b;
+            --accent-color: #a16207;
+            --light-gray: #f3f8f6;
+            --dark-gray: #12332c;
+            --bs-primary: #0e7c6b;
+            --bs-primary-rgb: 14, 124, 107;
         }
 
         body {
@@ -27,8 +29,9 @@
         }
 
         .navbar-custom {
-            background: linear-gradient(135deg, var(--primary-color) 0%, #1a2530 100%);
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            background: #0b1714;
+            box-shadow: none;
+            border-bottom: 1px solid rgba(29,184,154,.18);
         }
 
         .document-card {
@@ -40,9 +43,9 @@
         }
 
         .document-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-            border-color: var(--secondary-color);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 28px rgba(16,32,24,.06);
+            border-color: #0e7c6b;
         }
 
         .document-icon {
@@ -54,7 +57,7 @@
             position: absolute;
             top: 10px;
             right: 10px;
-            background: linear-gradient(45deg, #ff9800, #ff5722);
+            background: #a16207;
             color: white;
             padding: 5px 12px;
             border-radius: 20px;
@@ -63,8 +66,8 @@
         }
 
         .category-badge {
-            background-color: #e3f2fd;
-            color: var(--secondary-color);
+            background-color: rgba(14,124,107,.1);
+            color: #0e7c6b;
             padding: 3px 10px;
             border-radius: 15px;
             font-size: 0.8rem;
@@ -84,14 +87,10 @@
         }
 
         .hero-section {
-            background: linear-gradient(rgba(44, 62, 80, 0.9), rgba(44, 62, 80, 0.8)),
-                        url('https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1350&q=80');
-            background-size: cover;
-            background-position: center;
-            color: white;
-            padding: 80px 0;
-            border-radius: 0 0 20px 20px;
-            margin-bottom: 40px;
+            background: #0b1714;
+            color: #e7f3ee;
+            padding: 48px 0 40px;
+            margin-bottom: 32px;
         }
 
         .sidebar-card {
@@ -140,18 +139,17 @@
         }
 
         .download-btn {
-            background: linear-gradient(45deg, var(--secondary-color), #2980b9);
+            background: #0e7c6b;
             border: none;
             padding: 10px 25px;
-            border-radius: 25px;
+            border-radius: 999px;
             color: white;
-            font-weight: 600;
-            transition: all 0.3s ease;
+            font-weight: 700;
         }
 
         .download-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+            background: #0b5c4e;
+            color: white;
         }
 
         .btn-outline-primary {

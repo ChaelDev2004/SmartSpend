@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\FranchiseApplication;
+use App\Models\FranchiseApplyRequest;
 use Illuminate\Support\Facades\Storage;
 use App\Services\NotificationService; // Add this
 
@@ -15,7 +16,13 @@ class WorkingController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:working']);
+        $this->middleware(['auth', 'role:working'])->except([
+            'showFranchiseApplicationForm',
+            'submitFranchiseApplication',
+            'franchiseApplicationStatus',
+            'cancelFranchiseApplication',
+            'requestFranchiseApply',
+        ]);
     }
 
     /**
@@ -23,13 +30,10 @@ class WorkingController extends Controller
      */
    public function index()
 {
-    if (Auth::user()->hasApprovedFranchiseApplication()) {
-        return redirect()->route('franchisingAdmin.dashboard')
-            ->with('success', 'Welcome to Franchising Admin Dashboard!');
-    }
+    // Approved franchise applications no longer change role; stay on working dashboard.
 
     // Get ALL events (both upcoming and past)
-    $upcomingEvents = Event::where('status', 'approved')
+    $upcomingEvents = Event::visible()
         ->latest('event_date')
         ->take(5)
         ->get();
@@ -47,7 +51,7 @@ class WorkingController extends Controller
 
     $stats = [
         'total_ads' => Content::where('status', 'approved')->count(),
-        'total_events' => Event::where('status', 'approved')->count(),
+        'total_events' => Event::visible()->count(),
         'total_users' => User::count(),
         'new_this_week' => Content::where('status', 'approved')
             ->where('created_at', '>=', now()->subWeek())
@@ -60,6 +64,7 @@ class WorkingController extends Controller
         ->get();
 
     $unreadCount = Auth::user()->unreadNotifications()->count();
+    $franchiseOpen = Event::forApplicants()->exists();
 
     return view('working.pages.index', compact(
         'upcomingEvents',
@@ -67,7 +72,8 @@ class WorkingController extends Controller
         'stats',
         'faqs',
         'notifications',
-        'unreadCount'
+        'unreadCount',
+        'franchiseOpen'
     ));
 }
 
@@ -79,8 +85,8 @@ class WorkingController extends Controller
             ->paginate(12);
 
         // Upcoming events
-        $upcomingEvents = Event::where('status', 'approved')
-            ->where('event_date', '>=', now())
+        $upcomingEvents = Event::visible()
+            ->whereDate('event_date', '>=', now()->toDateString())
             ->latest()
             ->take(5)
             ->get();
@@ -94,8 +100,8 @@ class WorkingController extends Controller
 
         // Statistics
         $totalAds = Content::where('status', 'approved')->count();
-        $totalEvents = Event::where('status', 'approved')
-            ->where('event_date', '>=', now())
+        $totalEvents = Event::visible()
+            ->whereDate('event_date', '>=', now()->toDateString())
             ->count();
 
         $notifications = Auth::user()->notifications()
@@ -121,11 +127,11 @@ class WorkingController extends Controller
      */
     public function feed()
     {
-        $feed = \App\Support\BrowseFeed::build(['all', 'working']);
+        $feed = \App\Support\BrowseFeed::build(\App\Models\User::memberDocumentRoles());
 
         $stats = [
             'contents' => Content::where('status', 'approved')->count(),
-            'events' => Event::where('status', 'approved')->whereNull('cancelled_at')->count(),
+            'events' => Event::visible()->count(),
             'documents' => \App\Models\Document::where('is_published', true)->count(),
         ];
 
@@ -228,7 +234,7 @@ class WorkingController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::where('status', 'approved')->latest();
+        $query = Event::visible()->latest();
 
         // Filter upcoming/past
         if ($request->has('filter')) {
@@ -259,7 +265,7 @@ class WorkingController extends Controller
      */
     public function showEvent(Event $event)
     {
-        if ($event->status !== 'approved') {
+        if (! $event->isVisible()) {
             abort(404, 'This event is not available.');
         }
 
@@ -286,8 +292,12 @@ class WorkingController extends Controller
      */
     public function registerEvent(Request $request, Event $event)
     {
+        if ($event->purpose === Event::PURPOSE_MOP && ! $event->showsPaymentTo(Auth::user())) {
+            return back()->with('error', 'Payment details for this event are not available for your account.');
+        }
+
         if ($event->isPaid()) {
-            return back()->with('error', 'This event requires payment. Please submit your GCash payment proof on the event page.');
+            return back()->with('error', 'This event requires payment. Please submit your payment proof on the event page.');
         }
 
         // Validation
@@ -386,8 +396,9 @@ class WorkingController extends Controller
                 // Method 1: Direct query through relationship
                 $upcomingRegistrations = $user->eventRegistrations()
                     ->whereHas('event', function($query) {
-                        $query->where('event_date', '>=', now())
-                              ->where('status', 'approved');
+                        $query->whereDate('event_date', '>=', now()->toDateString())
+                              ->where('status', 'approved')
+                              ->whereNull('cancelled_at');
                     })
                     ->with('event')
                     ->orderBy('event_date')
@@ -395,8 +406,9 @@ class WorkingController extends Controller
 
                 $pastRegistrations = $user->eventRegistrations()
                     ->whereHas('event', function($query) {
-                        $query->where('event_date', '<', now())
-                              ->where('status', 'approved');
+                        $query->whereDate('event_date', '<', now()->toDateString())
+                              ->where('status', 'approved')
+                              ->whereNull('cancelled_at');
                     })
                     ->with('event')
                     ->orderByDesc('event_date')
@@ -404,15 +416,15 @@ class WorkingController extends Controller
 
             } else {
                 // Method 2: Manual query if relationship doesn't exist
-                $upcomingRegistrations = Event::where('status', 'approved')
-                    ->where('event_date', '>=', now())
+                $upcomingRegistrations = Event::visible()
+                    ->whereDate('event_date', '>=', now()->toDateString())
                     ->whereHas('attendees', function($query) use ($user) {
                         $query->where('user_id', $user->id);
                     })
                     ->get();
 
-                $pastRegistrations = Event::where('status', 'approved')
-                    ->where('event_date', '<', now())
+                $pastRegistrations = Event::visible()
+                    ->whereDate('event_date', '<', now()->toDateString())
                     ->whereHas('attendees', function($query) use ($user) {
                         $query->where('user_id', $user->id);
                     })
@@ -763,18 +775,32 @@ public function adsByCategory($category)
     public function showFranchiseApplicationForm()
     {
         $user = Auth::user();
+        $routes = $this->franchiseRoutes($user);
+
+        if (! Event::forApplicants()->exists()) {
+            return redirect()->route($routes['status'])
+                ->with('info', 'Franchise applications open after Super Admin posts an event for applicants.');
+        }
+
+        if (! $user->hasApprovedFranchiseApplyRequest()) {
+            return redirect()->route($routes['status'])
+                ->with('info', 'Request to apply first. The application opens after Super Admin approves that request.');
+        }
 
         if ($user->hasPendingFranchiseApplication()) {
-            return redirect()->route('working.franchise.status')
+            return redirect()->route($routes['status'])
                 ->with('info', 'You already have a pending franchise application.');
         }
 
         if ($user->hasApprovedFranchiseApplication()) {
-            return redirect()->route('franchisingAdmin.dashboard')
+            return redirect()->route($routes['status'])
                 ->with('success', 'Your franchise application has already been approved!');
         }
 
-        return view('working.franchise.apply');
+        return view('working.franchise.apply', [
+            'layout' => $routes['layout'],
+            'franchiseRoutes' => $routes,
+        ]);
     }
 
     /**
@@ -786,9 +812,20 @@ public function adsByCategory($category)
 public function submitFranchiseApplication(Request $request)
 {
     $user = Auth::user();
+    $routes = $this->franchiseRoutes($user);
+
+    if (! Event::forApplicants()->exists()) {
+        return redirect()->route($routes['status'])
+            ->with('error', 'Franchise applications open after Super Admin posts an event for applicants.');
+    }
+
+    if (! $user->hasApprovedFranchiseApplyRequest()) {
+        return redirect()->route($routes['status'])
+            ->with('error', 'Super Admin must approve your apply request before you can submit the application.');
+    }
 
     if ($user->hasPendingFranchiseApplication()) {
-        return redirect()->route('working.franchise.status')
+        return redirect()->route($routes['status'])
             ->with('error', 'You already have a pending franchise application.');
     }
 
@@ -874,7 +911,7 @@ public function submitFranchiseApplication(Request $request)
         'application_id' => $application->id,
         'business_name' => $application->business_name,
         'submitted_at' => now()->toDateTimeString(),
-        'link' => route('working.franchise.status'),
+        'link' => route($routes['status']),
         'icon' => 'send',
         'color' => 'success',
         'title' => 'Application Submitted'
@@ -909,7 +946,7 @@ public function submitFranchiseApplication(Request $request)
         \Log::error('Failed to send admin notification for franchise application: ' . $e->getMessage());
     }
 
-    return redirect()->route('working.franchise.status')
+    return redirect()->route($routes['status'])
         ->with('success', 'Franchise application submitted successfully! We will review it and get back to you soon.');
 }
 
@@ -919,19 +956,71 @@ public function submitFranchiseApplication(Request $request)
     public function franchiseApplicationStatus()
     {
         $user = Auth::user();
+        $routes = $this->franchiseRoutes($user);
 
         $applications = $user->franchiseApplications()
             ->latest()
             ->get();
 
         $latestApplication = $applications->first();
+        $postedEvents = Event::forApplicants()->with('creator')->latest('event_date')->get();
+        $applyRequests = $user->franchiseApplyRequests()->get()->keyBy('event_id');
+        $canApply = $user->hasApprovedFranchiseApplyRequest()
+            && ! $user->hasPendingFranchiseApplication()
+            && ! $user->hasApprovedFranchiseApplication();
 
-        if ($latestApplication && $latestApplication->isApproved()) {
-            return redirect()->route('franchisingAdmin.dashboard')
-                ->with('success', 'Welcome to Franchising Admin Dashboard!');
+        return view('working.franchise.status', [
+            'applications' => $applications,
+            'latestApplication' => $latestApplication,
+            'postedEvents' => $postedEvents,
+            'applyRequests' => $applyRequests,
+            'canApply' => $canApply,
+            'layout' => $routes['layout'],
+            'franchiseRoutes' => $routes,
+        ]);
+    }
+
+    public function requestFranchiseApply(Event $event)
+    {
+        $user = Auth::user();
+        $routes = $this->franchiseRoutes($user);
+
+        if (! $event->isForApplicants()) {
+            return redirect()->route($routes['status'])
+                ->with('error', 'That event is not open for apply requests.');
         }
 
-        return view('working.franchise.status', compact('applications', 'latestApplication'));
+        $existing = FranchiseApplyRequest::where('user_id', $user->id)
+            ->where('event_id', $event->id)
+            ->first();
+
+        if ($existing?->isApproved()) {
+            return redirect()->route($routes['apply'])
+                ->with('success', 'Your apply request is approved. You can submit the application.');
+        }
+
+        if ($existing && $existing->status === 'pending') {
+            return redirect()->route($routes['status'])
+                ->with('info', 'Your apply request is already waiting for Super Admin.');
+        }
+
+        $applyRequest = FranchiseApplyRequest::updateOrCreate(
+            ['user_id' => $user->id, 'event_id' => $event->id],
+            ['status' => 'pending', 'reviewed_by' => null, 'reviewed_at' => null, 'admin_notes' => null]
+        );
+
+        NotificationService::notifySuperAdmins('apply_request_pending', [
+            'title' => 'New apply request',
+            'message' => $user->name . ' requested to apply for "' . $event->title . '".',
+            'icon' => 'store',
+            'color' => 'info',
+            'link' => route('superadmin.franchise.requests'),
+            'action_url' => route('superadmin.franchise.requests'),
+            'action_text' => 'Set status',
+        ]);
+
+        return redirect()->route($routes['status'])
+            ->with('success', 'Apply request sent. You can submit the application after Super Admin approves it.');
     }
 
     /**
@@ -966,7 +1055,43 @@ public function submitFranchiseApplication(Request $request)
             'title' => 'Application Cancelled'
         ]);
 
-        return redirect()->route('working.dashboard')
+        return redirect()->route($this->franchiseRoutes(Auth::user())['status'])
             ->with('success', 'Franchise application cancelled successfully.');
+    }
+
+    /**
+     * @return array{status: string, apply: string, submit: string, cancel: string, home: string, layout: string}
+     */
+    private function franchiseRoutes(User $user): array
+    {
+        return match ($user->role) {
+            'guest' => [
+                'status' => 'guest.franchise.status',
+                'apply' => 'guest.franchise.apply',
+                'submit' => 'guest.franchise.submit',
+                'request' => 'guest.franchise.request',
+                'cancel' => 'guest.franchise.cancel',
+                'home' => 'nonWorking.dashboard',
+                'layout' => 'layouts.nonworking',
+            ],
+            'working' => [
+                'status' => 'working.franchise.status',
+                'apply' => 'working.franchise.apply',
+                'submit' => 'working.franchise.submit',
+                'request' => 'working.franchise.request',
+                'cancel' => 'working.franchise.cancel',
+                'home' => 'nonWorking.dashboard',
+                'layout' => 'layouts.nonworking',
+            ],
+            default => [
+                'status' => 'nonWorking.franchise.status',
+                'apply' => 'nonWorking.franchise.apply',
+                'submit' => 'nonWorking.franchise.submit',
+                'request' => 'nonWorking.franchise.request',
+                'cancel' => 'nonWorking.franchise.cancel',
+                'home' => 'nonWorking.dashboard',
+                'layout' => 'layouts.nonworking',
+            ],
+        };
     }
 }

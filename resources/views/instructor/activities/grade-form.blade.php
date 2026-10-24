@@ -5,7 +5,7 @@
 
 @section('content')
 @php
-    $maxPoints = $activity->points ?? 100;
+    $maxPoints = $activity->maxPoints();
     $student = $submission->user ?? $submission->student;
     $status = $submission->status ?? 'submitted';
     $statusMeta = [

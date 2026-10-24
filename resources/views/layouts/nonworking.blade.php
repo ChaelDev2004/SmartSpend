@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Non-Working User Dashboard')</title>
+    <title>@yield('title', 'SmartSpend')</title>
      <link rel="icon" type="image/png" href="{{ asset('images/default-avatar.png') }}">
 
     <!-- Bootstrap CSS -->
@@ -28,6 +28,32 @@
             --header-height: 70px;
             --transition-speed: 0.24s;
             --primary-gradient: linear-gradient(160deg, #12241f 0%, #0b1714 62%, #0e3d34 100%);
+            --ink: #0d0f1a;
+            --surface: #f4f5f8;
+            --surface-2: #eceef3;
+            --white: #ffffff;
+            --accent: #0e7c6b;
+            --accent-2: #1db89a;
+            --accent-3: #00c3a3;
+            --text-primary: #0d0f1a;
+            --text-secondary: #5a5f7a;
+            --text-muted: #9295a8;
+            --border: rgba(13, 15, 26, 0.08);
+            --border-strong: rgba(13, 15, 26, 0.15);
+            --shadow-xs: 0 1px 2px rgba(13, 15, 26, 0.06);
+            --shadow-sm: 0 2px 8px rgba(13, 15, 26, 0.08);
+            --shadow-md: 0 8px 24px rgba(13, 15, 26, 0.10);
+            --shadow-lg: 0 16px 48px rgba(13, 15, 26, 0.13);
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --radius-xl: 28px;
+            --radius-pill: 999px;
+            --ease: cubic-bezier(0.23, 1, 0.32, 1);
+            --bs-primary: #0e7c6b;
+            --bs-primary-rgb: 14, 124, 107;
+            --bs-link-color: #0e7c6b;
+            --bs-link-hover-color: #0b5c4e;
         }
 
         * {
@@ -274,6 +300,14 @@
             position: relative;
         }
 
+        .sidebar-nav button.nav-link {
+            width: 100%;
+            background: transparent;
+            font: inherit;
+            cursor: pointer;
+            text-align: left;
+        }
+
         .sidebar-nav .nav-link {
             display: flex;
             align-items: center;
@@ -311,7 +345,8 @@
             font-size: .95rem;
         }
 
-        .nav-ico svg { width: 1.05rem; height: 1.05rem; }
+        .nav-ico svg,
+        .nav-ico i { color: inherit; width: 1.05rem; height: 1.05rem; }
         .sidebar-nav .nav-link.active .nav-ico {
             background: rgba(255,255,255,.18);
             color: #fff;
@@ -424,21 +459,24 @@
 
         /* Top Bar */
         .top-bar {
-            background: #fff;
-            padding: 15px 30px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            background: rgba(255,255,255,.92);
+            padding: 14px 28px;
+            border-bottom: 1px solid rgba(14,124,107,.12);
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 16px;
             position: sticky;
             top: 0;
             z-index: 1030;
+            backdrop-filter: blur(12px);
         }
 
         .page-title {
-            font-size: 1.5rem;
-            font-weight: 600;
-            color: #1f2937;
+            font-size: 1.25rem;
+            font-weight: 800;
+            letter-spacing: -.02em;
+            color: #12332c;
             margin: 0;
         }
 
@@ -481,22 +519,23 @@
         .quick-action-btn {
             width: 40px;
             height: 40px;
-            border-radius: 50%;
-            border: none;
-            background: #f3f4f6;
-            color: #4b5563;
+            border-radius: 12px;
+            border: 1.5px solid rgba(14,124,107,.14);
+            background: #fff;
+            color: #12332c;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: all var(--transition-speed) ease;
+            text-decoration: none;
+            transition: border-color var(--transition-speed) ease, color var(--transition-speed) ease, background var(--transition-speed) ease;
             position: relative;
         }
 
         .quick-action-btn:hover {
-            background: var(--nw-accent-deep);
-            color: #fff;
-            transform: scale(1.06);
+            background: #f3f8f6;
+            border-color: #0e7c6b;
+            color: #0e7c6b;
         }
 
         .notification-dot {
@@ -508,6 +547,84 @@
             background: var(--danger-color);
             border-radius: 50%;
             border: 2px solid #fff;
+        }
+
+        .icon-menu {
+            position: relative;
+        }
+
+        .icon-dropdown {
+            display: none;
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: min(340px, 80vw);
+            background: #fff;
+            border: 1px solid rgba(14,124,107,.16);
+            border-radius: 14px;
+            box-shadow: 0 16px 40px rgba(18,51,44,.14);
+            z-index: 1040;
+            overflow: hidden;
+        }
+
+        .icon-menu.open .icon-dropdown {
+            display: block;
+        }
+
+        .icon-dropdown-head,
+        .icon-dropdown-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 14px;
+            background: #f6faf8;
+        }
+
+        .icon-dropdown-head strong {
+            font-size: .9rem;
+            color: #12332c;
+        }
+
+        .icon-dropdown-list {
+            max-height: 320px;
+            overflow: auto;
+        }
+
+        .icon-dropdown-item {
+            display: block;
+            padding: 12px 14px;
+            text-decoration: none;
+            color: #12332c;
+            border-top: 1px solid rgba(14,124,107,.08);
+        }
+
+        .icon-dropdown-item:hover {
+            background: #f3f8f6;
+            color: #0e7c6b;
+        }
+
+        .icon-dropdown-item.unread {
+            background: #f4fbf8;
+        }
+
+        .icon-dropdown-item small {
+            display: block;
+            color: #5a736e;
+            margin-top: 2px;
+        }
+
+        .icon-dropdown-empty {
+            padding: 18px 14px;
+            color: #5a736e;
+            font-size: .9rem;
+        }
+
+        .icon-dropdown-foot a {
+            color: #0e7c6b;
+            font-weight: 700;
+            font-size: .82rem;
+            text-decoration: none;
         }
 
         /* Mobile Toggle — lives in the top bar on small screens */
@@ -529,9 +646,87 @@
 
         /* Content Area */
         .content-area {
-            padding: 30px;
+            padding: 28px;
             flex: 1;
             min-width: 0;
+            color: #12332c;
+        }
+
+        .content-area .text-muted,
+        .content-area small {
+            color: #3d524c !important;
+        }
+
+        .content-area .welcome-card,
+        .content-area .welcome-card .welcome-meta-item,
+        .content-area .welcome-card .welcome-meta-item i {
+            color: #f4fbf8 !important;
+        }
+
+        .content-area .welcome-card .welcome-kicker {
+            color: #8ee0cc !important;
+        }
+
+        .content-area .welcome-card h1 {
+            color: #fff !important;
+        }
+
+        .content-area .notification-icon,
+        .content-area .document-icon,
+        .content-area .stat-icon,
+        .content-area .stat-icon-container,
+        .content-area .quick-action-icon {
+            background: #e7f5f1;
+            color: #0b5c4e;
+        }
+
+        .content-area .notification-icon i,
+        .content-area .document-icon i,
+        .content-area .stat-icon i,
+        .content-area .stat-icon-container i,
+        .content-area .quick-action-icon i {
+            color: inherit;
+        }
+
+        .content-area .card,
+        .content-area .dashboard-card {
+            background: #fff;
+            border: 1px solid rgba(14,124,107,.14);
+            border-radius: 18px;
+            box-shadow: 0 10px 28px rgba(16,32,24,.05);
+        }
+
+        .content-area .card-header {
+            background: #fff;
+            border-bottom: 1px solid rgba(14,124,107,.12);
+        }
+
+        .content-area .btn-primary {
+            background: #0e7c6b;
+            border-color: #0e7c6b;
+        }
+
+        .content-area .btn-primary:hover,
+        .content-area .btn-primary:focus {
+            background: #0b5c4e;
+            border-color: #0b5c4e;
+        }
+
+        .content-area .btn-outline-primary {
+            color: #0e7c6b;
+            border-color: #0e7c6b;
+        }
+
+        .content-area .btn-outline-primary:hover {
+            background: #0e7c6b;
+            border-color: #0e7c6b;
+            color: #fff;
+        }
+
+        .content-area .form-control:focus,
+        .content-area .form-select:focus {
+            border-color: #0e7c6b;
+            box-shadow: 0 0 0 3px rgba(14,124,107,.12);
         }
 
         /* Alert Messages */
@@ -752,12 +947,26 @@
             ->whereDate('created_at', '>=', now()->subDays(3))
             ->count();
         $nwAvatar = $nwUser->avatar_url ?: asset('images/default-avatar.png');
+        $nwNotifications = $nwUser->notifications()->latest()->limit(6)->get();
+        $nwMessages = \App\Models\Message::query()
+            ->where(function ($query) use ($nwUser) {
+                $query->where('sender_id', $nwUser->id)
+                    ->orWhere('receiver_id', $nwUser->id);
+            })
+            ->whereNull('group_id')
+            ->with(['sender:id,name', 'receiver:id,name'])
+            ->latest()
+            ->limit(20)
+            ->get()
+            ->unique(fn ($message) => $message->sender_id === $nwUser->id ? $message->receiver_id : $message->sender_id)
+            ->take(6)
+            ->values();
     @endphp
     <!-- Overlay for mobile -->
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
 
     <!-- Enhanced Sidebar -->
-    <nav class="sidebar" id="sidebar" aria-label="Non-working navigation">
+    <nav class="sidebar" id="sidebar" aria-label="Member navigation">
         <button type="button" class="collapse-toggle d-none d-md-flex" onclick="toggleSidebarCollapse()" title="Toggle Sidebar" aria-label="Collapse sidebar">
             <i class="fas fa-chevron-left"></i>
         </button>
@@ -765,8 +974,8 @@
         <div class="sidebar-brand">
             <div class="brand-mark">{{ strtoupper(substr(config('app.name', 'SS'), 0, 1)) }}</div>
             <div class="brand-copy">
-                <strong>{{ config('app.name', 'SmartSpend') }}</strong>
-                <span>Student hub</span>
+                <strong>SmartSpend</strong>
+                <span>Member</span>
             </div>
         </div>
 
@@ -782,7 +991,7 @@
                 </div>
                 <div class="user-meta">
                     <h5 class="user-name">{{ $nwUser->name }}</h5>
-                    <span class="user-role">Non-working</span>
+                    <span class="user-role">{{ $nwUser->role_label }}</span>
                 </div>
             </div>
         </div>
@@ -795,6 +1004,13 @@
                        href="{{ route('nonWorking.dashboard') }}" data-tip="Dashboard">
                         <span class="nav-ico"><x-icon-dashboard /></span>
                         <span class="nav-label">Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('nonWorking.expenses.*') ? 'active' : '' }}"
+                       href="{{ route('nonWorking.expenses.index') }}" data-tip="Expenses">
+                        <span class="nav-ico"><i class="fas fa-wallet"></i></span>
+                        <span class="nav-label">Expenses</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -815,6 +1031,13 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('nonWorking.posts.*') ? 'active' : '' }}"
+                       href="{{ route('nonWorking.posts.index') }}" data-tip="My Posts">
+                        <span class="nav-ico"><i class="fas fa-pen"></i></span>
+                        <span class="nav-label">My Posts</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('nonWorking.events.*') ? 'active' : '' }}"
                        href="{{ route('nonWorking.events.index') }}" data-tip="Events">
                         <span class="nav-ico"><i class="fas fa-calendar-alt"></i></span>
@@ -828,29 +1051,45 @@
                         <span class="nav-label">Documents</span>
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('nonWorking.saved') ? 'active' : '' }}"
+                       href="{{ route('nonWorking.saved') }}" data-tip="Saved">
+                        <span class="nav-ico"><i class="fas fa-bookmark"></i></span>
+                        <span class="nav-label">Saved</span>
+                    </a>
+                </li>
+                @if(\App\Models\Event::forApplicants()->exists())
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('nonWorking.franchise.*') ? 'active' : '' }}"
+                       href="{{ route('nonWorking.franchise.status') }}" data-tip="Franchise">
+                        <span class="nav-ico"><i class="fas fa-store"></i></span>
+                        <span class="nav-label">Franchise</span>
+                    </a>
+                </li>
+                @endif
             </ul>
 
             <p class="nav-section">Account</p>
             <ul>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->routeIs('nonWorking.chat*') ? 'active' : '' }}"
-                       href="{{ route('nonWorking.chat') }}" data-tip="Messages">
+                    <button type="button" class="nav-link {{ request()->routeIs('nonWorking.chat*') ? 'active' : '' }}"
+                       data-tip="Messages" onclick="toggleIconMenu('messageMenu', event)">
                         <span class="nav-ico"><x-icon-message /></span>
                         <span class="nav-label">Messages</span>
                         @if($unreadChat > 0)
                             <span class="nav-badge">{{ $unreadChat > 9 ? '9+' : $unreadChat }}</span>
                         @endif
-                    </a>
+                    </button>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->routeIs('nonWorking.notifications.index') ? 'active' : '' }}"
-                       href="{{ route('nonWorking.notifications.index') }}" data-tip="Notifications">
+                    <button type="button" class="nav-link {{ request()->routeIs('nonWorking.notifications.index') ? 'active' : '' }}"
+                       data-tip="Notifications" onclick="toggleIconMenu('notificationMenu', event)">
                         <span class="nav-ico"><i class="fas fa-bell"></i></span>
                         <span class="nav-label">Notifications</span>
                         @if($unreadNotifications > 0)
                             <span class="nav-badge">{{ $unreadNotifications }}</span>
                         @endif
-                    </a>
+                    </button>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('nonWorking.profile') ? 'active' : '' }}"
@@ -881,10 +1120,7 @@
                 <i class="fas fa-bars"></i>
             </button>
             <div style="min-width:0; flex:1;">
-                <h1 class="page-title">
-                    <i class="fas fa-{{ $icon ?? 'home' }}"></i>
-                    @yield('page-title', 'Dashboard')
-                </h1>
+                <h1 class="page-title">@yield('page-title', 'Dashboard')</h1>
                 <nav aria-label="breadcrumb">
                     <ol class="breadcrumb">
                         <li class="breadcrumb-item"><a href="{{ route('nonWorking.dashboard') }}">Home</a></li>
@@ -894,15 +1130,62 @@
             </div>
             <div class="d-flex align-items-center gap-3">
                 <div class="quick-actions">
-                    <a href="{{ route('nonWorking.notifications.index') }}" class="quick-action-btn" title="Notifications">
-                        <i class="fas fa-bell"></i>
-                        @if($unreadNotifications > 0)
-                            <span class="notification-dot"></span>
-                        @endif
-                    </a>
-                    <a href="{{ route('nonWorking.chat') }}" class="quick-action-btn" title="Messages">
-                        <x-icon-message />
-                    </a>
+                    <div class="icon-menu" id="notificationMenu">
+                        <button type="button" class="quick-action-btn" title="Notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notificationDropdown" onclick="toggleIconMenu('notificationMenu', event)">
+                            <i class="fas fa-bell"></i>
+                            @if($unreadNotifications > 0)
+                                <span class="notification-dot"></span>
+                            @endif
+                        </button>
+                        <div class="icon-dropdown" id="notificationDropdown">
+                            <div class="icon-dropdown-head"><strong>Notifications</strong></div>
+                            <div class="icon-dropdown-list">
+                                @forelse($nwNotifications as $notification)
+                                    @php
+                                        $nwData = is_array($notification->data) ? $notification->data : [];
+                                        $nwLink = $nwData['action_url'] ?? $nwData['link'] ?? route('nonWorking.notifications.index');
+                                    @endphp
+                                    <a class="icon-dropdown-item {{ $notification->read_at ? '' : 'unread' }}" href="{{ $nwLink }}">
+                                        <strong>{{ $nwData['title'] ?? 'Notification' }}</strong>
+                                        <small>{{ $nwData['message'] ?? 'You have a new notification.' }}</small>
+                                        <small>{{ $notification->created_at->diffForHumans() }}</small>
+                                    </a>
+                                @empty
+                                    <div class="icon-dropdown-empty">No notifications yet.</div>
+                                @endforelse
+                            </div>
+                            <div class="icon-dropdown-foot">
+                                <a href="{{ route('nonWorking.notifications.index') }}">View all notifications</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="icon-menu" id="messageMenu">
+                        <button type="button" class="quick-action-btn" title="Messages" aria-label="Messages" aria-expanded="false" aria-controls="messageDropdown" onclick="toggleIconMenu('messageMenu', event)">
+                            <x-icon-message />
+                            @if($unreadChat > 0)
+                                <span class="notification-dot"></span>
+                            @endif
+                        </button>
+                        <div class="icon-dropdown" id="messageDropdown">
+                            <div class="icon-dropdown-head"><strong>Messages</strong></div>
+                            <div class="icon-dropdown-list">
+                                @forelse($nwMessages as $message)
+                                    @php
+                                        $partner = $message->sender_id === $nwUser->id ? $message->receiver : $message->sender;
+                                    @endphp
+                                    <a class="icon-dropdown-item {{ $message->receiver_id === $nwUser->id && ! $message->is_read ? 'unread' : '' }}" href="{{ $partner ? route('nonWorking.chat', ['user' => $partner->id]) : route('nonWorking.chat') }}">
+                                        <strong>{{ $partner->name ?? 'Conversation' }}</strong>
+                                        <small>{{ \Illuminate\Support\Str::limit($message->message ?: 'Attachment', 80) }}</small>
+                                    </a>
+                                @empty
+                                    <div class="icon-dropdown-empty">No messages yet.</div>
+                                @endforelse
+                            </div>
+                            <div class="icon-dropdown-foot">
+                                <a href="{{ route('nonWorking.chat') }}">Open messages</a>
+                            </div>
+                        </div>
+                    </div>
                     <a href="{{ route('account.profile') }}" class="quick-action-btn" title="Settings">
                         <i class="fas fa-cog"></i>
                     </a>
@@ -985,6 +1268,31 @@
             }, 5000);
         });
 
+        function toggleIconMenu(id, event) {
+            event.preventDefault();
+            event.stopPropagation();
+            document.querySelectorAll('.icon-menu').forEach(function(menu) {
+                const open = menu.id === id ? !menu.classList.contains('open') : false;
+                menu.classList.toggle('open', open);
+                const button = menu.querySelector('button');
+                if (button) {
+                    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+                }
+            });
+        }
+
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.icon-menu')) {
+                document.querySelectorAll('.icon-menu.open').forEach(function(menu) {
+                    menu.classList.remove('open');
+                    const button = menu.querySelector('button');
+                    if (button) {
+                        button.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
+        });
+
         // Toggle sidebar collapse (desktop)
         function toggleSidebarCollapse() {
             sidebar.classList.toggle('collapsed');
@@ -1065,21 +1373,16 @@
             });
         });
 
-        // Add loading state to buttons
-        document.querySelectorAll('button[type="submit"]').forEach(button => {
-            button.addEventListener('click', function() {
-                if (this.form && this.form.matches('[data-ce-form]')) return;
-                if (this.form && this.form.checkValidity()) {
-                    const originalText = this.innerHTML;
-                    this.disabled = true;
-                    this.innerHTML = '<span class="loading-spinner"></span> Loading...';
-
-                    // Re-enable after 10 seconds in case of error
-                    setTimeout(() => {
-                        this.disabled = false;
-                        this.innerHTML = originalText;
-                    }, 10000);
-                }
+        // Disable submit buttons only after the browser has started the request.
+        // Disabling them inside the click handler cancels the form submit.
+        document.querySelectorAll('form').forEach(form => {
+            form.addEventListener('submit', function () {
+                if (form.matches('[data-ce-form]')) return;
+                const button = form.querySelector('button[type="submit"]');
+                if (!button) return;
+                window.setTimeout(function () {
+                    button.disabled = true;
+                }, 0);
             });
         });
     </script>

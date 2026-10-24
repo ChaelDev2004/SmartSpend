@@ -440,8 +440,9 @@
                                 $s = $statusMap[$statusKey];
 
                                 $pct = null;
-                                if ($isGraded && $activity->points > 0) {
-                                    $pct = round(($submission->score / $activity->points) * 100);
+                                $maxPts = $activity->maxPoints();
+                                if ($isGraded && $submission->score !== null) {
+                                    $pct = round(($submission->score / $maxPts) * 100);
                                 }
                             @endphp
 
@@ -496,7 +497,7 @@
                                         <div class="grade-box">
                                             <div class="grade-score">
                                                 {{ $submission->score }}
-                                                <span>/ {{ $activity->points ?? '?' }}</span>
+                                                <span>/ {{ $maxPts }}</span>
                                             </div>
                                             <div class="grade-info">
                                                 <div class="grade-label">Your Score</div>

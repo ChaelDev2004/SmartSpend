@@ -29,7 +29,7 @@ class FranchisingAdminController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth:sanctum', 'role:franchising_admin']);
+        $this->middleware(['auth:sanctum', 'role:exact:dean,exact:super_admin']);
     }
 
     /**
@@ -443,7 +443,9 @@ class FranchisingAdminController extends Controller
 
         $eventData = collect($validated)->except(['payment_qr', 'payment_enabled'])->all();
         $eventData['created_by'] = Auth::id();
-        $eventData['status'] = $eventData['status'] ?? 'approved';
+        $eventData['status'] = 'pending';
+        $eventData['posted_by'] = null;
+        $eventData['posted_at'] = null;
         $eventData['payment_enabled'] = $request->boolean('payment_enabled');
         $eventData['paid_slots'] = (int) ($validated['paid_slots'] ?? 50);
         $eventData['payment_method'] = $validated['payment_method'] ?? 'gcash';
@@ -467,7 +469,7 @@ class FranchisingAdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Event created successfully.',
+            'message' => 'Event saved. It stays hidden until Super Admin posts it.',
             'data' => $event
         ], 201);
     }

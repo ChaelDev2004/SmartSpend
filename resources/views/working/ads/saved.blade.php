@@ -1,4 +1,4 @@
-@extends('layouts.working')
+@extends('layouts.nonworking')
 
 @section('title', 'Saved Ads')
 @section('page-title', 'Saved Ads')
@@ -10,7 +10,7 @@
 @endsection
 
 @section('page-actions')
-<a href="{{ route('working.ads.index') }}" class="btn btn-outline">
+<a href="{{ route('nonWorking.content.index') }}" class="btn btn-outline">
     <i class="fas fa-bullhorn" aria-hidden="true"></i> Browse All Ads
 </a>
 @endsection
@@ -310,7 +310,7 @@
             </div>
 
             <div class="wsv-footer">
-                <a href="{{ route('working.ads.show', $ad->id) }}" class="btn btn-primary wsv-btn-view">
+                <a href="{{ route('nonWorking.content.show', $ad->id) }}" class="btn btn-primary wsv-btn-view">
                     <i class="fas fa-eye" aria-hidden="true"></i> View Details
                 </a>
 
@@ -338,7 +338,7 @@
     <div class="wsv-empty-icon"><i class="fas fa-bookmark" aria-hidden="true"></i></div>
     <h3>No saved ads</h3>
     <p>You haven't saved any ads yet. Browse the content library and bookmark anything you want to revisit later.</p>
-    <a href="{{ route('working.ads.index') }}" class="btn btn-primary">
+    <a href="{{ route('nonWorking.content.index') }}" class="btn btn-primary">
         <i class="fas fa-search" aria-hidden="true"></i> Browse Ads
     </a>
 </div>

@@ -347,13 +347,13 @@
                         @php
                             $roles = [
                                 'admin' => 'System Administrator',
+                                'dean' => 'Dean',
                                 'super_admin' => 'Super Administrator',
                                 'sub_admin' => 'Sub Administrator',
                                 'cbma_student' => 'CBMA Student',
-                                'instructor_admin' => 'Instructor/Admin',
+                                'instructor_admin' => 'Instructor',
                                 'working' => 'Working Professional',
                                 'non_working' => 'Non-Working',
-                                'franchising_admin' => 'Franchising Admin',
                                 'guest' => 'Guest User',
                             ];
                         @endphp

@@ -350,8 +350,10 @@ class ActivityController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
+        $maxPoints = $submission->activity->maxPoints();
+
         $request->validate([
-            'score'    => 'required|numeric|min:0|max:' . ($submission->activity->points ?? 1000),
+            'score'    => 'required|numeric|min:0|max:' . $maxPoints,
             'feedback' => 'nullable|string|max:2000',
         ]);
 
@@ -799,6 +801,7 @@ public function getUnreadCount(Request $request)
             'description'        => $activity->description,
             'due_date'           => $activity->due_date,
             'points'             => $activity->points,
+            'max_points'         => $activity->maxPoints(),
             'attachments'        => $attachments,
             'submissions_count'  => $activity->submissions_count ?? null,
             'created_at'         => $activity->created_at,
@@ -959,7 +962,7 @@ public function getUnreadCount(Request $request)
             (int) $studentId,
             'submission_graded',
             'Activity Graded: ' . $activity->title,
-            'Your submission for "' . $activity->title . '" has been graded. Score: ' . $submission->score . '/' . ($activity->points ?? $activity->max_points ?? '100'),
+            'Your submission for "' . $activity->title . '" has been graded. Score: ' . $submission->score . '/' . $activity->maxPoints(),
             [
                 'activity_id'     => $activity->id,
                 'activity_title'  => $activity->title,
@@ -967,7 +970,7 @@ public function getUnreadCount(Request $request)
                 'class_name'      => $activity->classRoom->name,
                 'submission_id'   => $submission->id,
                 'score'           => $submission->score,
-                'max_score'       => $activity->points ?? $activity->max_points,
+                'max_score'       => $activity->maxPoints(),
                 'feedback'        => $submission->instructor_feedback,
                 'graded_at'       => now()->format('Y-m-d H:i:s'),
                 'instructor_name' => $instructor->name,
@@ -1018,7 +1021,7 @@ public function getUnreadCount(Request $request)
 
     private function notifyAdmins(string $type, array $data = []): void
     {
-        $admins = User::whereIn('role', ['admin', 'super_admin'])->get();
+        $admins = User::whereIn('role', User::platformAdminRoles())->get();
 
         foreach ($admins as $admin) {
             $this->createNotification(

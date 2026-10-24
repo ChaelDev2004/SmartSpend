@@ -125,7 +125,7 @@ class StudentDashboardController extends Controller
             if ($gradedSubmissions->count() > 0) {
                 $totalPercentage = 0;
                 foreach ($gradedSubmissions as $submission) {
-                    $maxPoints = $submission->activity->max_points ?: 100;
+                    $maxPoints = $submission->activity->maxPoints();
                     $percentage = ($submission->score / $maxPoints) * 100;
                     $totalPercentage += $percentage;
                 }

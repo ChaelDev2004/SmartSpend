@@ -29,6 +29,7 @@ use App\Http\Controllers\SubAdminController;
 use App\Http\Controllers\SubAdminContentController;
 use App\Http\Controllers\FranchisingAdminController;
 use App\Http\Controllers\WorkingController;
+use App\Http\Controllers\MemberSubmissionController;
 use App\Http\Controllers\ContentEngagementController;
 use App\Http\Controllers\EventEngagementController;
 use App\Http\Controllers\DocumentEngagementController;
@@ -103,7 +104,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/reset-password/{id}', ResetPassword::class)->name('reset-password')->middleware('signed');
 });
 
-Route::middleware(['auth', 'role:super_admin'])->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin'])->group(function () {
 
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
     Route::get('/billing', Billing::class)->name('billing');
@@ -158,7 +159,7 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('sup
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/super-admin/dashboard', [SuperAdminController::class, 'dashboard'])->name('super-admin.dashboard')->middleware('role:super_admin');
-    Route::get('/admin/dashboard', [SuperAdminController::class, 'dashboard'])->name('admin.dashboard')->middleware('role:admin');
+    Route::get('/admin/dashboard', Dashboard::class)->name('admin.dashboard')->middleware('role:admin');
 
     Route::prefix('account')->name('account.')->group(function () {
         Route::get('/profile', [ProfileController::class, 'settings'])->name('profile');
@@ -217,6 +218,23 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(fun
     Route::delete('/users/{user}', [SuperAdminController::class, 'destroy'])->name('user-management.destroy');
 
     Route::get('/search', [SuperAdminController::class, 'globalSearch'])->name('superadmin.search');
+    Route::get('/events/create', [SuperAdminController::class, 'createEvent'])->name('superadmin.events.create');
+    Route::post('/events', [SuperAdminController::class, 'storeEvent'])->name('superadmin.events.store');
+    Route::get('/events/post', [SuperAdminController::class, 'eventsToPost'])->name('superadmin.events.post');
+    Route::post('/events/{event}/post', [SuperAdminController::class, 'postEvent'])->name('superadmin.events.post.store');
+    Route::post('/events/{event}/reject', [SuperAdminController::class, 'rejectEvent'])->name('superadmin.events.reject');
+    Route::get('/events/members', [SuperAdminController::class, 'eventMembers'])->name('superadmin.events.members');
+    Route::get('/events/{event}/members', [SuperAdminController::class, 'eventMemberShow'])->name('superadmin.events.members.show');
+    Route::post('/events/{event}/members/{registration}/approve', [SuperAdminController::class, 'approveEventMember'])->name('superadmin.events.members.approve');
+    Route::post('/events/{event}/members/{registration}/reject', [SuperAdminController::class, 'rejectEventMember'])->name('superadmin.events.members.reject');
+    Route::post('/events/{event}/members/{registration}/remove', [SuperAdminController::class, 'removeEventMember'])->name('superadmin.events.members.remove');
+    Route::get('/content/create', [SuperAdminController::class, 'createContent'])->name('superadmin.content.create');
+    Route::post('/content', [SuperAdminController::class, 'storeContent'])->name('superadmin.content.store');
+    Route::get('/content/pending', [SuperAdminController::class, 'pendingContent'])->name('superadmin.content.pending');
+    Route::post('/content/{content}/approve', [SuperAdminController::class, 'approveContent'])->name('superadmin.content.approve');
+    Route::post('/content/{content}/reject', [SuperAdminController::class, 'rejectContent'])->name('superadmin.content.reject');
+    Route::get('/franchise/requests', [SuperAdminController::class, 'applyRequests'])->name('superadmin.franchise.requests');
+    Route::post('/franchise/requests/{applyRequest}', [SuperAdminController::class, 'updateApplyRequest'])->name('superadmin.franchise.requests.update');
     Route::get('/android-app', [SuperAdminController::class, 'androidApp'])->name('superadmin.android-app');
     Route::post('/android-app', [SuperAdminController::class, 'publishAndroidApp'])->name('superadmin.android-app.publish');
     Route::post('/android-app/from-path', [SuperAdminController::class, 'publishAndroidAppFromPath'])->name('superadmin.android-app.from-path');
@@ -248,7 +266,7 @@ Route::middleware(['auth', 'role:instructor_admin'])->group(function () {
 
 
 
-Route::middleware(['auth', 'role:super_admin,sub_admin'])->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin,sub_admin'])->group(function () {
     Route::get('attendance/scanner', [AttendanceController::class, 'scannerPage'])
         ->name('attendance.scanner');
 
@@ -257,7 +275,7 @@ Route::middleware(['auth', 'role:super_admin,sub_admin'])->group(function () {
         ->name('attendance.scan');
 });
 
-Route::middleware(['auth', 'role:super_admin,sub_admin,instructor_admin'])
+Route::middleware(['auth', 'role:super_admin,admin,sub_admin,instructor_admin'])
     ->get('/attendance/logs', [AttendanceController::class, 'logs'])
     ->name('attendance.logs');
 
@@ -781,7 +799,7 @@ Route::middleware(['auth', 'role:sub_admin'])
     Route::post('/{user}/toggle-status', [SubAdminController::class, 'toggleUserStatus'])
         ->name('subadmin.users.toggle-status');
 });
-Route::middleware(['auth', 'role:franchising_admin'])
+Route::middleware(['auth', 'role:exact:dean,exact:super_admin'])
     ->prefix('franchising-admin')
     ->name('franchisingAdmin.')
     ->group(function () {
@@ -846,7 +864,7 @@ Route::get('/export/events', [FranchisingAdminController::class, 'exportEvents']
 
 
 // Notification routes for franchising admin hahaha
-Route::middleware(['auth', 'role:franchising_admin'])->prefix('franchising')->name('franchising.')->group(function () {
+Route::middleware(['auth', 'role:exact:dean,exact:super_admin'])->prefix('franchising')->name('franchising.')->group(function () {
     Route::get('/notifications', [FranchisingAdminController::class, 'notifications'])->name('notifications.index');
     Route::post('/notifications/{notificationId}/mark-read', [FranchisingAdminController::class, 'markNotificationAsRead'])->name('notifications.mark-read');
     Route::post('/notifications/mark-all-read', [FranchisingAdminController::class, 'markAllNotificationsAsRead'])->name('notifications.mark-all-read');
@@ -855,7 +873,7 @@ Route::middleware(['auth', 'role:franchising_admin'])->prefix('franchising')->na
     Route::get('/notifications/recent', [FranchisingAdminController::class, 'getRecentNotifications'])->name('notifications.recent');
 });
 
-Route::middleware(['auth', 'role:franchising_admin'])
+Route::middleware(['auth', 'role:exact:dean,exact:super_admin'])
     ->prefix('franchising')
     ->name('franchising.')
     ->group(function () {
@@ -946,13 +964,13 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
     Route::redirect('/', '/working/dashboard')->name('home');
 
     // Dashboard
-    Route::get('/dashboard', [WorkingController::class, 'dashboard'])->name('dashboard');
+    Route::get('/dashboard', fn () => redirect()->route('nonWorking.dashboard'))->name('dashboard');
 
     // Top-nav browse feed
-    Route::get('/feed', [WorkingController::class, 'feed'])->name('feed');
+    Route::get('/feed', fn () => redirect()->route('nonWorking.feed'))->name('feed');
 
     // Ads/Content
-    Route::get('/ads', [WorkingController::class, 'adsIndex'])->name('ads.index');
+    Route::get('/ads', fn () => redirect()->route('nonWorking.content.index'))->name('ads.index');
     Route::get('/ads/search', [WorkingController::class, 'searchAds'])->name('ads.search');
     Route::get('/ads/category/{categoryId}', [WorkingController::class, 'adsByCategory'])->name('ads.category');
     Route::get('/ads/{ad}', [WorkingController::class, 'showAd'])->name('ads.show');
@@ -961,10 +979,10 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
     Route::get('/ads/{ad}/download', [WorkingController::class, 'downloadAdDetails'])->name('ads.download');
 
     // Saved Ads
-    Route::get('/saved-ads', [WorkingController::class, 'savedAds'])->name('ads.saved');
+    Route::get('/saved-ads', fn () => redirect()->route('nonWorking.saved'))->name('ads.saved');
 
     // Events
-    Route::get('/events', [WorkingController::class, 'eventsIndex'])->name('events.index');
+    Route::get('/events', fn () => redirect()->route('nonWorking.events.index'))->name('events.index');
     Route::get('/events/registrations/{registration}/ticket', [EventRegistrationController::class, 'ticket'])->name('events.ticket');
     Route::get('/events/{event}', [WorkingController::class, 'showEvent'])->name('events.show');
     Route::post('/events/{event}/register', [WorkingController::class, 'registerEvent'])->name('events.register');
@@ -976,7 +994,7 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
     Route::delete('/events/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('events.comments.destroy');
 
     // Profile
-    Route::get('/profile', [WorkingController::class, 'profile'])->name('profile');
+    Route::get('/profile', fn () => redirect()->route('nonWorking.profile'))->name('profile');
     Route::put('/profile', [WorkingController::class, 'updateProfile'])->name('profile.update');
 
     Route::post('/ads/{ad}/report', [WorkingController::class, 'reportAd'])
@@ -992,7 +1010,7 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
     Route::get('/Pages/Index', [WorkingController::class, 'index'])->name('pages.index');
 
     // Notifications
-    Route::get('/notifications', [WorkingController::class, 'notifications'])
+    Route::get('/notifications', fn () => redirect()->route('nonWorking.notifications.index'))
         ->name('notifications');
 
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])
@@ -1081,13 +1099,12 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
 
 // Working user franchise application routes
 Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')->group(function () {
-    Route::get('/franchise/apply', [WorkingController::class, 'showFranchiseApplicationForm'])
-        ->name('franchise.apply');
+    Route::get('/franchise/apply', [WorkingController::class, 'showFranchiseApplicationForm'])->name('franchise.apply');
     Route::post('/franchise/apply', [WorkingController::class, 'submitFranchiseApplication'])
         ->name('franchise.submit');
-    Route::get('/franchise/status', [WorkingController::class, 'franchiseApplicationStatus'])
-        ->name('franchise.status');
-    Route::get('/franchise/cancel/{application}', [WorkingController::class, 'cancelFranchiseApplication'])
+    Route::get('/franchise/status', [WorkingController::class, 'franchiseApplicationStatus'])->name('franchise.status');
+    Route::post('/franchise/events/{event}/request', [WorkingController::class, 'requestFranchiseApply'])->name('franchise.request');
+    Route::match(['get', 'post', 'delete'], '/franchise/cancel/{application}', [WorkingController::class, 'cancelFranchiseApplication'])
         ->name('franchise.cancel');
 });
 
@@ -1147,6 +1164,16 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
     // Non-Working User Routes
 Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('nonWorking.')->group(function () {
     Route::get('/dashboard', [NonWorkingController::class, 'dashboard'])->name('dashboard');
+
+    Route::get('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'index'])->name('expenses.index');
+    Route::post('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'store'])->name('expenses.store');
+    Route::post('/expenses/limits', [\App\Http\Controllers\MemberExpenseController::class, 'storeLimit'])->name('expenses.limits.store');
+    Route::delete('/expenses/limits/{spendingLimit}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyLimit'])->name('expenses.limits.destroy');
+    Route::post('/expenses/goals', [\App\Http\Controllers\MemberExpenseController::class, 'storeGoal'])->name('expenses.goals.store');
+    Route::post('/expenses/goals/{savingGoal}/add', [\App\Http\Controllers\MemberExpenseController::class, 'addToGoal'])->name('expenses.goals.add');
+    Route::delete('/expenses/goals/{savingGoal}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyGoal'])->name('expenses.goals.destroy');
+    Route::put('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'update'])->name('expenses.update');
+    Route::delete('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'destroy'])->name('expenses.destroy');
 
     // Top-nav browse feed
     Route::get('/feed', [NonWorkingController::class, 'feed'])->name('feed');
@@ -1212,6 +1239,20 @@ Route::post('/notifications/{id}/read', [NonWorkingController::class, 'markNotif
         Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage'])->name('delete');
         Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread');
     });
+
+    Route::get('/saved', [WorkingController::class, 'savedAds'])->name('saved');
+
+    Route::get('/franchise/apply', [WorkingController::class, 'showFranchiseApplicationForm'])->name('franchise.apply');
+    Route::post('/franchise/apply', [WorkingController::class, 'submitFranchiseApplication'])->name('franchise.submit');
+    Route::get('/franchise/status', [WorkingController::class, 'franchiseApplicationStatus'])->name('franchise.status');
+    Route::post('/franchise/events/{event}/request', [WorkingController::class, 'requestFranchiseApply'])->name('franchise.request');
+    Route::match(['get', 'post', 'delete'], '/franchise/cancel/{application}', [WorkingController::class, 'cancelFranchiseApplication'])->name('franchise.cancel');
+
+    Route::get('/my-posts', [MemberSubmissionController::class, 'index'])->name('posts.index');
+    Route::get('/my-posts/content', [MemberSubmissionController::class, 'createContent'])->name('posts.content.create');
+    Route::post('/my-posts/content', [MemberSubmissionController::class, 'storeContent'])->name('posts.content.store');
+    Route::get('/my-posts/events', [MemberSubmissionController::class, 'createEvent'])->name('posts.events.create');
+    Route::post('/my-posts/events', [MemberSubmissionController::class, 'storeEvent'])->name('posts.events.store');
 
 });
 
@@ -1296,37 +1337,12 @@ Route::get('/images/{name}', function($name) {
 
 
 
-Route::middleware(['auth', 'role:franchising_admin'])
-    ->prefix('franchising-admin')
-    ->name('franchisingAdmin.')
-    ->group(function () {
-
-        Route::get('/chat', [ChatController::class, 'index'])->name('chat');
-
-        Route::prefix('chat')->name('chat.')->group(function () {
-
-            Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
-            Route::get('/messages/{userId}', [ChatController::class, 'getMessages'])->name('messages');
-            Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages'])->name('group.messages');
-
-            Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
-            Route::post('/group/create', [ChatController::class, 'createGroup'])->name('group.create');
-            Route::post('/mark-read', [ChatController::class, 'markAsRead'])->name('mark.read');
-
-            Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage'])->name('delete');
-            Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread');
-
-        });
-
-    });
-
-
-    Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')->group(function () {
+Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')->group(function () {
 
 
 
        Route::post('/chat/send', [ChatController::class, 'sendMessage'])->name('chat.send');
-Route::get('/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
+Route::get('/chat', fn () => redirect()->route('nonWorking.chat'))->name('chat');
 
         Route::prefix('chat')->name('chat.')->group(function () {
 
@@ -1423,6 +1439,12 @@ Route::get('/chat', [ChatController::class, 'WorkingIndex'])->name('chat');
         Route::post('/contents/{content}/comments', [ContentEngagementController::class, 'storeComment'])->name('contents.comments.store');
         Route::delete('/contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment'])->name('contents.comments.destroy');
 
+        Route::get('/franchise/apply', [WorkingController::class, 'showFranchiseApplicationForm'])->name('franchise.apply');
+        Route::post('/franchise/apply', [WorkingController::class, 'submitFranchiseApplication'])->name('franchise.submit');
+        Route::get('/franchise/status', [WorkingController::class, 'franchiseApplicationStatus'])->name('franchise.status');
+        Route::post('/franchise/events/{event}/request', [WorkingController::class, 'requestFranchiseApply'])->name('franchise.request');
+        Route::match(['get', 'post', 'delete'], '/franchise/cancel/{application}', [WorkingController::class, 'cancelFranchiseApplication'])->name('franchise.cancel');
+
         Route::post('/documents/{document}/like', [DocumentEngagementController::class, 'toggleLike'])->name('documents.like');
         Route::post('/documents/{document}/comments', [DocumentEngagementController::class, 'storeComment'])->name('documents.comments.store');
         Route::delete('/documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment'])->name('documents.comments.destroy');
@@ -1498,20 +1520,7 @@ Route::post('/login', function (\Illuminate\Http\Request $request) {
             ->with('success', 'Welcome back, ' . $user->name . '!');
     }
 
-    $redirect = match ($user->role) {
-        'guest' => route('guest.dashboard'),
-        'instructor_admin' => route('instructor.dashboard'),
-        'cbma_student' => route('student.dashboard'),
-        'sub_admin' => route('subadmin.franchise.dashboard'),
-        'franchising_admin' => route('franchisingAdmin.dashboard'),
-        'working' => route('working.dashboard'),
-        'non_working' => route('nonWorking.dashboard'),
-        'super_admin' => route('dashboard'),
-        'admin' => route('admin.dashboard'),
-        default => route('guest.dashboard'),
-    };
-
-    return redirect()->intended($redirect)
+    return redirect()->intended(route($user->dashboardRouteName()))
         ->with('success', 'Welcome back, ' . $user->name . '!');
 })->middleware('guest')->name('login.post');
 
@@ -1552,6 +1561,6 @@ Route::post('/register', function (\Illuminate\Http\Request $request) {
     auth()->login($user);
     $request->session()->regenerate();
 
-    return redirect()->route('guest.dashboard')
+    return redirect()->route('nonWorking.dashboard')
         ->with('success', 'Account created successfully. Awaiting role assignment by an administrator.');
 })->middleware('guest')->name('register.post');

@@ -1,0 +1,424 @@
+@extends('layouts.nonworking')
+
+@section('title', 'Expenses')
+@section('page-title', 'Expenses')
+
+@php
+    $icons = [
+        'Food' => 'fa-utensils',
+        'Transportation' => 'fa-bus',
+        'Bills' => 'fa-file-invoice-dollar',
+        'Entertainment' => 'fa-film',
+        'Travelling' => 'fa-plane',
+        'Health' => 'fa-heart-pulse',
+        'Education' => 'fa-graduation-cap',
+        'Shopping' => 'fa-shopping-bag',
+        'Salary' => 'fa-briefcase',
+        'Allowance' => 'fa-hand-holding-dollar',
+        'Freelance' => 'fa-laptop',
+        'Business' => 'fa-store',
+        'Gift' => 'fa-gift',
+        'Others' => 'fa-tag',
+    ];
+    $formType = old('type', optional($editing)->type ?? 'expense');
+    $formCategory = old('category', optional($editing)->category ?? ($formType === 'income' ? 'Salary' : 'Food'));
+    $existingDate = optional($editing)->transaction_date;
+    $formDate = old('transaction_date', $existingDate ? $existingDate->format('Y-m-d') : now()->format('Y-m-d'));
+    $filters = array_filter([
+        'period' => $period,
+        'type' => $type,
+        'category' => $category,
+        'search' => $search,
+    ]);
+    $filters['tab'] = $tab;
+    $money = fn ($amount) => '₱'.number_format((float) $amount, 2);
+    $maxCategory = max(1, (float) $byCategory->max('total'));
+    $periodLabel = match ($period) {
+        'year' => now()->format('Y'),
+        'all' => 'All time',
+        default => now()->format('F Y'),
+    };
+@endphp
+
+@section('content')
+<div class="spend">
+    <section class="spend-hero">
+        <div>
+            <p class="spend-kicker">{{ $periodLabel }}</p>
+            <p class="spend-hero-label">Balance</p>
+            <p class="spend-hero-balance {{ $balance < 0 ? 'is-down' : '' }}">{{ $money($balance) }}</p>
+        </div>
+        <div class="spend-hero-side">
+            <div class="spend-hero-metric">
+                <span class="spend-hero-ico"><i class="fas fa-plus" aria-hidden="true"></i></span>
+                <div>
+                    <p>Income</p>
+                    <strong>{{ $money($totalIncome) }}</strong>
+                </div>
+            </div>
+            <div class="spend-hero-metric">
+                <span class="spend-hero-ico is-out"><i class="fas fa-minus" aria-hidden="true"></i></span>
+                <div>
+                    <p>Expenses</p>
+                    <strong>{{ $money($totalExpenses) }}</strong>
+                </div>
+            </div>
+        </div>
+        <div class="spend-periods" role="group" aria-label="Time period">
+            @foreach (['month' => 'This month', 'year' => 'This year', 'all' => 'All time'] as $key => $label)
+                <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['period' => $key])) }}"
+                   class="{{ $period === $key ? 'is-active' : '' }}">{{ $label }}</a>
+            @endforeach
+        </div>
+    </section>
+
+    <nav class="spend-tabs" aria-label="Expense tracker">
+        <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['tab' => 'transactions'])) }}"
+           class="{{ $tab === 'transactions' ? 'is-active' : '' }}"
+           @if ($tab === 'transactions') aria-current="page" @endif>
+            <i class="fas fa-receipt" aria-hidden="true"></i> Transactions
+        </a>
+        <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['tab' => 'limits'])) }}"
+           class="{{ $tab === 'limits' ? 'is-active' : '' }}"
+           @if ($tab === 'limits') aria-current="page" @endif>
+            <i class="fas fa-gauge-high" aria-hidden="true"></i> Limits
+            @if ($spendingLimits->isNotEmpty())
+                <span>{{ $spendingLimits->count() }}</span>
+            @endif
+        </a>
+        <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['tab' => 'goals'])) }}"
+           class="{{ $tab === 'goals' ? 'is-active' : '' }}"
+           @if ($tab === 'goals') aria-current="page" @endif>
+            <i class="fas fa-bullseye" aria-hidden="true"></i> Goals
+            @if ($savingGoals->isNotEmpty())
+                <span>{{ $savingGoals->count() }}</span>
+            @endif
+        </a>
+    </nav>
+
+    @if ($tab === 'transactions')
+    <div class="spend-grid">
+        <div class="spend-side">
+        <section class="spend-card spend-entry">
+            <h3>{{ $editing ? 'Edit transaction' : 'Add transaction' }}</h3>
+            <form method="POST" action="{{ $editing ? route('nonWorking.expenses.update', $editing) : route('nonWorking.expenses.store') }}">
+                @csrf
+                @if ($editing)
+                    @method('PUT')
+                @endif
+                <input type="hidden" name="period" value="{{ $period }}">
+
+                <fieldset class="spend-types">
+                    <legend class="visually-hidden">Transaction type</legend>
+                    <label class="{{ $formType === 'expense' ? 'is-active' : '' }}">
+                        <input type="radio" name="type" value="expense" {{ $formType === 'expense' ? 'checked' : '' }}>
+                        <i class="fas fa-minus" aria-hidden="true"></i> Expense
+                    </label>
+                    <label class="{{ $formType === 'income' ? 'is-active is-in' : '' }}">
+                        <input type="radio" name="type" value="income" {{ $formType === 'income' ? 'checked' : '' }}>
+                        <i class="fas fa-plus" aria-hidden="true"></i> Income
+                    </label>
+                </fieldset>
+                @error('type') <p class="spend-error">{{ $message }}</p> @enderror
+
+                <label class="spend-field">
+                    <span>Amount</span>
+                    <div class="spend-amount-input">
+                        <span aria-hidden="true">₱</span>
+                        <input type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required
+                               value="{{ old('amount', optional($editing)->amount) }}" inputmode="decimal" placeholder="0.00">
+                    </div>
+                </label>
+                @error('amount') <p class="spend-error">{{ $message }}</p> @enderror
+
+                <label class="spend-field">
+                    <span>Category</span>
+                    <select name="category" id="spend-category" required>
+                        @foreach (($formType === 'income' ? $incomeCategories : $expenseCategories) as $name)
+                            <option value="{{ $name }}" {{ $formCategory === $name ? 'selected' : '' }}>{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                @error('category') <p class="spend-error">{{ $message }}</p> @enderror
+
+                <label class="spend-field">
+                    <span>Date</span>
+                    <input type="date" name="transaction_date" required value="{{ $formDate }}">
+                </label>
+                @error('transaction_date') <p class="spend-error">{{ $message }}</p> @enderror
+
+                <label class="spend-field">
+                    <span>Notes</span>
+                    <textarea name="notes" maxlength="500" rows="3" placeholder="What was this for?">{{ old('notes', optional($editing)->notes) }}</textarea>
+                </label>
+                @error('notes') <p class="spend-error">{{ $message }}</p> @enderror
+
+                <div class="spend-actions">
+                    <button type="submit" class="spend-btn">
+                        <i class="fas fa-{{ $editing ? 'save' : 'plus' }}" aria-hidden="true"></i>
+                        {{ $editing ? 'Save changes' : 'Add transaction' }}
+                    </button>
+                    @if ($editing)
+                        <a class="spend-btn spend-btn-ghost" href="{{ route('nonWorking.expenses.index', $filters) }}">Cancel</a>
+                    @endif
+                </div>
+            </form>
+        </section>
+
+        @if ($byCategory->isNotEmpty())
+            <section class="spend-card">
+                <h3><i class="fas fa-chart-bar" aria-hidden="true"></i> By category</h3>
+                <ul class="spend-bars">
+                    @foreach ($byCategory as $row)
+                        <li>
+                            <span class="spend-item-ico is-out"><i class="fas {{ $icons[$row->category] ?? 'fa-tag' }}" aria-hidden="true"></i></span>
+                            <div>
+                                <div class="spend-bar-label">
+                                    <strong>{{ $row->category }}</strong>
+                                    <span>{{ $money($row->total) }}</span>
+                                </div>
+                                <div class="spend-bar" role="img" aria-label="{{ $row->category }} {{ $money($row->total) }}">
+                                    <span style="width: {{ max(6, round(((float) $row->total / $maxCategory) * 100)) }}%"></span>
+                                </div>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+        </div>
+
+        <section class="spend-card spend-ledger">
+            <div class="spend-list-head">
+                <h3>Transactions <span>{{ $transactions->total() }}</span></h3>
+                <form method="GET" action="{{ route('nonWorking.expenses.index') }}" class="spend-filters">
+                    <input type="hidden" name="period" value="{{ $period }}">
+                    <input type="hidden" name="tab" value="transactions">
+                    <label>
+                        <span class="visually-hidden">Type</span>
+                        <select name="type" onchange="this.form.submit()">
+                            <option value="">All types</option>
+                            <option value="expense" {{ $type === 'expense' ? 'selected' : '' }}>Expenses</option>
+                            <option value="income" {{ $type === 'income' ? 'selected' : '' }}>Income</option>
+                        </select>
+                    </label>
+                    <label>
+                        <span class="visually-hidden">Search</span>
+                        <input type="search" name="search" value="{{ $search }}" placeholder="Search notes or category">
+                    </label>
+                    <button type="submit" class="spend-btn spend-btn-ghost" aria-label="Search transactions">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                    </button>
+                </form>
+            </div>
+
+            @if ($transactions->count())
+                <ul class="spend-list">
+                    @foreach ($transactions as $item)
+                        <li>
+                            <span class="spend-item-ico {{ $item->type === 'income' ? 'is-in' : 'is-out' }}">
+                                <i class="fas {{ $icons[$item->category] ?? 'fa-tag' }}" aria-hidden="true"></i>
+                            </span>
+                            <div class="spend-item-copy">
+                                <strong>{{ $item->category }}</strong>
+                                <p>
+                                    {{ $item->transaction_date->format('M j, Y') }}
+                                    @if ($item->notes)
+                                        · {{ $item->notes }}
+                                    @endif
+                                </p>
+                            </div>
+                            <span class="spend-amount {{ $item->type === 'income' ? 'is-in' : 'is-out' }}">
+                                {{ $item->type === 'income' ? '+' : '−' }}{{ $money($item->amount) }}
+                            </span>
+                            <div class="spend-item-actions">
+                                <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['edit' => $item->id])) }}" aria-label="Edit {{ $item->category }}">
+                                    <i class="fas fa-pen" aria-hidden="true"></i>
+                                </a>
+                                <form method="POST" action="{{ route('nonWorking.expenses.destroy', $item) }}" onsubmit="return confirm('Remove this transaction?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="period" value="{{ $period }}">
+                                    <button type="submit" aria-label="Remove {{ $item->category }}">
+                                        <i class="fas fa-trash" aria-hidden="true"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+                <div class="spend-pages">{{ $transactions->links() }}</div>
+            @else
+                <div class="spend-empty">
+                    <i class="fas fa-wallet" aria-hidden="true"></i>
+                    <h4>No transactions yet</h4>
+                    <p>Add an expense or income to start tracking this period.</p>
+                </div>
+            @endif
+        </section>
+    </div>
+    @else
+        @include('nonWorking.expenses.partials.plans', ['panel' => $tab])
+    @endif
+</div>
+@endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const categories = {
+            expense: @json($expenseCategories),
+            income: @json($incomeCategories)
+        };
+        const select = document.getElementById('spend-category');
+        const radios = document.querySelectorAll('input[name="type"]');
+        const current = @json($formCategory);
+
+        function fill(type) {
+            const list = categories[type] || categories.expense;
+            select.innerHTML = '';
+            list.forEach(function (name) {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                if (name === current) option.selected = true;
+                select.appendChild(option);
+            });
+            if (!list.includes(current) && select.options.length) {
+                select.options[0].selected = true;
+            }
+            document.querySelectorAll('.spend-types label').forEach(function (label) {
+                const input = label.querySelector('input');
+                label.classList.toggle('is-active', input && input.checked);
+                label.classList.toggle('is-in', input && input.checked && input.value === 'income');
+            });
+        }
+
+        radios.forEach(function (radio) {
+            radio.addEventListener('change', function () { fill(radio.value); });
+        });
+
+        const checked = document.querySelector('input[name="type"]:checked');
+        fill(checked ? checked.value : 'expense');
+    })();
+</script>
+@endpush
+
+@push('styles')
+<style>
+    .spend { display: grid; gap: 1rem; color: #12332c; }
+    .spend-tabs { display: flex; gap: .35rem; background: #fff; border: 1px solid rgba(14,124,107,.14); border-radius: 16px; padding: .35rem; }
+    .spend-tabs a { flex: 1; display: flex; align-items: center; justify-content: center; gap: .45rem; text-decoration: none; font-weight: 700; color: #12332c; border-radius: 12px; padding: .72rem .7rem; }
+    .spend-tabs a i { color: #0b5c4e; }
+    .spend-tabs a span { background: #e7f5f1; color: #0b5c4e; border-radius: 999px; font-size: .75rem; min-width: 1.3rem; text-align: center; padding: .05rem .4rem; }
+    .spend-tabs a.is-active { background: #0b1714; color: #f4fbf8; }
+    .spend-tabs a.is-active i { color: #8ee0cc; }
+    .spend-tabs a.is-active span { background: rgba(142,224,204,.18); color: #d7efe7; }
+    .spend-plans.is-single { grid-template-columns: minmax(0, 720px); }
+    .spend-hero {
+        background: #0b1714;
+        color: #f4fbf8;
+        border-radius: 18px;
+        padding: 1.25rem 1.35rem 1rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: .85rem 1.5rem;
+        align-items: end;
+    }
+    .spend-kicker { margin: 0; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8ee0cc; }
+    .spend-hero-label { margin: .45rem 0 0; color: #d7efe7; font-size: .85rem; font-weight: 700; }
+    .spend-hero-balance { margin: .1rem 0 0; font-size: 2.15rem; font-weight: 750; letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; }
+    .spend-hero-balance.is-down { color: #ffd0c2; }
+    .spend-hero-side { display: flex; gap: 1.1rem; }
+    .spend-hero-metric { display: flex; align-items: center; gap: .65rem; }
+    .spend-hero-metric p { margin: 0; color: #d7efe7; font-size: .78rem; font-weight: 700; }
+    .spend-hero-metric strong { display: block; color: #fff; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+    .spend-hero-ico { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(142,224,204,.16); color: #8ee0cc; }
+    .spend-hero-ico.is-out { background: rgba(255,208,194,.16); color: #ffd0c2; }
+    .spend-periods { grid-column: 1 / -1; display: flex; gap: .35rem; flex-wrap: wrap; }
+    .spend-periods a { color: #d7efe7; text-decoration: none; font-weight: 700; font-size: .82rem; padding: .38rem .75rem; border-radius: 999px; background: rgba(255,255,255,.08); }
+    .spend-periods a.is-active { background: #e7f5f1; color: #0b1714; }
+    .spend-grid { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .spend-side { display: grid; gap: 1rem; position: sticky; top: 84px; }
+    .spend-card { background: #fff; border: 1px solid rgba(14,124,107,.14); border-radius: 18px; padding: 1rem 1.05rem 1.05rem; }
+    .spend h3, .spend h4 { margin: 0; color: #12332c; font-size: 1.02rem; }
+    .spend h3 { display: flex; align-items: center; gap: .45rem; }
+    .spend h3 i, .spend h3 span { color: #0e7c6b; }
+    .spend h3 span { font-size: .78rem; background: #e7f5f1; color: #0b5c4e; border-radius: 999px; padding: .1rem .45rem; }
+    .spend-list-head, .spend-actions, .spend-bar-label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+    .spend-entry form, .spend-field { display: grid; gap: .4rem; }
+    .spend-entry form { margin-top: .85rem; }
+    .spend-field span { font-size: .78rem; font-weight: 700; color: #12332c; }
+    .spend-field input, .spend-field select, .spend-field textarea, .spend-filters select, .spend-filters input, .spend-add input {
+        width: 100%; border: 1px solid rgba(14,124,107,.24); border-radius: 12px; padding: .62rem .75rem; color: #12332c; background: #fff;
+    }
+    .spend-field input:focus, .spend-field select:focus, .spend-field textarea:focus, .spend-filters select:focus, .spend-filters input:focus, .spend-add input:focus {
+        outline: 2px solid rgba(14,124,107,.35); border-color: #0e7c6b;
+    }
+    .spend-amount-input { display: flex; align-items: center; border: 1px solid rgba(14,124,107,.24); border-radius: 12px; background: #fff; }
+    .spend-amount-input span { padding-left: .75rem; font-weight: 800; color: #0b5c4e; }
+    .spend-amount-input input { border: 0; outline: none; }
+    .spend-amount-input:focus-within { outline: 2px solid rgba(14,124,107,.35); border-color: #0e7c6b; }
+    .spend-types { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; border: 0; margin: 0; padding: 0; }
+    .spend-types label { display: flex; align-items: center; justify-content: center; gap: .4rem; border: 1px solid rgba(14,124,107,.24); border-radius: 12px; padding: .62rem; font-weight: 700; color: #12332c; background: #fff; cursor: pointer; }
+    .spend-types label.is-active { background: #3f241c; color: #fff5ee; border-color: #3f241c; }
+    .spend-types label.is-active.is-in { background: #0b1714; color: #f4fbf8; border-color: #0b1714; }
+    .spend-types input { position: absolute; opacity: 0; }
+    .spend-btn { border: 0; background: #0e7c6b; color: #f4fbf8; border-radius: 12px; padding: .68rem .95rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; text-decoration: none; }
+    .spend-btn-ghost { background: #e7f5f1; color: #0b5c4e; }
+    .spend-error { color: #9a3412; font-size: .8rem; font-weight: 700; margin: 0; }
+    .spend-filters { display: flex; gap: .45rem; align-items: center; }
+    .spend-filters label { margin: 0; }
+    .spend-filters input { min-width: 160px; }
+    .spend-filters .spend-btn { width: 42px; height: 42px; padding: 0; }
+    .spend-list { list-style: none; margin: .35rem 0 0; padding: 0; }
+    .spend-list li { display: flex; align-items: center; gap: .75rem; padding: .8rem .15rem; border-bottom: 1px solid rgba(14,124,107,.12); }
+    .spend-list li:last-child { border-bottom: 0; }
+    .spend-item-copy { min-width: 0; flex: 1; }
+    .spend-item-copy strong { color: #12332c; }
+    .spend-item-copy p, .spend-empty p, .spend-note { margin: .12rem 0 0; color: #3d524c; font-size: .84rem; }
+    .spend-item-copy p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .spend-amount { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; color: #12332c; }
+    .spend-amount.is-in { color: #0b5c4e; }
+    .spend-amount.is-out { color: #9a3412; }
+    .spend-item-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #e7f5f1; color: #0b5c4e; flex-shrink: 0; }
+    .spend-item-ico.is-out { background: #f8efe4; color: #9a3412; }
+    .spend-item-ico i, .spend-hero-ico i, .spend-types i { color: inherit; }
+    .spend-item-actions { display: flex; gap: .25rem; }
+    .spend-item-actions a, .spend-item-actions button, .spend-icon-btn { width: 34px; height: 34px; border-radius: 10px; border: 0; background: #e7f5f1; color: #0b5c4e; display: grid; place-items: center; }
+    .spend-empty { text-align: center; padding: 2.4rem 1rem 1.4rem; }
+    .spend-empty i { font-size: 1.4rem; color: #0b5c4e; background: #e7f5f1; width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; margin: 0 auto .75rem; }
+    .spend-bars { list-style: none; margin: .85rem 0 0; padding: 0; display: grid; gap: .65rem; }
+    .spend-bars li { display: flex; align-items: center; gap: .7rem; }
+    .spend-bars li > div { flex: 1; min-width: 0; }
+    .spend-bar { height: 8px; background: #e7f5f1; border-radius: 999px; overflow: hidden; margin-top: .35rem; }
+    .spend-bar span { display: block; height: 100%; background: #0e7c6b; border-radius: inherit; }
+    .spend-bar.is-warn span { background: #a16207; }
+    .spend-bar.is-over span { background: #9a3412; }
+    .spend-bar.is-done span { background: #0b5c4e; }
+    .spend-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .spend-plans h3 i { color: #0e7c6b; }
+    .spend-plan-form { display: grid; gap: .7rem; margin-top: .75rem; }
+    .spend-plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+    .spend-plan-grid .is-wide { grid-column: 1 / -1; }
+    .spend-disclosure { margin-top: .85rem; }
+    .spend-disclosure summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; color: #0b5c4e; background: #e7f5f1; border-radius: 12px; padding: .5rem .8rem; }
+    .spend-disclosure summary::-webkit-details-marker { display: none; }
+    .spend-goal { align-items: flex-start; }
+    .spend-add { display: flex; gap: .45rem; margin-top: .5rem; }
+    .spend-add input { min-width: 0; flex: 1; }
+    .spend-pages { margin-top: .8rem; }
+    .spend-pages .pagination { margin: 0; }
+    .spend-pages .page-link { color: #0b5c4e; }
+    .spend-pages .page-item.active .page-link { background: #0e7c6b; border-color: #0e7c6b; color: #f4fbf8; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    @media (max-width: 980px) {
+        .spend-hero, .spend-grid, .spend-plans, .spend-plans.is-single, .spend-plan-grid { grid-template-columns: 1fr; }
+        .spend-tabs { flex-direction: column; }
+        .spend-side { position: static; }
+        .spend-hero-side { justify-content: space-between; }
+        .spend-filters { width: 100%; }
+        .spend-filters input { min-width: 0; flex: 1; }
+    }
+</style>
+@endpush

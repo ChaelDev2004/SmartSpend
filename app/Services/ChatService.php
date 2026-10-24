@@ -13,13 +13,13 @@ class ChatService
 {
     const ALL_ROLES = [
         'admin',
+        'dean',
         'cbma_student',
         'instructor_admin',
         'super_admin',
         'guest',
         'working',
         'non_working',
-        'franchising_admin',
         'sub_admin',
     ];
 
@@ -65,25 +65,19 @@ class ChatService
             return true;
         }
 
-        // Franchising Admin and Sub Admin can chat all
-        if (in_array($senderRole, ['franchising_admin', 'sub_admin'])) {
-            return true;
-        }
-
-        // Admin can message all
-        if ($senderRole === 'admin') {
+        // Admin and Dean (same access) can message all
+        if (in_array($senderRole, User::adminEquivalentRoles(), true)) {
             return true;
         }
 
         // Specific role-based permissions
         switch ($senderRole) {
             case 'guest':
-                return in_array($receiverRole, ['franchising_admin', 'sub_admin', 'super_admin']);
+                return in_array($receiverRole, ['sub_admin', 'super_admin']);
 
             case 'working':
             case 'non_working':
                 return in_array($receiverRole, [
-                    'franchising_admin',
                     'sub_admin',
                     'super_admin',
                     'working',
@@ -91,14 +85,15 @@ class ChatService
                 ]);
 
             case 'cbma_student':
-                return in_array($receiverRole, ['instructor_admin', 'franchising_admin', 'sub_admin', 'super_admin']);
+                return in_array($receiverRole, ['instructor_admin', 'sub_admin', 'super_admin', 'admin', 'dean']);
 
             case 'instructor_admin':
-                // Can message Superadmin, dean, franchise admin, sub admin, and own CBMA students
+                // Can message Superadmin, dean/admin, sub admin, and own CBMA students
                 if (!in_array($receiverRole, [
                     'super_admin',
+                    'admin',
+                    'dean',
                     'instructor_admin',
-                    'franchising_admin',
                     'cbma_student',
                     'student',
                     'sub_admin'
@@ -126,21 +121,21 @@ class ChatService
             case 'super_admin':
             case 'sub_admin':
             case 'admin':
-            case 'franchising_admin':
+            case 'dean':
                 return self::ALL_ROLES;
 
             case 'guest':
-                return ['franchising_admin', 'sub_admin', 'super_admin'];
+                return ['sub_admin', 'super_admin'];
 
             case 'working':
             case 'non_working':
-                return ['franchising_admin', 'sub_admin', 'super_admin', 'working', 'non_working'];
+                return ['sub_admin', 'super_admin', 'working', 'non_working'];
 
             case 'cbma_student':
-                return ['instructor_admin', 'franchising_admin', 'sub_admin', 'super_admin'];
+                return ['instructor_admin', 'sub_admin', 'super_admin', 'admin', 'dean'];
 
             case 'instructor_admin':
-                return ['super_admin', 'instructor_admin', 'franchising_admin', 'cbma_student', 'sub_admin'];
+                return ['super_admin', 'admin', 'dean', 'instructor_admin', 'cbma_student', 'sub_admin'];
 
             default:
                 return [];
@@ -409,7 +404,6 @@ class ChatService
                 'super_admin' => route('superadmin.chat.index'),
                 'sub_admin' => route('subadmin.chat'),
                 'instructor_admin' => route('instructor.chat'),
-                'franchising_admin' => route('franchisingAdmin.chat'),
                 'working' => route('working.chat'),
                 'cbma_student' => route('student.chat'),
                 'non_working' => route('nonWorking.chat'),
@@ -475,7 +469,7 @@ class ChatService
      */
     public static function canCreateGroup(User $user): bool
     {
-        $allowedRoles = ['super_admin', 'sub_admin', 'admin', 'franchising_admin', 'instructor_admin'];
+        $allowedRoles = User::expandRoles(['super_admin', 'sub_admin', 'admin', 'instructor_admin']);
 
         return in_array(self::canonicalRole($user->role), $allowedRoles, true);
     }

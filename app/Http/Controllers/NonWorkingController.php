@@ -47,23 +47,23 @@ public function dashboard()
         ->toArray();
 
     // Event Statistics
-    $upcomingEvents = Event::where('status', 'approved')
-        ->where('event_date', '>=', now())
+    $upcomingEvents = Event::visible()
+        ->whereDate('event_date', '>=', now()->toDateString())
         ->count();
 
-    $pastEvents = Event::where('status', 'approved')
-        ->where('event_date', '<', now())
+    $pastEvents = Event::visible()
+        ->whereDate('event_date', '<', now()->toDateString())
         ->count();
 
     // Next event date
-    $nextEvent = Event::where('status', 'approved')
-        ->where('event_date', '>=', now())
+    $nextEvent = Event::visible()
+        ->whereDate('event_date', '>=', now()->toDateString())
         ->orderBy('event_date', 'asc')
         ->first();
     $nextEventDate = $nextEvent ? $nextEvent->event_date->format('M d, Y') : 'No events';
 
     // Monthly event distribution for chart
-    $monthlyEvents = Event::where('status', 'approved')
+    $monthlyEvents = Event::visible()
         ->whereYear('event_date', now()->year)
         ->selectRaw('MONTH(event_date) as month, COUNT(*) as count')
         ->groupBy('month')
@@ -78,9 +78,8 @@ public function dashboard()
         ->get();
 
     // Upcoming events with creator
-    $upcomingEventsList = Event::with('creator')
-        ->where('status', 'approved')
-        ->where('event_date', '>=', now())
+    $upcomingEventsList = Event::visible()->with('creator')
+        ->whereDate('event_date', '>=', now()->toDateString())
         ->orderBy('event_date')
         ->take(5)
         ->get();
@@ -96,15 +95,18 @@ public function dashboard()
         ->get();
 
     // Document Statistics
-    $documentCount = Document::whereJsonContains('viewable_by', 'non_working')
-        ->orWhereJsonContains('viewable_by', 'all')
+    $memberDocumentQuery = Document::query()
         ->where('is_published', true)
-        ->count();
+        ->where(function ($q) {
+            foreach (\App\Models\User::memberDocumentRoles() as $role) {
+                $q->orWhere('viewable_by', 'LIKE', '%"'.$role.'"%');
+            }
+        });
+
+    $documentCount = (clone $memberDocumentQuery)->count();
 
     // Recent documents
-    $recentDocuments = Document::whereJsonContains('viewable_by', 'non_working')
-        ->orWhereJsonContains('viewable_by', 'all')
-        ->where('is_published', true)
+    $recentDocuments = (clone $memberDocumentQuery)
         ->latest()
         ->take(3)
         ->get();
@@ -116,7 +118,7 @@ public function dashboard()
         $contentPublished = Content::where('status', 'approved')
             ->whereDate('created_at', $date)
             ->count();
-        $eventsScheduled = Event::where('status', 'approved')
+        $eventsScheduled = Event::visible()
             ->whereDate('event_date', $date)
             ->count();
 
@@ -160,11 +162,11 @@ public function dashboard()
  */
 public function feed()
 {
-    $feed = \App\Support\BrowseFeed::build(['all', 'non_working']);
+    $feed = \App\Support\BrowseFeed::build(\App\Models\User::memberDocumentRoles());
 
     $stats = [
         'contents' => Content::where('status', 'approved')->count(),
-        'events' => Event::where('status', 'approved')->whereNull('cancelled_at')->count(),
+        'events' => Event::visible()->whereNull('cancelled_at')->count(),
         'documents' => Document::where('is_published', true)->count(),
     ];
 
@@ -283,8 +285,7 @@ public function feed()
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::with('creator')
-            ->where('status', 'approved');
+        $query = Event::visible()->with('creator');
 
         // Search functionality
         if ($request->has('search')) {
@@ -296,13 +297,11 @@ public function feed()
             });
         }
 
-        // Filter by event status
-        if ($request->has('event_status')) {
-            if ($request->event_status === 'upcoming') {
-                $query->where('event_date', '>=', now());
-            } elseif ($request->event_status === 'past') {
-                $query->where('event_date', '<', now());
-            }
+        $status = $request->get('status', $request->get('event_status'));
+        if ($status === 'upcoming') {
+            $query->where('event_date', '>=', now());
+        } elseif ($status === 'past') {
+            $query->where('event_date', '<', now());
         }
 
         // Sort options
@@ -327,11 +326,11 @@ public function feed()
         $events = $query->paginate(12)->withQueryString();
 
         // Get statistics
-        $upcomingCount = Event::where('status', 'approved')
-            ->where('event_date', '>=', now())
+        $upcomingCount = Event::visible()
+            ->whereDate('event_date', '>=', now()->toDateString())
             ->count();
-        $pastCount = Event::where('status', 'approved')
-            ->where('event_date', '<', now())
+        $pastCount = Event::visible()
+            ->whereDate('event_date', '<', now()->toDateString())
             ->count();
 
         return view('nonWorking.events.index', compact('events', 'upcomingCount', 'pastCount'));
@@ -343,15 +342,14 @@ public function feed()
     public function showEvent(Event $event)
     {
         // Ensure only approved events can be viewed
-        if ($event->status !== 'approved') {
+        if (! $event->isVisible()) {
             abort(403, 'This event is not available.');
         }
 
         $event->load('creator');
 
         // Get related events
-        $relatedEvents = Event::with('creator')
-            ->where('status', 'approved')
+        $relatedEvents = Event::visible()->with('creator')
             ->where('id', '!=', $event->id)
             ->whereMonth('event_date', $event->event_date->month)
             ->whereYear('event_date', $event->event_date->year)
@@ -580,6 +578,10 @@ public function notifications(Request $request)
         $notification = Auth::user()->notifications()->where('id', $id)->firstOrFail();
         $notification->markAsRead();
 
+        if (request()->wantsJson()) {
+            return response()->json(['success' => true]);
+        }
+
         return back()->with('success', 'Notification marked as read.');
     }
 
@@ -589,6 +591,10 @@ public function notifications(Request $request)
     public function markAllNotificationsAsRead()
     {
         Auth::user()->unreadNotifications->markAsRead();
+
+        if (request()->wantsJson()) {
+            return response()->json(['success' => true]);
+        }
 
         return back()->with('success', 'All notifications marked as read.');
     }

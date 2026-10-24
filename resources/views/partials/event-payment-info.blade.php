@@ -1,4 +1,4 @@
-@if($event->isPaid())
+@if($event->showsPaymentTo(auth()->user()))
 <section class="event-payment-block" style="margin:1.25rem 0;padding:1.25rem;border:1px solid #bbf7d0;border-radius:0.75rem;background:#f0fdf4;">
     <h3 style="margin:0 0 0.5rem;font-size:1rem;font-weight:700;color:#065f46;">
         Paid registration — ₱{{ number_format($event->payment_amount, 2) }}
@@ -22,7 +22,7 @@
             <img src="{{ $event->payment_qr_url }}"
                  alt="GCash QR"
                  style="max-width:220px;width:100%;height:auto;border-radius:0.5rem;border:1px solid #d1d5db;background:#fff;padding:0.5rem;">
-            <div style="font-size:0.75rem;color:#6b7280;margin-top:0.35rem;">Scan this GCash QR to pay</div>
+            <div style="font-size:0.75rem;color:#6b7280;margin-top:0.35rem;">Scan this {{ strtoupper($event->payment_method ?? 'gcash') }} QR to pay</div>
         </div>
     @endif
 

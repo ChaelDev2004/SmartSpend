@@ -204,6 +204,8 @@
 const roleLabels = @json(collect(\App\Models\User::ROLES)->mapWithKeys(fn ($role) => [$role => \App\Models\User::formatRoleLabel($role)]));
 const roleStyles = {
     'super_admin':      { bg: '#FAEEDA', color: '#854F0B' },
+    'admin':            { bg: '#FCEBEB', color: '#A32D2D' },
+    'dean':             { bg: '#FAEEDA', color: '#854F0B' },
     'instructor_admin': { bg: '#E6F1FB', color: '#185FA5' },
     'cbma_student':     { bg: '#E1F5EE', color: '#0F6E56' },
     'guest':            { bg: '#F1EFE8', color: '#5F5E5A' },

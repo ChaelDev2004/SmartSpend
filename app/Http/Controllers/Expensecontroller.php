@@ -18,9 +18,10 @@ class ExpenseController extends Controller
         'guest',
         'working',
         'non_working',
-        'franchising_admin',
-            'sub_admin',
-            'super_admin'
+        'sub_admin',
+        'super_admin',
+        'admin',
+        'dean',
     ];
 
     // ──────────────────────────────────────────
@@ -92,11 +93,7 @@ class ExpenseController extends Controller
         ]);
 
         // Validate category belongs to the correct type
-        $validCategories = $validated['type'] === 'expense'
-            ? Expense::EXPENSE_CATEGORIES
-            : Expense::INCOME_CATEGORIES;
-
-        if (!in_array($validated['category'], $validCategories)) {
+        if (! Expense::isValidCategory($validated['type'], $validated['category'])) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid category for transaction type.',
@@ -156,11 +153,7 @@ class ExpenseController extends Controller
         $type = $validated['type'] ?? $expense->type;
         $category = $validated['category'] ?? $expense->category;
 
-        $validCategories = $type === 'expense'
-            ? Expense::EXPENSE_CATEGORIES
-            : Expense::INCOME_CATEGORIES;
-
-        if (!in_array($category, $validCategories)) {
+        if (! Expense::isValidCategory($type, $category)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid category for transaction type.',

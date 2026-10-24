@@ -592,7 +592,7 @@ class ChatController extends Controller
     /**
      * Create a new group chat
      *
-     * Auth users who can create: super_admin, sub_admin, admin, franchising_admin, instructor_admin.
+     * Auth users who can create: super_admin, sub_admin, admin, instructor_admin.
      * Invited members are attached immediately and can see + message the group.
      *
      * @param Request $request

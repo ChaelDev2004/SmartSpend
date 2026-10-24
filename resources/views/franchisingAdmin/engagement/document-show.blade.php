@@ -1,4 +1,4 @@
-@extends('layouts.franchising-admin')
+@extends('layouts.app-cms')
 
 @section('title', 'Document engagement · ' . $document->title)
 @section('icon', 'folder-open')

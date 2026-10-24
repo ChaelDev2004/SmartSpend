@@ -16,9 +16,10 @@ class ExpenseTrackerAccess
         'guest',
         'working',
         'non_working',
-        'franchising_admin',
         'super_admin',
         'sub_admin',
+        'admin',
+        'dean',
 
     ];
 

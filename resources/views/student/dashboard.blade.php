@@ -411,7 +411,7 @@
                             </td>
                             <td data-label="Score">
                                 @if($submission && $submission->score !== null)
-                                    {{ $submission->score }} / {{ $activity->points ?? $activity->max_points ?? 100 }}
+                                    {{ $submission->score }} / {{ $activity->maxPoints() }}
                                 @else
                                     —
                                 @endif

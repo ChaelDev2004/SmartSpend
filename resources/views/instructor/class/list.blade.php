@@ -147,6 +147,21 @@
     gap: 14px;
     position: relative;
     overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+}
+
+a.cl-kpi {
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+a.cl-kpi:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+    box-shadow: 0 12px 28px rgba(14,124,107,.12);
+    color: inherit;
+    text-decoration: none;
 }
 
 .cl-kpi::after {
@@ -510,13 +525,13 @@
 
     @if($totalClasses)
         <div class="cl-kpis">
-            <div class="cl-kpi">
+            <a href="{{ route('instructor.dashboard') }}" class="cl-kpi" title="Go to instructor dashboard">
                 <div class="cl-kpi-icon"><i class="fas fa-chalkboard"></i></div>
                 <div>
                     <div class="cl-kpi-val">{{ $totalClasses }}</div>
                     <div class="cl-kpi-lbl">Total classes</div>
                 </div>
-            </div>
+            </a>
             <div class="cl-kpi">
                 <div class="cl-kpi-icon"><i class="fas fa-user-graduate"></i></div>
                 <div>

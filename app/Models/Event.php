@@ -15,7 +15,11 @@ class Event extends Model
         'event_date', // Make sure this matches your database column
         'location',
         'created_by',
+        'posted_by',
+        'posted_at',
         'status',
+        'purpose',
+        'mop_roles',
         'image',
         'payment_enabled',
         'payment_amount',
@@ -31,15 +35,19 @@ class Event extends Model
 
       protected $casts = [
     'event_date' => 'datetime',
+    'posted_at' => 'datetime',
     'is_featured' => 'boolean',
     'cancelled_at' => 'datetime',
     'payment_enabled' => 'boolean',
+    'mop_roles' => 'array',
     'payment_amount' => 'decimal:2',
     'paid_slots' => 'integer',
 ];
 
     const STATUS_PENDING  = 'pending';
     const STATUS_APPROVED = 'approved';
+    const PURPOSE_MOP = 'mop';
+    const PURPOSE_APPLICANTS = 'applicants';
 
     /**
      * Creator (sub admin)
@@ -47,6 +55,80 @@ class Event extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function poster()
+    {
+        return $this->belongsTo(User::class, 'posted_by');
+    }
+
+    /**
+     * Visible to guest, working, and non-working only after Super Admin posts it.
+     */
+    public function scopePosted($query)
+    {
+        return $query->where('status', self::STATUS_APPROVED)
+            ->whereNotNull('posted_at')
+            ->whereNull('cancelled_at');
+    }
+
+    public function isPosted(): bool
+    {
+        return $this->status === self::STATUS_APPROVED
+            && $this->posted_at !== null
+            && $this->cancelled_at === null;
+    }
+
+    /**
+     * Approved events shown on guest, working, and non-working event pages.
+     */
+    public function scopeVisible($query)
+    {
+        return $query->where('status', self::STATUS_APPROVED)
+            ->whereNull('cancelled_at');
+    }
+
+    public function isVisible(): bool
+    {
+        return $this->status === self::STATUS_APPROVED
+            && $this->cancelled_at === null;
+    }
+
+    public function scopeForApplicants($query)
+    {
+        return $query->posted()->where('purpose', self::PURPOSE_APPLICANTS);
+    }
+
+    public function isForApplicants(): bool
+    {
+        return $this->isPosted() && $this->purpose === self::PURPOSE_APPLICANTS;
+    }
+
+    public function purposeLabel(): string
+    {
+        return match ($this->purpose) {
+            self::PURPOSE_APPLICANTS => 'For applicants',
+            self::PURPOSE_MOP => 'MOP',
+            default => '',
+        };
+    }
+
+    public function showsPaymentTo($viewer = null): bool
+    {
+        if (! $this->isPaid()) {
+            return false;
+        }
+
+        if ($this->purpose !== self::PURPOSE_MOP) {
+            return true;
+        }
+
+        $role = $viewer instanceof User ? $viewer->role : (is_string($viewer) ? $viewer : null);
+        if ($role === null && auth()->check()) {
+            $role = auth()->user()->role;
+        }
+
+        return in_array($role, $this->mop_roles ?? [], true);
     }
 
     /**

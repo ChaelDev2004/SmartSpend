@@ -1,20 +1,27 @@
-@extends('layouts.browse')
+@extends('layouts.nonworking')
 
 @section('title', 'Feed')
+@section('page-title', 'Feed')
 
 @section('content')
-<div style="margin-bottom:1.25rem;">
-    <p style="margin:0 0 .35rem;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#0e7c6b;">Member feed</p>
-    <h1 style="margin:0;font-size:1.85rem;font-weight:800;letter-spacing:-.03em;">Browse &amp; engage</h1>
-    <p style="margin:.4rem 0 0;color:#6b7f79;font-size:.92rem;max-width:36rem;">
-        Scroll to see content, events, and documents with media, likes, and comments.
-    </p>
-</div>
-
-<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.25rem;">
-    <span style="border-radius:999px;background:#e7f5f1;color:#0e7c6b;font-size:.75rem;font-weight:800;padding:.35rem .8rem;">{{ $stats['contents'] ?? 0 }} Content</span>
-    <span style="border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:.75rem;font-weight:800;padding:.35rem .8rem;">{{ $stats['events'] ?? 0 }} Events</span>
-    <span style="border-radius:999px;background:#fef3c7;color:#a16207;font-size:.75rem;font-weight:800;padding:.35rem .8rem;">{{ $stats['documents'] ?? 0 }} Docs</span>
+<style>
+.member-feed-head { max-width: 680px; margin: 0 auto 1.25rem; }
+.member-feed-head p { margin: 0 0 .85rem; color: #6b7f79; font-size: .92rem; }
+.member-feed-stats { display: flex; flex-wrap: wrap; gap: .5rem; }
+.member-feed-stats span {
+    border-radius: 999px; font-size: .75rem; font-weight: 800; padding: .35rem .8rem;
+}
+.member-feed-stats .is-content { background: rgba(14,124,107,.1); color: #0e7c6b; }
+.member-feed-stats .is-event { background: rgba(14,116,144,.1); color: #0e7490; }
+.member-feed-stats .is-doc { background: rgba(180,120,20,.12); color: #a16207; }
+</style>
+<div class="member-feed-head">
+    <p>Content, events, and documents in one scroll. Likes and comments stay on the card.</p>
+    <div class="member-feed-stats">
+        <span class="is-content">{{ $stats['contents'] ?? 0 }} Content</span>
+        <span class="is-event">{{ $stats['events'] ?? 0 }} Events</span>
+        <span class="is-doc">{{ $stats['documents'] ?? 0 }} Docs</span>
+    </div>
 </div>
 
 @include('partials.engagement-feed', [

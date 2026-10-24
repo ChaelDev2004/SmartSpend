@@ -106,14 +106,14 @@
 
                         <div class="mb-3">
                             <label for="score" class="form-label">
-                                Score (max {{ $activity->points ?? 100 }})
+                                Score (max {{ $activity->maxPoints() }})
                             </label>
                             <input type="number"
                                    class="form-control @error('score') is-invalid @enderror"
                                    id="score"
                                    name="score"
                                    value="{{ old('score', $submission->score) }}"
-                                   max="{{ $activity->points ?? 100 }}"
+                                   max="{{ $activity->maxPoints() }}"
                                    min="0"
                                    required>
                             @error('score')

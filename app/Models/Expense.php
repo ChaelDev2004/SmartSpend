@@ -50,6 +50,16 @@ class Expense extends Model
         'Others',
     ];
 
+    public static function categoriesFor(string $type): array
+    {
+        return $type === 'income' ? self::INCOME_CATEGORIES : self::EXPENSE_CATEGORIES;
+    }
+
+    public static function isValidCategory(string $type, string $category): bool
+    {
+        return in_array($category, self::categoriesFor($type), true);
+    }
+
     // ──────────────────────────────────────────
     //  Relationships
     // ──────────────────────────────────────────

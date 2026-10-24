@@ -29,7 +29,7 @@ class EventEngagementService
 
     public function canModerate(?User $user): bool
     {
-        return $user && $user->role === 'franchising_admin';
+        return $user && $user->role === 'dean';
     }
 
     public function canDeleteComment(?User $user, EventComment $comment): bool

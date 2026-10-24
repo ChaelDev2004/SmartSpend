@@ -69,11 +69,21 @@ class GradesController extends Controller
             $statsQuery->whereHas('activity', fn ($q) => $q->where('class_id', (int) $request->class_id));
         }
 
+        $gradedForAvg = (clone $statsQuery)
+            ->where('status', 'graded')
+            ->whereNotNull('score')
+            ->with('activity:id,points')
+            ->get();
+
+        $avgPct = $gradedForAvg->isEmpty()
+            ? 0.0
+            : $gradedForAvg->avg(fn ($s) => ($s->score / $s->activity->maxPoints()) * 100);
+
         $stats = [
             'graded' => (clone $statsQuery)->where('status', 'graded')->count(),
             'pending' => (clone $statsQuery)->whereIn('status', ['submitted', 'reviewing'])->count(),
             'students' => (clone $statsQuery)->where('status', 'graded')->distinct()->count('user_id'),
-            'avg_score' => round((float) ((clone $statsQuery)->where('status', 'graded')->avg('score') ?? 0), 1),
+            'avg_score' => round((float) $avgPct, 1),
         ];
 
         return view('instructor.grades.index', compact('submissions', 'classes', 'stats'));

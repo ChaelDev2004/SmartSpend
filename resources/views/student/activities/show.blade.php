@@ -619,7 +619,8 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                 {{-- Grade Box --}}
                 @if($sub && $status === 'graded' && $sub->score !== null)
                     @php
-                        $pct      = ($activity->points > 0) ? round(($sub->score / $activity->points) * 100) : 100;
+                        $maxPts   = $activity->maxPoints();
+                        $pct      = round(($sub->score / $maxPts) * 100);
                         $barColor = $pct >= 75 ? 'var(--purple)' : ($pct >= 50 ? 'var(--warning)' : 'var(--danger)');
                     @endphp
                     <div class="grade-box">
@@ -627,7 +628,7 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                             <div>
                                 <div class="grade-lbl">Your Score</div>
                                 <div class="grade-score-big">
-                                    {{ $sub->score }}<span> / {{ $activity->points ?? '?' }}</span>
+                                    {{ $sub->score }}<span> / {{ $maxPts }}</span>
                                 </div>
                             </div>
                             <div class="grade-pct-pill">{{ $pct }}%</div>
@@ -699,11 +700,11 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                                 <span class="val">{{ \Carbon\Carbon::parse($sub->graded_at)->format('M d, Y') }}</span>
                             </div>
                         @endif
-                        @if($sub->score !== null && ($activity->points ?? 0) > 0)
+                        @if($sub->score !== null)
                             <div class="stat-row">
                                 <span class="lbl"><i class="bi bi-percent"></i> Score</span>
                                 <span class="val" style="color:var(--purple);">
-                                    {{ round(($sub->score / $activity->points) * 100) }}%
+                                    {{ round(($sub->score / $activity->maxPoints()) * 100) }}%
                                 </span>
                             </div>
                         @endif

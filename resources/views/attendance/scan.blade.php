@@ -547,6 +547,7 @@
                     $backUrl = match (auth()->user()->role ?? '') {
                         'sub_admin' => route('subadmin.dashboard'),
                         'super_admin' => url('/dashboard'),
+                        'admin', 'dean' => route('admin.dashboard'),
                         default => url('/'),
                     };
                 @endphp

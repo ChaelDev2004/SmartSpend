@@ -1005,6 +1005,8 @@ $users = \App\Models\User::notArchived()->paginate(20);
                                         @php
                                             $roleClass = match($user->role) {
                                                 'super_admin'      => 'super-admin',
+                                                'admin'            => 'super-admin',
+                                                'dean'             => 'super-admin',
                                                 'instructor_admin' => 'instructor',
                                                 'cbma_student'     => 'student',
                                                 'guest'            => 'guest',

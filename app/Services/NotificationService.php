@@ -88,7 +88,7 @@ class NotificationService
 
     public static function adminRoles(): array
     {
-        return ['admin', 'sub_admin', 'super_admin', 'franchising_admin'];
+        return ['admin', 'dean', 'sub_admin', 'super_admin'];
     }
 
     /**
@@ -100,11 +100,12 @@ class NotificationService
 
         $byRole = [
             'sub_admin' => ['subadmin.events.show'],
-            'franchising_admin' => ['franchisingAdmin.events.show'],
             'working' => ['working.events.show'],
             'non_working' => ['nonWorking.events.show'],
-            'super_admin' => ['subadmin.events.show', 'franchisingAdmin.events.show'],
-            'admin' => ['subadmin.events.show', 'franchisingAdmin.events.show'],
+            'dean' => ['franchisingAdmin.events.show'],
+            'super_admin' => ['subadmin.events.show'],
+            'admin' => ['subadmin.events.show'],
+            'guest' => ['guest.events.show'],
         ];
 
         $fallbacks = [
@@ -124,9 +125,9 @@ class NotificationService
         $byRole = [
             'working' => ['working.ads.show'],
             'non_working' => ['nonWorking.content.show'],
-            'franchising_admin' => ['franchisingAdmin.contents.show', 'franchising.content.show'],
             'sub_admin' => ['subadmin.content.show'],
-            'super_admin' => ['franchisingAdmin.contents.show', 'subadmin.content.show'],
+            'dean' => ['franchisingAdmin.contents.show', 'franchising.content.show'],
+            'super_admin' => ['subadmin.content.show'],
             'guest' => ['guest.contents.show'],
         ];
 
@@ -147,7 +148,7 @@ class NotificationService
 
         $byRole = [
             'sub_admin' => ['subadmin.content.edit'],
-            'franchising_admin' => ['franchisingAdmin.contents.show', 'franchising.content.show'],
+            'dean' => ['franchising.content.edit', 'franchisingAdmin.content.edit'],
             'working' => ['working.ads.show'],
             'non_working' => ['nonWorking.content.show'],
         ];
@@ -246,6 +247,86 @@ class NotificationService
         self::send($users, $type, $data);
     }
 
+    public static function notifySuperAdmins(string $type, array $data = []): void
+    {
+        self::notifyRole('super_admin', $type, $data);
+    }
+
+    public static function notifyEventPosted($event, User $poster): void
+    {
+        $event->loadMissing('creator');
+        $creator = $event->creator;
+
+        if ($creator && $creator->id !== $poster->id) {
+            self::send($creator, 'event_posted', [
+                'title' => 'Your event was posted',
+                'message' => 'Super Admin posted "' . Str::limit($event->title, 50) . '".',
+                'icon' => 'calendar-check',
+                'color' => 'success',
+                'link' => self::memberStatusUrl($creator, $event),
+                'action_url' => self::memberStatusUrl($creator, $event),
+                'action_text' => 'View status',
+            ]);
+        }
+
+        $forApplicants = $event->purpose === 'applicants';
+        $roles = $forApplicants
+            ? User::memberRoles()
+            : array_values(array_intersect($event->mop_roles ?? [], User::memberRoles()));
+
+        if ($roles === []) {
+            return;
+        }
+
+        $members = User::whereIn('role', $roles)
+            ->when($creator, fn ($query) => $query->where('id', '!=', $creator->id))
+            ->get();
+
+        $method = strtoupper($event->payment_method ?: 'gcash');
+        self::send($members, $forApplicants ? 'event_open_for_apply' : 'event_mop_posted', [
+            'title' => $forApplicants ? 'Event open for apply requests' : 'Event payment details',
+            'message' => $forApplicants
+                ? '"' . Str::limit($event->title, 50) . '" is posted for applicants. Request to apply, then submit the application after Super Admin approves your request.'
+                : '"' . Str::limit($event->title, 50) . '" includes ' . $method . ' payment details.',
+            'icon' => $forApplicants ? 'store' : 'wallet',
+            'color' => 'info',
+            'link' => $forApplicants ? route('nonWorking.franchise.status') : route('nonWorking.events.index'),
+            'action_url' => $forApplicants ? route('nonWorking.franchise.status') : route('nonWorking.events.index'),
+            'action_text' => $forApplicants ? 'Request to apply' : 'View event',
+        ]);
+    }
+
+    public static function notifyApplyRequestStatus($applyRequest): void
+    {
+        $applyRequest->loadMissing('user', 'event');
+        $user = $applyRequest->user;
+        if (! $user) {
+            return;
+        }
+
+        $approved = $applyRequest->status === 'approved';
+        self::send($user, 'apply_request_' . $applyRequest->status, [
+            'title' => $approved ? 'Apply request approved' : 'Apply request updated',
+            'message' => $approved
+                ? 'Your request to apply for "' . Str::limit($applyRequest->event?->title ?? 'the event', 50) . '" was approved. You can submit the franchise application now.'
+                : 'Your request to apply for "' . Str::limit($applyRequest->event?->title ?? 'the event', 50) . '" was ' . $applyRequest->status . '.',
+            'icon' => $approved ? 'check-circle' : 'clock',
+            'color' => $approved ? 'success' : 'warning',
+            'link' => route('nonWorking.franchise.status'),
+            'action_url' => route('nonWorking.franchise.status'),
+            'action_text' => $approved ? 'Apply now' : 'View status',
+        ]);
+    }
+
+    private static function memberStatusUrl(User $user, $event): string
+    {
+        if (in_array($user->role, User::memberRoles(), true)) {
+            return route('nonWorking.posts.index');
+        }
+
+        return self::eventShowUrl($event, $user) ?? route('superadmin.events.post');
+    }
+
     /**
      * Notify about content approval
      *
@@ -272,6 +353,11 @@ class NotificationService
                 'content_status' => 'approved'
             ]
         ];
+
+        if (in_array($user->role, User::memberRoles(), true)) {
+            $data['action_url'] = route('nonWorking.posts.index');
+            $data['link'] = route('nonWorking.posts.index');
+        }
 
         self::send($user, 'content_approved', $data);
     }
@@ -305,6 +391,11 @@ class NotificationService
                 'content_status' => 'rejected'
             ]
         ];
+
+        if (in_array($user->role, User::memberRoles(), true)) {
+            $data['action_url'] = route('nonWorking.posts.index');
+            $data['link'] = route('nonWorking.posts.index');
+        }
 
         self::send($user, 'content_rejected', $data);
     }
@@ -371,7 +462,6 @@ class NotificationService
         match ($recipient->role) {
             'working' => ['working.franchise.status'],
             'sub_admin' => ['subadmin.franchise.show'],
-            'franchising_admin' => ['franchisingAdmin.dashboard'],
             'super_admin' => ['subadmin.franchise.show'],
             default => ['working.franchise.status'],
         },
@@ -464,8 +554,11 @@ class NotificationService
                 ]
             ];
 
-            self::notifyAdmins('event_created', $data);
-            self::notifyRole(['working', 'non_working'], 'event_created', $data);
+            $data['message'] = 'Event "' . Str::limit($event->title, 50) . '" is waiting for you to post it.';
+            $data['link'] = route('superadmin.events.post');
+            $data['action_url'] = route('superadmin.events.post');
+            $data['action_text'] = 'Post event';
+            self::notifySuperAdmins('event_pending_post', $data);
         } catch (\Exception $e) {
             Log::error('Failed to send event created notification: ' . $e->getMessage(), [
                 'event_id' => $event->id ?? null,

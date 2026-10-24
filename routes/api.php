@@ -202,6 +202,7 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::get('profile', [WorkingApiController::class, 'profile']);
     Route::put('profile', [WorkingApiController::class, 'updateProfile']);
 
+    Route::post('franchise/events/{event}/request', [WorkingApiController::class, 'requestFranchiseApply']);
     Route::post('franchise/apply', [WorkingApiController::class, 'submitFranchiseApplication']);
     Route::get('franchise/status', [WorkingApiController::class, 'franchiseApplicationStatus']);
     Route::delete('franchise/{id}', [WorkingApiController::class, 'cancelFranchiseApplication']);
@@ -240,10 +241,10 @@ Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->
 require __DIR__ . '/api_expenses.php';
 
 
-//franchising admin routes to bossing
+// Content / events CMS — dean (academics) only
 
 Route::prefix('franchising-admin')
-    ->middleware(['auth:sanctum', 'role:franchising_admin'])
+    ->middleware(['auth:sanctum', 'role:exact:dean,exact:super_admin'])
     ->group(function () {
 
         // Dashboard

@@ -107,9 +107,17 @@ class EventRegistration extends Model
             File::delete(public_path($this->ticket_qr_path));
         }
 
-        QrCode::format('png')->size(400)->margin(2)
-            ->generate($this->ticket_code, $absolute);
+        try {
+            QrCode::format('png')->size(400)->margin(2)
+                ->generate($this->ticket_code, $absolute);
 
-        return $relative;
+            return $relative;
+        } catch (\Throwable $e) {
+            $relative = 'qr/events/ticket_' . $this->id . '.svg';
+            QrCode::format('svg')->size(400)->margin(2)
+                ->generate($this->ticket_code, public_path($relative));
+
+            return $relative;
+        }
     }
 }

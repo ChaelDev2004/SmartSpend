@@ -14,6 +14,8 @@ class EventResource extends JsonResource
      */
     public function toArray($request)
     {
+        $showPayment = $this->showsPaymentTo($request->user());
+
         return [
             'id' => $this->id,
             'title' => $this->title,
@@ -37,16 +39,16 @@ class EventResource extends JsonResource
             'banner_url' => $this->banner_url ?? null,
             'view_count' => $this->view_count ?? 0,
 
-            // Paid registration (GCash)
-            'payment_enabled' => (bool) $this->payment_enabled,
-            'is_paid' => $this->isPaid(),
-            'payment_amount' => $this->payment_amount !== null ? (float) $this->payment_amount : null,
-            'paid_slots' => $this->paid_slots,
-            'paid_slots_remaining' => $this->when($this->isPaid(), fn () => $this->paidSlotsRemaining()),
-            'payment_method' => $this->payment_method,
-            'payment_account_name' => $this->payment_account_name,
-            'payment_account_number' => $this->payment_account_number,
-            'payment_qr_url' => $this->payment_qr_url,
+            'purpose' => $this->purpose,
+            'payment_enabled' => $showPayment,
+            'is_paid' => $showPayment,
+            'payment_amount' => $showPayment && $this->payment_amount !== null ? (float) $this->payment_amount : null,
+            'paid_slots' => $showPayment ? $this->paid_slots : null,
+            'paid_slots_remaining' => $this->when($showPayment, fn () => $this->paidSlotsRemaining()),
+            'payment_method' => $showPayment ? $this->payment_method : null,
+            'payment_account_name' => $showPayment ? $this->payment_account_name : null,
+            'payment_account_number' => $showPayment ? $this->payment_account_number : null,
+            'payment_qr_url' => $showPayment ? $this->payment_qr_url : null,
 
             // Event timing
             'is_upcoming' => $this->event_date ? $this->event_date->isFuture() : false,
@@ -88,13 +90,16 @@ class EventResource extends JsonResource
                 if ($this->status !== 'approved' || ! $this->event_date || ! $this->event_date->isFuture()) {
                     return false;
                 }
+                if ($this->purpose === 'mop' && ! $this->showsPaymentTo($request->user())) {
+                    return false;
+                }
                 if ($this->isPaid()) {
                     return $this->paidSlotsRemaining() > 0;
                 }
                 return ! $this->max_attendees || $this->attendees_count < $this->max_attendees;
             }),
 
-            'requires_payment' => $this->isPaid(),
+            'requires_payment' => $showPayment,
 
             // Timestamps
             'created_at' => $this->created_at ? $this->created_at->toISOString() : null,

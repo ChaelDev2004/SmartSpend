@@ -500,9 +500,7 @@ class GuestController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::query()
-            ->where('status', 'approved')
-            ->whereNull('cancelled_at')
+        $query = Event::visible()
             ->withCount(['likes', 'comments'])
             ->latest('event_date');
 
@@ -533,7 +531,7 @@ class GuestController extends Controller
      */
     public function showEvent(Event $event)
     {
-        if ($event->status !== 'approved' || $event->cancelled_at) {
+        if (! $event->isVisible()) {
             abort(404, 'This event is not available.');
         }
 
@@ -750,6 +748,11 @@ class GuestController extends Controller
      */
     public function dashboard()
     {
+        $user = Auth::user();
+        if ($user && $user->isMemberAccount()) {
+            return redirect()->route('nonWorking.dashboard');
+        }
+
         // Get recent public announcements
         $recentAnnouncements = DB::table('notifications')
             ->where('type', 'public')
@@ -770,7 +773,7 @@ class GuestController extends Controller
         $stats = [
             'total_documents' => Document::where('is_published', true)->count(),
             'total_contents' => Content::where('status', 'approved')->count(),
-            'total_events' => Event::where('status', 'approved')->whereNull('cancelled_at')->count(),
+            'total_events' => Event::visible()->whereNull('cancelled_at')->count(),
             'total_announcements' => DB::table('notifications')
                 ->where('type', 'public')
                 ->orWhere('type', 'announcement')

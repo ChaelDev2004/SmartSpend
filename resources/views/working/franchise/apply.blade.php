@@ -1,4 +1,4 @@
-@extends('layouts.working')
+@extends($layout ?? 'layouts.nonworking')
 
 @section('title', 'Apply for Franchise')
 @section('page-title', 'Franchise Application')
@@ -281,7 +281,7 @@
     }
 </style>
 
-<form id="franchiseForm" class="wfa-form" method="POST" action="{{ route('working.franchise.submit') }}" enctype="multipart/form-data" novalidate>
+<form id="franchiseForm" class="wfa-form" method="POST" action="{{ route($franchiseRoutes['submit']) }}" enctype="multipart/form-data" novalidate>
     @csrf
 
     <div id="wfaAlerts"></div>

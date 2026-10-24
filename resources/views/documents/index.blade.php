@@ -364,7 +364,7 @@
                             </p>
                         </div>
                         <div class="d-flex align-items-center">
-                            @if(Auth::check() && in_array(auth()->user()->role, ['super_admin', 'admin', 'sub_admin']))
+                            @if(Auth::check() && auth()->user()->hasAnyRole(['super_admin', 'admin', 'sub_admin']))
                                 <a href="{{ route('subadmin.documents.index') }}" class="btn btn-sm btn-outline-primary me-2">
                                     <i class="fas fa-cog me-1"></i> Manage
                                 </a>

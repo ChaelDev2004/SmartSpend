@@ -207,7 +207,7 @@ class DashboardController extends Controller
             ->limit(10)
             ->get()
             ->map(function($submission) {
-                $maxPoints = $submission->activity->max_points ?: 100;
+                $maxPoints = $submission->activity->maxPoints();
                 $percentage = ($submission->score / $maxPoints) * 100;
 
                 return [
@@ -271,7 +271,7 @@ class DashboardController extends Controller
         foreach ($activities as $activity) {
             $submission = $activity->submissions->first();
             if ($submission && $submission->score !== null) {
-                $maxPoints = $activity->max_points ?: 100;
+                $maxPoints = $activity->maxPoints();
                 $percentage = ($submission->score / $maxPoints) * 100;
                 $gradedSubmissions[] = $percentage;
             }
@@ -381,7 +381,7 @@ class DashboardController extends Controller
             if ($gradedSubmissions->count() > 0) {
                 $totalPercentage = 0;
                 foreach ($gradedSubmissions as $submission) {
-                    $maxPoints = $submission->activity->max_points ?: 100;
+                    $maxPoints = $submission->activity->maxPoints();
                     $percentage = ($submission->score / $maxPoints) * 100;
                     $totalPercentage += $percentage;
                 }

@@ -2,7 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Content;
+use App\Models\Event;
+use App\Models\EventRegistration;
+use App\Models\FranchiseApplyRequest;
 use App\Models\User;
+use App\Services\EventRegistrationService;
+use App\Services\NotificationService;
 use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -52,7 +58,7 @@ class SuperAdminController extends Controller
         $rules = [
             'name'  => 'required|string|max:255',
             'email' => 'required|email|unique:users',
-            'role'  => 'required|in:cbma_student,instructor_admin,super_admin',
+            'role'  => ['required', Rule::in(User::ROLES)],
         ];
 
         if ($request->role === 'cbma_student') {
@@ -247,40 +253,7 @@ class SuperAdminController extends Controller
 
     public function dashboard()
     {
-        $allNotifications = Notification::with(['notifiable' => function($query) {
-                $query->select('id', 'name', 'email', 'role', 'profile_image');
-            }])
-            ->orderBy('created_at', 'desc')
-            ->take(10)
-            ->get();
-
-        $notificationStats = [
-            'total' => Notification::count(),
-            'unread' => Notification::whereNull('read_at')->count(),
-            'today' => Notification::whereDate('created_at', today())->count(),
-            'yesterday' => Notification::whereDate('created_at', today()->subDay())->count(),
-            'this_week' => Notification::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
-            'this_month' => Notification::whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])->count(),
-        ];
-
-        $userStats = [
-            'total' => User::count(),
-            'active' => User::where('is_active', true)->count(),
-            'inactive' => User::where('is_active', false)->count(),
-            'by_role' => User::selectRaw('role, COUNT(*) as count')
-                ->groupBy('role')
-                ->get()
-                ->pluck('count', 'role'),
-        ];
-
-        $recentUsers = User::orderBy('created_at', 'desc')->take(5)->get();
-
-        return view('superadmin.dashboard', compact(
-            'allNotifications',
-            'notificationStats',
-            'userStats',
-            'recentUsers'
-        ));
+        return redirect()->route('dashboard');
     }
 
     /**
@@ -1664,7 +1637,7 @@ private function createMessageNotification($message, $receiver, $sender)
             'name' => $request->name,
             'description' => $request->description,
             'created_by' => $user->id,
-            'allowed_roles' => ['super_admin', 'admin', 'sub_admin', 'instructor_admin', 'cbma_student']
+            'allowed_roles' => ['super_admin', 'admin', 'dean', 'sub_admin', 'instructor_admin', 'cbma_student']
         ]);
 
         $group->members()->attach($user->id, ['is_admin' => true]);
@@ -1967,5 +1940,345 @@ private function createMessageNotification($message, $receiver, $sender)
         return redirect()
             ->route('superadmin.android-app')
             ->with('success', 'The APK was removed. The landing page will hide the download until you publish another file.');
+    }
+
+    public function createEvent()
+    {
+        return view('superadmin.events.create');
+    }
+
+    public function storeEvent(Request $request)
+    {
+        $validated = $request->validate(array_merge([
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'event_date' => 'required|date|after_or_equal:today',
+            'location' => 'nullable|string|max:255',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+        ], $this->eventPurposeRules()));
+
+        $event = Event::create(array_merge([
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'event_date' => $validated['event_date'],
+            'location' => $validated['location'] ?? null,
+            'image' => $request->hasFile('image')
+                ? $request->file('image')->store('events', 'public')
+                : null,
+            'created_by' => Auth::id(),
+            'status' => Event::STATUS_APPROVED,
+            'posted_by' => Auth::id(),
+            'posted_at' => now(),
+        ], $this->mopPayload($request, $validated)));
+
+        NotificationService::notifyEventPosted($event, Auth::user());
+
+        return redirect()
+            ->route('superadmin.events.post')
+            ->with('success', $event->purpose === Event::PURPOSE_APPLICANTS
+                ? 'Event posted for applicants. Guest, working, and non-working users can request to apply.'
+                : 'MOP event posted. GCash details are visible to the roles you selected.');
+    }
+
+    public function createContent()
+    {
+        return view('superadmin.content.create');
+    }
+
+    public function storeContent(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'body' => 'required|string',
+            'type' => 'required|in:text,image,video,pdf',
+            'category' => 'nullable|string|max:255',
+            'file' => 'nullable|file|max:10240',
+            'video_url' => 'nullable|url',
+        ]);
+
+        if ($validated['type'] === 'video' && ! $request->hasFile('file') && empty($validated['video_url'])) {
+            return back()->withInput()->withErrors([
+                'video_url' => 'Add a video URL or upload a video file.',
+            ]);
+        }
+
+        $filePath = null;
+        $fileType = null;
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+            $filePath = $validated['type'] === 'video'
+                ? $file->store('contents/videos', 'public')
+                : $file->store('contents', 'public');
+            $fileType = $file->getClientOriginalExtension();
+        }
+
+        $content = Content::create([
+            'title' => $validated['title'],
+            'body' => $validated['body'],
+            'type' => $validated['type'],
+            'category' => $validated['category'] ?? 'general',
+            'file_path' => $filePath,
+            'file_type' => $fileType,
+            'video_url' => $validated['type'] === 'video' ? ($validated['video_url'] ?? null) : null,
+            'created_by' => Auth::id(),
+            'status' => 'approved',
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
+            'view_count' => 0,
+        ]);
+
+        NotificationService::notifyRole(User::memberRoles(), 'content_published', [
+            'title' => 'New content',
+            'message' => 'Super Admin posted "' . $content->title . '".',
+            'icon' => 'file-lines',
+            'color' => 'success',
+            'link' => route('nonWorking.content.index'),
+            'action_url' => route('nonWorking.content.index'),
+            'action_text' => 'View content',
+        ]);
+
+        return redirect()
+            ->route('superadmin.content.pending')
+            ->with('success', 'Content published. Guest, working, and non-working users can see it now.');
+    }
+
+    public function eventsToPost()
+    {
+        $events = Event::with('creator')
+            ->whereNull('posted_at')
+            ->whereNull('cancelled_at')
+            ->where('status', '!=', 'rejected')
+            ->latest()
+            ->paginate(20);
+
+        return view('superadmin.events.post', compact('events'));
+    }
+
+    public function postEvent(Request $request, Event $event)
+    {
+        if ($event->cancelled_at) {
+            return back()->with('error', 'Cancelled events cannot be posted.');
+        }
+
+        $validated = $request->validate($this->eventPurposeRules());
+
+        $event->update(array_merge([
+            'status' => Event::STATUS_APPROVED,
+            'posted_by' => Auth::id(),
+            'posted_at' => now(),
+        ], $this->mopPayload($request, $validated)));
+
+        NotificationService::notifyEventPosted($event, Auth::user());
+
+        return redirect()
+            ->route('superadmin.events.post')
+            ->with('success', $event->purpose === Event::PURPOSE_APPLICANTS
+                ? 'Event posted for applicants. Guest, working, and non-working users can request to apply.'
+                : 'MOP event posted. GCash details are visible to the roles you selected.');
+    }
+
+    public function rejectEvent(Request $request, Event $event)
+    {
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $event->update([
+            'status' => 'rejected',
+            'posted_by' => null,
+            'posted_at' => null,
+        ]);
+
+        if ($event->creator && $event->creator->id !== Auth::id()) {
+            $statusUrl = in_array($event->creator->role, User::memberRoles(), true)
+                ? route('nonWorking.posts.index')
+                : route('franchisingAdmin.events.index');
+            $event->creator->notify('event_rejected', [
+                'title' => 'Event not posted',
+                'message' => 'Super Admin did not post "' . $event->title . '".' . (! empty($validated['reason']) ? ' Reason: ' . $validated['reason'] : ''),
+                'icon' => 'x-circle',
+                'color' => 'danger',
+                'link' => $statusUrl,
+                'action_url' => $statusUrl,
+            ]);
+        }
+
+        return redirect()
+            ->route('superadmin.events.post')
+            ->with('success', 'Event rejected. It stays hidden from guest, working, and non-working users.');
+    }
+
+    public function eventMembers()
+    {
+        $events = Event::query()
+            ->where('purpose', Event::PURPOSE_MOP)
+            ->withCount([
+                'registrations',
+                'registrations as pending_registrations_count' => fn ($query) => $query->where('status', EventRegistration::STATUS_PENDING),
+                'registrations as approved_registrations_count' => fn ($query) => $query->where('status', EventRegistration::STATUS_APPROVED),
+            ])
+            ->latest('event_date')
+            ->paginate(20);
+
+        return view('superadmin.events.members', compact('events'));
+    }
+
+    public function eventMemberShow(Event $event)
+    {
+        $registrations = $event->registrations()->with('user')->latest()->paginate(20);
+
+        return view('superadmin.events.member-show', compact('event', 'registrations'));
+    }
+
+    public function approveEventMember(Event $event, EventRegistration $registration, EventRegistrationService $service)
+    {
+        $this->assertEventRegistration($event, $registration);
+        $approved = $service->approve($registration, Auth::user());
+
+        return back()->with('success', 'Approved. Ticket code ' . $approved->ticket_code . ' and QR were sent to the member.');
+    }
+
+    public function rejectEventMember(Request $request, Event $event, EventRegistration $registration, EventRegistrationService $service)
+    {
+        $this->assertEventRegistration($event, $registration);
+        $validated = $request->validate([
+            'reject_reason' => 'nullable|string|max:500',
+        ]);
+        $service->reject($registration, Auth::user(), $validated['reject_reason'] ?? null);
+
+        return back()->with('success', 'Registration rejected.');
+    }
+
+    public function removeEventMember(Request $request, Event $event, EventRegistration $registration, EventRegistrationService $service)
+    {
+        $this->assertEventRegistration($event, $registration);
+        $validated = $request->validate([
+            'reject_reason' => 'nullable|string|max:500',
+        ]);
+        $service->remove($registration, Auth::user(), $validated['reject_reason'] ?? null);
+
+        return back()->with('success', 'Member removed from this event.');
+    }
+
+    private function assertEventRegistration(Event $event, EventRegistration $registration): void
+    {
+        if ((int) $registration->event_id !== (int) $event->id) {
+            abort(404);
+        }
+    }
+
+    public function pendingContent()
+    {
+        $contents = Content::with('creator')
+            ->where('status', 'pending')
+            ->latest()
+            ->paginate(20);
+
+        return view('superadmin.content.pending', compact('contents'));
+    }
+
+    public function approveContent(Content $content)
+    {
+        $content->update([
+            'status' => 'approved',
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
+        ]);
+
+        if ($content->creator) {
+            NotificationService::notifyContentApproved($content, $content->creator);
+        }
+
+        return back()->with('success', 'Content approved.');
+    }
+
+    public function rejectContent(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $content->update([
+            'status' => 'rejected',
+            'rejected_by' => Auth::id(),
+            'rejected_at' => now(),
+            'rejection_reason' => $validated['reason'] ?? null,
+        ]);
+
+        if ($content->creator) {
+            NotificationService::notifyContentRejected($content, $content->creator, $validated['reason'] ?? null);
+        }
+
+        return back()->with('success', 'Content rejected.');
+    }
+
+    public function applyRequests()
+    {
+        $requests = FranchiseApplyRequest::with(['user', 'event'])
+            ->latest()
+            ->paginate(20);
+
+        return view('superadmin.franchise.requests', compact('requests'));
+    }
+
+    public function updateApplyRequest(Request $request, FranchiseApplyRequest $applyRequest)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:approved,rejected',
+            'admin_notes' => 'nullable|string|max:500',
+        ]);
+
+        $applyRequest->update([
+            'status' => $validated['status'],
+            'admin_notes' => $validated['admin_notes'] ?? null,
+            'reviewed_by' => Auth::id(),
+            'reviewed_at' => now(),
+        ]);
+
+        NotificationService::notifyApplyRequestStatus($applyRequest);
+
+        return back()->with('success', 'Apply request marked ' . $validated['status'] . '. The user was notified.');
+    }
+
+    private function eventPurposeRules(): array
+    {
+        return [
+            'purpose' => 'required|in:mop,applicants',
+            'payment_amount' => 'nullable|required_if:purpose,mop|numeric|min:1',
+            'paid_slots' => 'nullable|integer|min:1',
+            'payment_method' => 'nullable|required_if:purpose,mop|in:gcash,maya,bank',
+            'payment_account_name' => 'nullable|required_if:purpose,mop|string|max:255',
+            'payment_account_number' => 'nullable|required_if:purpose,mop|string|max:50',
+            'payment_qr' => 'nullable|required_if:purpose,mop|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'mop_roles' => 'nullable|required_if:purpose,mop|array|min:1',
+            'mop_roles.*' => 'in:guest,working,non_working',
+        ];
+    }
+
+    private function mopPayload(Request $request, array $validated): array
+    {
+        if (($validated['purpose'] ?? null) !== Event::PURPOSE_MOP) {
+            return [
+                'purpose' => Event::PURPOSE_APPLICANTS,
+                'payment_enabled' => false,
+                'payment_amount' => null,
+                'payment_account_name' => null,
+                'payment_account_number' => null,
+                'payment_qr_path' => null,
+                'mop_roles' => null,
+            ];
+        }
+
+        return [
+            'purpose' => Event::PURPOSE_MOP,
+            'payment_enabled' => true,
+            'payment_amount' => $validated['payment_amount'],
+            'paid_slots' => $validated['paid_slots'] ?? 50,
+            'payment_method' => $validated['payment_method'],
+            'payment_account_name' => $validated['payment_account_name'],
+            'payment_account_number' => $validated['payment_account_number'],
+            'payment_qr_path' => $request->file('payment_qr')->store('events/payment_qr', 'public'),
+            'mop_roles' => array_values($validated['mop_roles']),
+        ];
     }
 }

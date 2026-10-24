@@ -26,6 +26,12 @@
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.contents.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Content</a>
                 <a href="{{ route('guest.events.index') }}"
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.events.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Events</a>
+                @auth
+                    @if(\App\Models\Event::forApplicants()->exists())
+                    <a href="{{ route('nonWorking.franchise.status') }}"
+                       class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.franchise.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Franchise</a>
+                    @endif
+                @endauth
                 <a href="{{ route('guest.documents.index') }}"
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.documents.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Docs</a>
             </nav>

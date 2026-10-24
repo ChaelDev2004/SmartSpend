@@ -423,8 +423,10 @@ class ActivityController extends Controller
             abort(403);
         }
 
+        $maxPoints = $submission->activity->maxPoints();
+
         $request->validate([
-            'score'    => 'required|numeric|min:0|max:' . ($submission->activity->points ?? 100),
+            'score'    => 'required|numeric|min:0|max:' . $maxPoints,
             'feedback' => 'nullable|string|max:2000',
         ]);
 
@@ -730,7 +732,7 @@ class ActivityController extends Controller
             $submission->user_id,
             'submission_graded',
             'Activity Graded: ' . $activity->title,
-            'Your submission for "' . $activity->title . '" has been graded. Score: ' . $submission->score . '/' . ($activity->points ?? '100'),
+            'Your submission for "' . $activity->title . '" has been graded. Score: ' . $submission->score . '/' . $activity->maxPoints(),
             [
                 'activity_id' => $activity->id,
                 'activity_title' => $activity->title,
@@ -738,7 +740,7 @@ class ActivityController extends Controller
                 'class_name' => $activity->classRoom->name,
                 'submission_id' => $submission->id,
                 'score' => $submission->score,
-                'max_score' => $activity->points,
+                'max_score' => $activity->maxPoints(),
                 'feedback' => $submission->instructor_feedback,
                 'graded_at' => now()->format('Y-m-d H:i:s'),
                 'instructor_name' => $instructor->name,

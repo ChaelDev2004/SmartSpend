@@ -964,7 +964,7 @@ function getRoleDisplayName(role) {
         'super_admin': 'Super Admin',
         'sub_admin': 'Sub Admin',
         'admin': 'Admin',
-        'franchising_admin': 'Franchising Admin',
+        'dean': 'Dean',
         'instructor_admin': 'Instructor',
         'cbma_student': 'CBMA Student',
         'working': 'Working Student',

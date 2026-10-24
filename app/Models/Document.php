@@ -81,7 +81,10 @@ class Document extends Model
             return true;
         }
 
-        return in_array($role, $viewableBy);
+        return count(array_intersect(
+            User::expandRoles([$role]),
+            User::expandRoles($viewableBy)
+        )) > 0;
     }
 
     /**
@@ -131,13 +134,13 @@ class Document extends Model
     {
         return [
             'admin',
+            'dean',
             'cbma_student',
             'instructor_admin',
             'super_admin',
             'guest',
             'working',
             'non_working',
-            'franchising_admin',
             'sub_admin',
             'all'
         ];

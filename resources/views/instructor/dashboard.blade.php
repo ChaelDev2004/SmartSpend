@@ -78,6 +78,7 @@
         border-radius: 16px 16px 0 0;
     }
     .stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgba(0,0,0,0.1); }
+    a.stat-card { text-decoration: none; color: inherit; display: block; cursor: pointer; }
     .stat-card.teal::before    { background: linear-gradient(90deg,#0e7c6b,#14a38b); }
     .stat-card.emerald::before { background: linear-gradient(90deg,#10b981,#34d399); }
     .stat-card.rose::before    { background: linear-gradient(90deg,#f43f5e,#fb7185); }
@@ -247,7 +248,7 @@
 {{-- ── Stat Cards ── --}}
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 gap-block">
 
-    <div class="stat-card teal fade-up d1">
+    <a href="{{ route('instructor.class.list') }}" class="stat-card teal fade-up d1" title="View all classes">
         <div class="flex items-start justify-between">
             <div class="flex-1">
                 <div class="stat-label">My Classes</div>
@@ -257,7 +258,7 @@
             </div>
             <div class="stat-icon teal"><i class="ri-book-open-line"></i></div>
         </div>
-    </div>
+    </a>
 
     <div class="stat-card emerald fade-up d2">
         <div class="flex items-start justify-between">

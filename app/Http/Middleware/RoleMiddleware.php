@@ -26,7 +26,24 @@ class RoleMiddleware
             return redirect('/login');
         }
 
-        if (!in_array($user->role, $roles, true)) {
+        $exactRoles = [];
+        $expandableRoles = [];
+
+        foreach ($roles as $role) {
+            if (str_starts_with($role, 'exact:')) {
+                $exactRoles[] = substr($role, 6);
+                continue;
+            }
+
+            $expandableRoles[] = $role;
+        }
+
+        $allowedRoles = array_values(array_unique(array_merge(
+            $expandableRoles ? \App\Models\User::expandRoles($expandableRoles) : [],
+            $exactRoles
+        )));
+
+        if (!in_array($user->role, $allowedRoles, true)) {
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,

@@ -186,7 +186,7 @@
                                 $student = $submission->user;
                                 $activity = $submission->activity;
                                 $class = $activity?->classRoom;
-                                $max = $activity->points ?? 100;
+                                $max = $activity->maxPoints();
                                 $isGraded = $submission->status === 'graded';
                                 $initials = strtoupper(substr($student->name ?? 'U', 0, 1));
                             @endphp

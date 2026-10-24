@@ -722,9 +722,9 @@ button:focus-visible {
         $missedItems   = $allSubmissions->filter(fn($i) => !$i['submission'] && $i['activity']->due_date && now()->gt($i['activity']->due_date));
 
         // Overall average
-        $scoredItems = $gradedItems->filter(fn($i) => $i['submission']->score !== null && $i['activity']->points > 0);
+        $scoredItems = $gradedItems->filter(fn($i) => $i['submission']->score !== null);
         $overallPct  = $scoredItems->count() > 0
-            ? round($scoredItems->avg(fn($i) => ($i['submission']->score / $i['activity']->points) * 100))
+            ? round($scoredItems->avg(fn($i) => ($i['submission']->score / $i['activity']->maxPoints()) * 100))
             : null;
 
         // Active filter
@@ -838,8 +838,9 @@ button:focus-visible {
                     else                                           $statusKey = 'pending';
 
                     $pct = null;
-                    if ($sub && $sub->status === 'graded' && $sub->score !== null && $act->points > 0) {
-                        $pct = round(($sub->score / $act->points) * 100);
+                    $maxPts = $act->maxPoints();
+                    if ($sub && $sub->status === 'graded' && $sub->score !== null) {
+                        $pct = round(($sub->score / $maxPts) * 100);
                     }
                     $barColor = $pct !== null
                         ? ($pct >= 75 ? 'var(--purple)' : ($pct >= 50 ? 'var(--warning)' : 'var(--danger)'))
@@ -858,10 +859,10 @@ button:focus-visible {
                         @if($pct !== null)
                             <div class="score-ring"
                                  style="--ring-pct: {{ $pct }}; --ring-color: {{ $barColor }};"
-                                 aria-label="Scored {{ $sub->score }} out of {{ $act->points }}">
+                                 aria-label="Scored {{ $sub->score }} out of {{ $maxPts }}">
                                 <div class="score-ring-inner">
                                     <span class="score-num">{{ $sub->score }}</span>
-                                    <span class="score-denom">/{{ $act->points }}</span>
+                                    <span class="score-denom">/{{ $maxPts }}</span>
                                 </div>
                             </div>
                         @else

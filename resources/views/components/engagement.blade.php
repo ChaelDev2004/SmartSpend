@@ -35,6 +35,11 @@
     padding:12px 14px; font: inherit; color: var(--ce-ink); background:#fff;
 }
 .ce-form textarea:focus { outline:0; border-color: var(--ce-accent); box-shadow:0 0 0 3px rgba(14,124,107,.12); }
+.ce-form button[data-ce-submit] {
+    justify-self: start; border: 0; border-radius: 999px; background: var(--ce-accent); color: #fff;
+    font: inherit; font-weight: 800; font-size: .84rem; padding: 8px 16px; cursor: pointer;
+}
+.ce-form button[data-ce-submit]:hover { background: #0b5c4e; }
 .ce-form button:disabled { opacity:.7; cursor:progress; }
 .ce-list { display:grid; gap:12px; margin-top:18px; }
 .ce-item { display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--ce-line); }

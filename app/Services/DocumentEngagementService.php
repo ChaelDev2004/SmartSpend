@@ -17,7 +17,9 @@ class DocumentEngagementService
             return false;
         }
 
-        if (! $document->is_published && ! in_array($user->role, ['franchising_admin', 'sub_admin', 'super_admin', 'admin'], true)) {
+        $staffRoles = User::expandRoles(['sub_admin', 'super_admin', 'admin']);
+
+        if (! $document->is_published && ! in_array($user->role, $staffRoles, true)) {
             return false;
         }
 
@@ -25,7 +27,7 @@ class DocumentEngagementService
             return false;
         }
 
-        if (in_array($user->role, ['franchising_admin', 'sub_admin', 'super_admin', 'admin'], true)) {
+        if (in_array($user->role, $staffRoles, true)) {
             return true;
         }
 
@@ -39,7 +41,7 @@ class DocumentEngagementService
 
     public function canModerate(?User $user): bool
     {
-        return $user && $user->role === 'franchising_admin';
+        return $user && $user->role === 'dean';
     }
 
     public function canDeleteComment(?User $user, DocumentComment $comment): bool
