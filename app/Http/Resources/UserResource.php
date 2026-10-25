@@ -117,6 +117,7 @@ class UserResource extends JsonResource
             'non_working' => 'Non-Working Student',
             'cbma_student' => 'CBMA Student',
             'instructor_admin' => 'Instructor',
+            'secretary' => 'Secretary',
         ];
 
         return $roles[$this->role] ?? ucfirst($this->role);
@@ -161,6 +162,10 @@ class UserResource extends JsonResource
                 'view_attendance' => true,
                 'manage_attendance' => true,
                 'view_students' => true,
+            ],
+            'secretary' => [
+                'scan_instructor_attendance' => true,
+                'view_instructor_attendance' => true,
             ],
             'working' => [
                 'save_ads' => true,

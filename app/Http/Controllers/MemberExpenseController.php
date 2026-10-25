@@ -14,7 +14,7 @@ class MemberExpenseController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:non_working']);
+        $this->middleware('auth');
     }
 
     public function index(Request $request)
@@ -80,6 +80,8 @@ class MemberExpenseController extends Controller
         $monthSpent = round((float) $monthByCategory->sum(), 2);
 
         return view('nonWorking.expenses.index', [
+            'layout' => $this->layoutName(),
+            'expenseRoute' => $this->expenseRoutePrefix(),
             'transactions' => $transactions,
             'totalIncome' => round($totalIncome, 2),
             'totalExpenses' => round($totalExpenses, 2),
@@ -215,10 +217,29 @@ class MemberExpenseController extends Controller
             $period = 'month';
         }
 
-        return redirect()->route('nonWorking.expenses.index', [
+        return redirect()->route($this->expenseRoutePrefix().'.index', [
             'period' => $period,
             'tab' => $tab,
         ]);
+    }
+
+    private function usesStaffTracker(): bool
+    {
+        return in_array(Auth::user()->role, \App\Models\User::expandRoles(['super_admin', 'admin', 'secretary']), true);
+    }
+
+    private function expenseRoutePrefix(): string
+    {
+        return $this->usesStaffTracker() ? 'staff.expenses' : 'nonWorking.expenses';
+    }
+
+    private function layoutName(): string
+    {
+        return match (Auth::user()->role) {
+            'secretary' => 'layouts.secretary',
+            'admin', 'dean', 'super_admin' => 'layouts.staff-app',
+            default => 'layouts.nonworking',
+        };
     }
 
     private function periodQuery(string $period)

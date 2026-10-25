@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * API mirror of the web instructor attendance scanner.
- * Used by sub_admin / admin / super_admin to scan instructor QR codes.
+ * Used by secretary / sub_admin / admin / super_admin to scan instructor QR codes.
  */
 class AttendanceScanController extends Controller
 {
@@ -195,6 +195,19 @@ class AttendanceScanController extends Controller
                 'count' => $records->count(),
                 'records' => $records,
             ],
+        ]);
+    }
+
+    /**
+     * GET /api/secretary/attendance/roster
+     *
+     * Active instructors and whether each one has been scanned today.
+     */
+    public function roster(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $this->scanService->todayRoster(),
         ]);
     }
 }

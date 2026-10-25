@@ -106,6 +106,7 @@ class Dashboard extends Component
 
         $totalInstructors = User::where('role', 'instructor_admin')->count();
         $totalStudents = User::where('role', 'cbma_student')->count();
+        $people = User::peopleOverviewCounts();
 
         $totalScans = $this->attendanceInRange($start, $end)->count();
 
@@ -161,6 +162,7 @@ class Dashboard extends Component
         return view('livewire.dashboard', compact(
             'totalInstructors',
             'totalStudents',
+            'people',
             'todayAttendance',
             'totalScans',
             'dailyAttendance',

@@ -97,6 +97,54 @@ class InstructorAttendanceScanService
         ];
     }
 
+    /**
+     * Instructors expected today, with who has already been scanned in.
+     *
+     * @return array{date: string, date_label: string, total: int, present: int, missing: int, rows: array<int, array<string, mixed>>}
+     */
+    public function todayRoster(): array
+    {
+        $instructors = User::notArchived()
+            ->where('is_active', true)
+            ->whereIn('role', ['instructor_admin', 'instructor'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+
+        $records = Attendance::with('scannedBy')
+            ->whereDate('date', today())
+            ->whereIn('instructor_id', $instructors->pluck('id'))
+            ->get()
+            ->keyBy('instructor_id');
+
+        $rows = $instructors->map(function (User $instructor) use ($records) {
+            $record = $records->get($instructor->id);
+
+            return [
+                'id' => $instructor->id,
+                'name' => $instructor->name,
+                'email' => $instructor->email,
+                'present' => (bool) $record,
+                'time' => $record && $record->time ? Carbon::parse($record->time)->format('H:i:s') : null,
+                'time_formatted' => $record && $record->time ? Carbon::parse($record->time)->format('g:i A') : null,
+                'scanned_by' => $record?->scannedBy?->name,
+            ];
+        })->sortBy([
+            ['present', 'asc'],
+            ['name', 'asc'],
+        ])->values();
+
+        $present = $rows->where('present', true)->count();
+
+        return [
+            'date' => today()->toDateString(),
+            'date_label' => today()->format('l, F j, Y'),
+            'total' => $rows->count(),
+            'present' => $present,
+            'missing' => $rows->count() - $present,
+            'rows' => $rows->all(),
+        ];
+    }
+
     public function extractTokenFromUrl(string $url): string
     {
         if (strpos($url, '&') !== false) {

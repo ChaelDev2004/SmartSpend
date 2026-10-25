@@ -207,6 +207,7 @@ const roleStyles = {
     'admin':            { bg: '#FCEBEB', color: '#A32D2D' },
     'dean':             { bg: '#FAEEDA', color: '#854F0B' },
     'instructor_admin': { bg: '#E6F1FB', color: '#185FA5' },
+    'secretary':        { bg: '#E1F5EE', color: '#0F6E56' },
     'cbma_student':     { bg: '#E1F5EE', color: '#0F6E56' },
     'guest':            { bg: '#F1EFE8', color: '#5F5E5A' },
 };

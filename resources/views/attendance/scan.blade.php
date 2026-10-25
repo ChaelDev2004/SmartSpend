@@ -548,6 +548,7 @@
                         'sub_admin' => route('subadmin.dashboard'),
                         'super_admin' => url('/dashboard'),
                         'admin', 'dean' => route('admin.dashboard'),
+                        'secretary' => route('secretary.dashboard'),
                         default => url('/'),
                     };
                 @endphp

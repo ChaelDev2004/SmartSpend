@@ -1,9 +1,12 @@
-@extends('layouts.nonworking')
+@extends($layout ?? 'layouts.nonworking')
 
 @section('title', 'Expenses')
 @section('page-title', 'Expenses')
+@section('heading', 'Expenses')
+@section('subheading', 'Income, spending, limits, and goals')
 
 @php
+    $expenseRoute = $expenseRoute ?? 'nonWorking.expenses';
     $icons = [
         'Food' => 'fa-utensils',
         'Transportation' => 'fa-bus',
@@ -66,19 +69,19 @@
         </div>
         <div class="spend-periods" role="group" aria-label="Time period">
             @foreach (['month' => 'This month', 'year' => 'This year', 'all' => 'All time'] as $key => $label)
-                <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['period' => $key])) }}"
+                <a href="{{ route($expenseRoute.'.index', array_merge($filters, ['period' => $key])) }}"
                    class="{{ $period === $key ? 'is-active' : '' }}">{{ $label }}</a>
             @endforeach
         </div>
     </section>
 
     <nav class="spend-tabs" aria-label="Expense tracker">
-        <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['tab' => 'transactions'])) }}"
+        <a href="{{ route($expenseRoute.'.index', array_merge($filters, ['tab' => 'transactions'])) }}"
            class="{{ $tab === 'transactions' ? 'is-active' : '' }}"
            @if ($tab === 'transactions') aria-current="page" @endif>
             <i class="fas fa-receipt" aria-hidden="true"></i> Transactions
         </a>
-        <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['tab' => 'limits'])) }}"
+        <a href="{{ route($expenseRoute.'.index', array_merge($filters, ['tab' => 'limits'])) }}"
            class="{{ $tab === 'limits' ? 'is-active' : '' }}"
            @if ($tab === 'limits') aria-current="page" @endif>
             <i class="fas fa-gauge-high" aria-hidden="true"></i> Limits
@@ -86,7 +89,7 @@
                 <span>{{ $spendingLimits->count() }}</span>
             @endif
         </a>
-        <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['tab' => 'goals'])) }}"
+        <a href="{{ route($expenseRoute.'.index', array_merge($filters, ['tab' => 'goals'])) }}"
            class="{{ $tab === 'goals' ? 'is-active' : '' }}"
            @if ($tab === 'goals') aria-current="page" @endif>
             <i class="fas fa-bullseye" aria-hidden="true"></i> Goals
@@ -101,7 +104,7 @@
         <div class="spend-side">
         <section class="spend-card spend-entry">
             <h3>{{ $editing ? 'Edit transaction' : 'Add transaction' }}</h3>
-            <form method="POST" action="{{ $editing ? route('nonWorking.expenses.update', $editing) : route('nonWorking.expenses.store') }}">
+            <form method="POST" action="{{ $editing ? route($expenseRoute.'.update', $editing) : route($expenseRoute.'.store') }}">
                 @csrf
                 @if ($editing)
                     @method('PUT')
@@ -159,7 +162,7 @@
                         {{ $editing ? 'Save changes' : 'Add transaction' }}
                     </button>
                     @if ($editing)
-                        <a class="spend-btn spend-btn-ghost" href="{{ route('nonWorking.expenses.index', $filters) }}">Cancel</a>
+                        <a class="spend-btn spend-btn-ghost" href="{{ route($expenseRoute.'.index', $filters) }}">Cancel</a>
                     @endif
                 </div>
             </form>
@@ -191,7 +194,7 @@
         <section class="spend-card spend-ledger">
             <div class="spend-list-head">
                 <h3>Transactions <span>{{ $transactions->total() }}</span></h3>
-                <form method="GET" action="{{ route('nonWorking.expenses.index') }}" class="spend-filters">
+                <form method="GET" action="{{ route($expenseRoute.'.index') }}" class="spend-filters">
                     <input type="hidden" name="period" value="{{ $period }}">
                     <input type="hidden" name="tab" value="transactions">
                     <label>
@@ -232,10 +235,10 @@
                                 {{ $item->type === 'income' ? '+' : '−' }}{{ $money($item->amount) }}
                             </span>
                             <div class="spend-item-actions">
-                                <a href="{{ route('nonWorking.expenses.index', array_merge($filters, ['edit' => $item->id])) }}" aria-label="Edit {{ $item->category }}">
+                                <a href="{{ route($expenseRoute.'.index', array_merge($filters, ['edit' => $item->id])) }}" aria-label="Edit {{ $item->category }}">
                                     <i class="fas fa-pen" aria-hidden="true"></i>
                                 </a>
-                                <form method="POST" action="{{ route('nonWorking.expenses.destroy', $item) }}" onsubmit="return confirm('Remove this transaction?');">
+                                <form method="POST" action="{{ route($expenseRoute.'.destroy', $item) }}" onsubmit="return confirm('Remove this transaction?');">
                                     @csrf
                                     @method('DELETE')
                                     <input type="hidden" name="period" value="{{ $period }}">

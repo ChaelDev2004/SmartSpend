@@ -604,6 +604,56 @@
     </div>
 
     <div class="ad-stats">
+        <div class="ad-stat orange">
+            <div class="ad-stat-header">
+                <span class="ad-stat-label">Students</span>
+                <div class="ad-stat-icon orange"><i class="fas fa-user-graduate"></i></div>
+            </div>
+            <div class="ad-stat-value">{{ number_format($people['students']) }}</div>
+            <span class="ad-stat-change up">
+                Active
+                <span class="ad-stat-change-sub">student accounts</span>
+            </span>
+        </div>
+
+        <div class="ad-stat teal">
+            <div class="ad-stat-header">
+                <span class="ad-stat-label">Instructors</span>
+                <div class="ad-stat-icon teal"><i class="fas fa-chalkboard-teacher"></i></div>
+            </div>
+            <div class="ad-stat-value">{{ number_format($people['instructors']) }}</div>
+            <span class="ad-stat-change up">
+                Active
+                <span class="ad-stat-change-sub">instructor accounts</span>
+            </span>
+        </div>
+
+        <div class="ad-stat green">
+            <div class="ad-stat-header">
+                <span class="ad-stat-label">Secretaries</span>
+                <div class="ad-stat-icon green"><i class="fas fa-user-tie"></i></div>
+            </div>
+            <div class="ad-stat-value">{{ number_format($people['secretaries']) }}</div>
+            <span class="ad-stat-change up">
+                Active
+                <span class="ad-stat-change-sub">secretary accounts</span>
+            </span>
+        </div>
+
+        <div class="ad-stat blue">
+            <div class="ad-stat-header">
+                <span class="ad-stat-label">Sub Admins</span>
+                <div class="ad-stat-icon blue"><i class="fas fa-user-shield"></i></div>
+            </div>
+            <div class="ad-stat-value">{{ number_format($people['sub_admins']) }}</div>
+            <span class="ad-stat-change up">
+                Active
+                <span class="ad-stat-change-sub">sub admin accounts</span>
+            </span>
+        </div>
+    </div>
+
+    <div class="ad-stats">
         <a class="ad-stat blue" href="{{ route('subadmin.content.approval') }}">
             <div class="ad-stat-header">
                 <span class="ad-stat-label">Pending Content</span>

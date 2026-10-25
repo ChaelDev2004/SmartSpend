@@ -20,6 +20,7 @@ class ExpenseTrackerAccess
         'sub_admin',
         'admin',
         'dean',
+        'secretary',
 
     ];
 

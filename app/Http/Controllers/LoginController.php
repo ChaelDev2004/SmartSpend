@@ -69,6 +69,10 @@ class LoginController extends Controller
             return route('sub-admin.dashboard');
         }
 
+        if ($user->role === 'secretary') {
+            return route('secretary.dashboard');
+        }
+
         // Default fallback
         return route('dashboard');
     }

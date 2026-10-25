@@ -517,6 +517,7 @@ $users = \App\Models\User::notArchived()->paginate(20);
 
     .au-badge.super-admin { background: var(--purple-bg); color: var(--purple);  border: 1px solid var(--purple-border); }
     .au-badge.instructor  { background: var(--info-bg);   color: var(--info);    border: 1px solid var(--info-border); }
+    .au-badge.secretary   { background: #E1F5EE; color: #0F6E56; border: 1px solid #9FE1CB; }
     .au-badge.student     { background: var(--success-bg);color: var(--success); border: 1px solid var(--success-border); }
     .au-badge.guest       { background: var(--surface-alt);color:var(--text-muted);border:1px solid var(--border); }
     .au-badge.default     { background: var(--accent-glow);color:var(--accent);  border:1px solid rgba(44,62,80,0.15); }
@@ -1008,6 +1009,7 @@ $users = \App\Models\User::notArchived()->paginate(20);
                                                 'admin'            => 'super-admin',
                                                 'dean'             => 'super-admin',
                                                 'instructor_admin' => 'instructor',
+                                                'secretary'        => 'secretary',
                                                 'cbma_student'     => 'student',
                                                 'guest'            => 'guest',
                                                 default            => 'default',

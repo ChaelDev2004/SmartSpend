@@ -24,6 +24,8 @@ use App\Http\Controllers\Api\GuestApiController;
 use App\Http\Controllers\Api\EventRegistrationController;
 use App\Http\Controllers\Api\AdminNotificationController;
 use App\Http\Controllers\Api\AdminProfileController;
+use App\Http\Controllers\Api\FranchiseApplicationController;
+use App\Http\Controllers\Api\MemberPostController;
 
 use App\Http\Controllers\StudentProfileController;
 
@@ -168,6 +170,25 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
         Route::put('/profile', [StudentProfileController::class, 'update']);
     });
         //working api routes hahahahah awit
+
+    // Franchise application — guest, working, and non-working
+    Route::prefix('franchise')->middleware(['auth:sanctum', 'role:working'])->group(function () {
+        Route::get('status', [FranchiseApplicationController::class, 'status']);
+        Route::post('events/{event}/request', [FranchiseApplicationController::class, 'requestApply']);
+        Route::post('apply', [FranchiseApplicationController::class, 'apply']);
+        Route::delete('{id}', [FranchiseApplicationController::class, 'cancel']);
+    });
+
+    Route::prefix('posts')->middleware(['auth:sanctum', 'role:working'])->group(function () {
+        Route::get('/', [MemberPostController::class, 'index']);
+        Route::get('contents', [MemberPostController::class, 'contents']);
+        Route::post('contents', [MemberPostController::class, 'storeContent']);
+        Route::get('contents/{content}', [MemberPostController::class, 'showContent']);
+        Route::get('events', [MemberPostController::class, 'events']);
+        Route::post('events', [MemberPostController::class, 'storeEvent']);
+        Route::get('events/{event}', [MemberPostController::class, 'showEvent']);
+    });
+
     Route::prefix('working')->middleware(['auth:sanctum', 'role:working'])->group(function () {
     Route::get('dashboard', [WorkingApiController::class, 'dashboard']);
     Route::get('ads', [WorkingApiController::class, 'adsIndex']);
@@ -202,10 +223,18 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::get('profile', [WorkingApiController::class, 'profile']);
     Route::put('profile', [WorkingApiController::class, 'updateProfile']);
 
-    Route::post('franchise/events/{event}/request', [WorkingApiController::class, 'requestFranchiseApply']);
-    Route::post('franchise/apply', [WorkingApiController::class, 'submitFranchiseApplication']);
-    Route::get('franchise/status', [WorkingApiController::class, 'franchiseApplicationStatus']);
-    Route::delete('franchise/{id}', [WorkingApiController::class, 'cancelFranchiseApplication']);
+    Route::post('franchise/events/{event}/request', [FranchiseApplicationController::class, 'requestApply']);
+    Route::post('franchise/apply', [FranchiseApplicationController::class, 'apply']);
+    Route::get('franchise/status', [FranchiseApplicationController::class, 'status']);
+    Route::delete('franchise/{id}', [FranchiseApplicationController::class, 'cancel']);
+
+    Route::get('posts', [MemberPostController::class, 'index']);
+    Route::get('posts/contents', [MemberPostController::class, 'contents']);
+    Route::post('posts/contents', [MemberPostController::class, 'storeContent']);
+    Route::get('posts/contents/{content}', [MemberPostController::class, 'showContent']);
+    Route::get('posts/events', [MemberPostController::class, 'events']);
+    Route::post('posts/events', [MemberPostController::class, 'storeEvent']);
+    Route::get('posts/events/{event}', [MemberPostController::class, 'showEvent']);
 
     Route::get('notifications', [WorkingApiController::class, 'getNotifications']);
     Route::post('notifications/{id}/read', [WorkingApiController::class, 'markNotificationRead']);
@@ -235,6 +264,19 @@ Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->
     Route::post('documents/{document}/like', [DocumentEngagementController::class, 'toggleLike']);
     Route::get('documents/{document}/comments', [DocumentEngagementController::class, 'indexComments']);
     Route::post('documents/{document}/comments', [DocumentEngagementController::class, 'storeComment']);
+
+    Route::post('franchise/events/{event}/request', [FranchiseApplicationController::class, 'requestApply']);
+    Route::post('franchise/apply', [FranchiseApplicationController::class, 'apply']);
+    Route::get('franchise/status', [FranchiseApplicationController::class, 'status']);
+    Route::delete('franchise/{id}', [FranchiseApplicationController::class, 'cancel']);
+
+    Route::get('posts', [MemberPostController::class, 'index']);
+    Route::get('posts/contents', [MemberPostController::class, 'contents']);
+    Route::post('posts/contents', [MemberPostController::class, 'storeContent']);
+    Route::get('posts/contents/{content}', [MemberPostController::class, 'showContent']);
+    Route::get('posts/events', [MemberPostController::class, 'events']);
+    Route::post('posts/events', [MemberPostController::class, 'storeEvent']);
+    Route::get('posts/events/{event}', [MemberPostController::class, 'showEvent']);
 });
 
 
@@ -379,6 +421,15 @@ Route::prefix('sub-admin')
             Route::get('/logs', [AttendanceScanController::class, 'logs']);
             Route::get('/today', [AttendanceScanController::class, 'today']);
         });
+    });
+
+Route::prefix('secretary')
+    ->middleware(['auth:sanctum', 'role:secretary'])
+    ->group(function () {
+        Route::get('/attendance/roster', [AttendanceScanController::class, 'roster']);
+        Route::post('/attendance/scan', [AttendanceScanController::class, 'scan']);
+        Route::get('/attendance/logs', [AttendanceScanController::class, 'logs']);
+        Route::get('/attendance/today', [AttendanceScanController::class, 'today']);
     });
 
 // Admin / Super Admin notifications (mobile AppBar bell)
@@ -621,6 +672,21 @@ Route::prefix('chat')
         Route::post('/documents/{document}/like', [DocumentEngagementController::class, 'toggleLike']);
         Route::get('/documents/{document}/comments', [DocumentEngagementController::class, 'indexComments']);
         Route::post('/documents/{document}/comments', [DocumentEngagementController::class, 'storeComment']);
+
+        Route::middleware('role:guest')->group(function () {
+            Route::post('/franchise/events/{event}/request', [FranchiseApplicationController::class, 'requestApply']);
+            Route::post('/franchise/apply', [FranchiseApplicationController::class, 'apply']);
+            Route::get('/franchise/status', [FranchiseApplicationController::class, 'status']);
+            Route::delete('/franchise/{id}', [FranchiseApplicationController::class, 'cancel']);
+
+            Route::get('/posts', [MemberPostController::class, 'index']);
+            Route::get('/posts/contents', [MemberPostController::class, 'contents']);
+            Route::post('/posts/contents', [MemberPostController::class, 'storeContent']);
+            Route::get('/posts/contents/{content}', [MemberPostController::class, 'showContent']);
+            Route::get('/posts/events', [MemberPostController::class, 'events']);
+            Route::post('/posts/events', [MemberPostController::class, 'storeEvent']);
+            Route::get('/posts/events/{event}', [MemberPostController::class, 'showEvent']);
+        });
     });
 
     // Dashboard & search

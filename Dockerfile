@@ -190,6 +190,7 @@ EXPOSE 8080
 # Start Laravel
 # ============================================
 CMD php artisan optimize:clear && \
+    php artisan migrate --force && \
     rm -rf public/storage && \
     php artisan storage:link && \
     php artisan serve \

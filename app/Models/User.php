@@ -30,6 +30,7 @@ class User extends Authenticatable
         'working',
         'non_working',
         'sub_admin',
+        'secretary',
     ];
 
     /**
@@ -54,6 +55,28 @@ class User extends Authenticatable
     public static function memberRoles(): array
     {
         return ['guest', 'working', 'non_working'];
+    }
+
+    /**
+     * Active headcount for the admin and sub admin overview cards.
+     *
+     * @return array{students: int, instructors: int, secretaries: int, sub_admins: int}
+     */
+    public static function peopleOverviewCounts(): array
+    {
+        $counts = static::query()
+            ->notArchived()
+            ->whereIn('role', ['cbma_student', 'instructor_admin', 'instructor', 'secretary', 'sub_admin'])
+            ->selectRaw('role, COUNT(*) as total')
+            ->groupBy('role')
+            ->pluck('total', 'role');
+
+        return [
+            'students' => (int) ($counts['cbma_student'] ?? 0),
+            'instructors' => (int) ($counts['instructor_admin'] ?? 0) + (int) ($counts['instructor'] ?? 0),
+            'secretaries' => (int) ($counts['secretary'] ?? 0),
+            'sub_admins' => (int) ($counts['sub_admin'] ?? 0),
+        ];
     }
 
     /**
@@ -122,6 +145,7 @@ class User extends Authenticatable
             'working' => 'Working Student',
             'non_working' => 'Non-Working Student',
             'sub_admin' => 'Sub Admin',
+            'secretary' => 'Secretary',
         ];
 
         return $labels[$role] ?? Str::headline($role);
@@ -218,6 +242,11 @@ class User extends Authenticatable
         return $this->role === 'dean';
     }
 
+    public function isSecretary(): bool
+    {
+        return $this->role === 'secretary';
+    }
+
     public function isAdminAccount(): bool
     {
         return in_array($this->role, self::adminEquivalentRoles(), true);
@@ -230,6 +259,7 @@ class User extends Authenticatable
             'instructor_admin' => 'instructor.dashboard',
             'cbma_student' => 'student.dashboard',
             'sub_admin' => 'subadmin.franchise.dashboard',
+            'secretary' => 'secretary.dashboard',
             'super_admin' => 'dashboard',
             'admin', 'dean' => 'admin.dashboard',
             default => 'guest.dashboard',

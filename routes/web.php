@@ -20,6 +20,7 @@ use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Instructor\InstructorDashboardController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\Secretary\SecretaryDashboardController;
 use App\Http\Controllers\Student\StudentDashboardController;
 use App\Http\Controllers\Student\StudentClassController;
 use App\Http\Controllers\Instructor\ActivityController;
@@ -124,7 +125,7 @@ Route::middleware(['auth', 'role:super_admin,admin'])->group(function () {
 
 
 });
-Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
      // ================= CHAT ROUTES =================
     Route::prefix('chat')->name('chat.')->group(function () {
 
@@ -168,12 +169,12 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/avatar', [ProfileController::class, 'removeImage'])->name('avatar.remove');
     });
 });
-Route::middleware(['auth'])->prefix('superadmin')->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->group(function () {
     Route::get('/pending-users', [SuperAdminController::class, 'pendingUsers'])
         ->name('superadmin.pending-users');
 });
 
-Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->group(function () {
 
     // View all users
 
@@ -218,6 +219,14 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(fun
     Route::delete('/users/{user}', [SuperAdminController::class, 'destroy'])->name('user-management.destroy');
 
     Route::get('/search', [SuperAdminController::class, 'globalSearch'])->name('superadmin.search');
+
+    Route::get('/android-app', [SuperAdminController::class, 'androidApp'])->name('superadmin.android-app');
+    Route::post('/android-app', [SuperAdminController::class, 'publishAndroidApp'])->name('superadmin.android-app.publish');
+    Route::post('/android-app/from-path', [SuperAdminController::class, 'publishAndroidAppFromPath'])->name('superadmin.android-app.from-path');
+    Route::delete('/android-app', [SuperAdminController::class, 'removeAndroidApp'])->name('superadmin.android-app.remove');
+});
+
+Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(function () {
     Route::get('/events/create', [SuperAdminController::class, 'createEvent'])->name('superadmin.events.create');
     Route::post('/events', [SuperAdminController::class, 'storeEvent'])->name('superadmin.events.store');
     Route::get('/events/post', [SuperAdminController::class, 'eventsToPost'])->name('superadmin.events.post');
@@ -235,10 +244,6 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(fun
     Route::post('/content/{content}/reject', [SuperAdminController::class, 'rejectContent'])->name('superadmin.content.reject');
     Route::get('/franchise/requests', [SuperAdminController::class, 'applyRequests'])->name('superadmin.franchise.requests');
     Route::post('/franchise/requests/{applyRequest}', [SuperAdminController::class, 'updateApplyRequest'])->name('superadmin.franchise.requests.update');
-    Route::get('/android-app', [SuperAdminController::class, 'androidApp'])->name('superadmin.android-app');
-    Route::post('/android-app', [SuperAdminController::class, 'publishAndroidApp'])->name('superadmin.android-app.publish');
-    Route::post('/android-app/from-path', [SuperAdminController::class, 'publishAndroidAppFromPath'])->name('superadmin.android-app.from-path');
-    Route::delete('/android-app', [SuperAdminController::class, 'removeAndroidApp'])->name('superadmin.android-app.remove');
 });
 
 
@@ -266,7 +271,7 @@ Route::middleware(['auth', 'role:instructor_admin'])->group(function () {
 
 
 
-Route::middleware(['auth', 'role:super_admin,admin,sub_admin'])->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin,sub_admin,secretary'])->group(function () {
     Route::get('attendance/scanner', [AttendanceController::class, 'scannerPage'])
         ->name('attendance.scanner');
 
@@ -287,6 +292,23 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
         ->name('attendance.scan');
     Route::get('/attendance/logs', [AttendanceController::class, 'logs'])
         ->name('attendance.logs');
+});
+
+Route::middleware(['auth', 'role:secretary'])->prefix('secretary')->name('secretary.')->group(function () {
+    Route::get('/dashboard', [SecretaryDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/attendance/logs', [SecretaryDashboardController::class, 'logs'])->name('attendance.logs');
+
+    Route::get('/instructors', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'index'])->name('instructors.index');
+    Route::post('/instructors', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'store'])->name('instructors.store');
+    Route::get('/instructors/{instructor}', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'show'])->name('instructors.show');
+    Route::put('/instructors/{instructor}', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'update'])->name('instructors.update');
+    Route::post('/instructors/{instructor}/classes', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'storeClass'])->name('instructors.classes.store');
+    Route::post('/instructors/{instructor}/activities', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'storeActivity'])->name('instructors.activities.store');
+    Route::put('/instructors/{instructor}/activities/{activity}', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'updateActivity'])->name('instructors.activities.update');
+    Route::get('/instructors/{instructor}/activities/{activity}', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'showActivity'])->name('instructors.activities.show');
+
+    Route::get('/report', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'report'])->name('report');
+    Route::get('/report/export', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'exportReport'])->name('report.export');
 });
 
 //instructor activity routes
@@ -475,7 +497,7 @@ Route::middleware(['auth', 'role:cbma_student'])
 //for admin
 
 // Super Admin Routes
-Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
     Route::get('/users/search', [SuperAdminController::class, 'search'])->name('users.search');
     Route::get('/users/filter', [SuperAdminController::class, 'filterByRole'])->name('users.filter');
     Route::delete('/users/{user}/remove-image', [SuperAdminController::class, 'removeUserImage'])->name('user.remove-image');
@@ -1161,19 +1183,25 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
 
 
     //NOW WORKING DASHBOARD
+    $expenseTracker = function () {
+        Route::get('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'index'])->name('expenses.index');
+        Route::post('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'store'])->name('expenses.store');
+        Route::post('/expenses/limits', [\App\Http\Controllers\MemberExpenseController::class, 'storeLimit'])->name('expenses.limits.store');
+        Route::delete('/expenses/limits/{spendingLimit}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyLimit'])->name('expenses.limits.destroy');
+        Route::post('/expenses/goals', [\App\Http\Controllers\MemberExpenseController::class, 'storeGoal'])->name('expenses.goals.store');
+        Route::post('/expenses/goals/{savingGoal}/add', [\App\Http\Controllers\MemberExpenseController::class, 'addToGoal'])->name('expenses.goals.add');
+        Route::delete('/expenses/goals/{savingGoal}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyGoal'])->name('expenses.goals.destroy');
+        Route::put('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'update'])->name('expenses.update');
+        Route::delete('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'destroy'])->name('expenses.destroy');
+    };
+
+    Route::middleware(['auth', 'role:super_admin,admin,secretary'])->name('staff.')->group($expenseTracker);
+
     // Non-Working User Routes
-Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('nonWorking.')->group(function () {
+Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('nonWorking.')->group(function () use ($expenseTracker) {
     Route::get('/dashboard', [NonWorkingController::class, 'dashboard'])->name('dashboard');
 
-    Route::get('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'index'])->name('expenses.index');
-    Route::post('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'store'])->name('expenses.store');
-    Route::post('/expenses/limits', [\App\Http\Controllers\MemberExpenseController::class, 'storeLimit'])->name('expenses.limits.store');
-    Route::delete('/expenses/limits/{spendingLimit}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyLimit'])->name('expenses.limits.destroy');
-    Route::post('/expenses/goals', [\App\Http\Controllers\MemberExpenseController::class, 'storeGoal'])->name('expenses.goals.store');
-    Route::post('/expenses/goals/{savingGoal}/add', [\App\Http\Controllers\MemberExpenseController::class, 'addToGoal'])->name('expenses.goals.add');
-    Route::delete('/expenses/goals/{savingGoal}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyGoal'])->name('expenses.goals.destroy');
-    Route::put('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'update'])->name('expenses.update');
-    Route::delete('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'destroy'])->name('expenses.destroy');
+    $expenseTracker();
 
     // Top-nav browse feed
     Route::get('/feed', [NonWorkingController::class, 'feed'])->name('feed');

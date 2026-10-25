@@ -180,6 +180,10 @@
         animation: adFadeUp 0.45s ease 0.05s both;
     }
 
+    .ad-stats.ad-stats-pair {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
     .ad-stat {
         background: var(--surface);
         border: 1px solid var(--border);
@@ -508,7 +512,7 @@
     }
 
     @media (max-width: 560px) {
-        .ad-stats { grid-template-columns: 1fr; }
+        .ad-stats, .ad-stats.ad-stats-pair { grid-template-columns: 1fr; }
         .ad-daterange { border-radius: 16px; }
         .ad-fab { right: 16px; bottom: 16px; }
     }
@@ -548,6 +552,72 @@
     </div>
 
     <div class="ad-stats">
+        <div class="ad-stat orange">
+            <div class="ad-stat-header">
+                <span class="ad-stat-label">Students</span>
+                <div class="ad-stat-icon orange">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.1 2.7 3 6 3s6-1.9 6-3v-5"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="ad-stat-value">{{ number_format($people['students']) }}</div>
+            <span class="ad-stat-change up">
+                Active
+                <span class="ad-stat-change-sub">student accounts</span>
+            </span>
+        </div>
+
+        <div class="ad-stat teal">
+            <div class="ad-stat-header">
+                <span class="ad-stat-label">Instructors</span>
+                <div class="ad-stat-icon teal">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="ad-stat-value">{{ number_format($people['instructors']) }}</div>
+            <span class="ad-stat-change up">
+                Active
+                <span class="ad-stat-change-sub">instructor accounts</span>
+            </span>
+        </div>
+
+        <div class="ad-stat green">
+            <div class="ad-stat-header">
+                <span class="ad-stat-label">Secretaries</span>
+                <div class="ad-stat-icon green">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="ad-stat-value">{{ number_format($people['secretaries']) }}</div>
+            <span class="ad-stat-change up">
+                Active
+                <span class="ad-stat-change-sub">secretary accounts</span>
+            </span>
+        </div>
+
+        <div class="ad-stat blue">
+            <div class="ad-stat-header">
+                <span class="ad-stat-label">Sub Admins</span>
+                <div class="ad-stat-icon blue">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="ad-stat-value">{{ number_format($people['sub_admins']) }}</div>
+            <span class="ad-stat-change up">
+                Active
+                <span class="ad-stat-change-sub">sub admin accounts</span>
+            </span>
+        </div>
+    </div>
+
+    <div class="ad-stats ad-stats-pair">
         <div class="ad-stat blue">
             <div class="ad-stat-header">
                 <span class="ad-stat-label">Total Scans</span>
@@ -579,38 +649,6 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
                 {{ $attendanceRate }}%
                 <span class="ad-stat-change-sub">attendance rate</span>
-            </span>
-        </div>
-
-        <div class="ad-stat teal">
-            <div class="ad-stat-header">
-                <span class="ad-stat-label">Instructors</span>
-                <div class="ad-stat-icon teal">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                    </svg>
-                </div>
-            </div>
-            <div class="ad-stat-value">{{ $totalInstructors }}</div>
-            <span class="ad-stat-change up">
-                Active
-                <span class="ad-stat-change-sub">instructor accounts</span>
-            </span>
-        </div>
-
-        <div class="ad-stat orange">
-            <div class="ad-stat-header">
-                <span class="ad-stat-label">Students</span>
-                <div class="ad-stat-icon orange">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                    </svg>
-                </div>
-            </div>
-            <div class="ad-stat-value">{{ $totalStudents }}</div>
-            <span class="ad-stat-change up">
-                Enrolled
-                <span class="ad-stat-change-sub">student accounts</span>
             </span>
         </div>
     </div>

@@ -79,6 +79,7 @@ class SubAdminController extends Controller
             ->withQueryString();
 
         // User Statistics
+        $people = User::peopleOverviewCounts();
         $totalUsers = User::count();
         $activeUsers = User::where('is_active', true)->count();
         $inactiveUsers = User::where('is_active', false)->count();
@@ -131,6 +132,7 @@ class SubAdminController extends Controller
             'upcomingEvents',
             'pastEvents',
             'events',
+            'people',
             'totalUsers',
             'activeUsers',
             'inactiveUsers',
@@ -2157,7 +2159,10 @@ public function franchiseApplications(Request $request)
             ->get()
             ->pluck('count', 'franchise_type');
 
+        $people = User::peopleOverviewCounts();
+
         return view('subadmin.franchise.dashboard', compact(
+            'people',
             'stats',
             'recentApplications',
             'attentionNeeded',

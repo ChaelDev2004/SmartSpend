@@ -246,6 +246,7 @@ class ProfileController extends Controller
         return match ($user->role) {
             'super_admin' => 'layouts.account-app',
             'sub_admin' => 'layouts.sub-admin',
+            'secretary' => 'layouts.secretary',
             'instructor_admin' => 'layouts.instructor',
             'cbma_student' => 'layouts.student',
             'guest', 'working', 'non_working' => 'layouts.nonworking',

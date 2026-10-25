@@ -1,4 +1,5 @@
 @php
+    $expenseRoute = $expenseRoute ?? 'nonWorking.expenses';
     $spentFor = function ($limit) use ($monthSpent, $monthSpentByCategory) {
         if ($limit->isOverall()) {
             return (float) $monthSpent;
@@ -39,7 +40,7 @@
                                 <span style="width: {{ max(6, $width) }}%"></span>
                             </div>
                         </div>
-                        <form method="POST" action="{{ route('nonWorking.expenses.limits.destroy', $limit) }}" onsubmit="return confirm('Remove this spending limit?');">
+                        <form method="POST" action="{{ route($expenseRoute.'.limits.destroy', $limit) }}" onsubmit="return confirm('Remove this spending limit?');">
                             @csrf
                             @method('DELETE')
                             <input type="hidden" name="period" value="{{ $period }}">
@@ -54,7 +55,7 @@
 
         <details class="spend-disclosure" {{ $spendingLimits->isEmpty() || $errors->has('amount') ? 'open' : '' }}>
             <summary><i class="fas fa-plus" aria-hidden="true"></i> Set a limit</summary>
-            <form method="POST" action="{{ route('nonWorking.expenses.limits.store') }}" class="spend-plan-form">
+            <form method="POST" action="{{ route($expenseRoute.'.limits.store') }}" class="spend-plan-form">
                 @csrf
                 <input type="hidden" name="period" value="{{ $period }}">
                 <label class="spend-field">
@@ -101,7 +102,7 @@
                             @if ($goal->target_date)
                                 <p class="spend-note">Target {{ $goal->target_date->format('M j, Y') }}</p>
                             @endif
-                            <form method="POST" action="{{ route('nonWorking.expenses.goals.add', $goal) }}" class="spend-add">
+                            <form method="POST" action="{{ route($expenseRoute.'.goals.add', $goal) }}" class="spend-add">
                                 @csrf
                                 <input type="hidden" name="period" value="{{ $period }}">
                                 <label>
@@ -111,7 +112,7 @@
                                 <button type="submit" class="spend-btn spend-btn-ghost">Add</button>
                             </form>
                         </div>
-                        <form method="POST" action="{{ route('nonWorking.expenses.goals.destroy', $goal) }}" onsubmit="return confirm('Remove this saving goal?');">
+                        <form method="POST" action="{{ route($expenseRoute.'.goals.destroy', $goal) }}" onsubmit="return confirm('Remove this saving goal?');">
                             @csrf
                             @method('DELETE')
                             <input type="hidden" name="period" value="{{ $period }}">
@@ -126,7 +127,7 @@
 
         <details class="spend-disclosure" {{ $savingGoals->isEmpty() || $errors->has('name') || $errors->has('target_amount') ? 'open' : '' }}>
             <summary><i class="fas fa-plus" aria-hidden="true"></i> Add a goal</summary>
-            <form method="POST" action="{{ route('nonWorking.expenses.goals.store') }}" class="spend-plan-form">
+            <form method="POST" action="{{ route($expenseRoute.'.goals.store') }}" class="spend-plan-form">
                 @csrf
                 <input type="hidden" name="period" value="{{ $period }}">
                 <div class="spend-plan-grid">
