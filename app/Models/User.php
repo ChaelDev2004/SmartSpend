@@ -94,6 +94,18 @@ class User extends Authenticatable
         return in_array($this->role, self::memberRoles(), true);
     }
 
+    /**
+     * Guest / working / non_working use the mobile API only — no web session auth.
+     */
+    public static function memberWebAuthBlockedMessage(string $action = 'login'): string
+    {
+        $app = (string) config('app.name', 'SmartSpend');
+
+        return $action === 'register'
+            ? "Please sign up in the {$app} mobile app. Web registration is not available."
+            : "Please use the {$app} mobile app. Web login is for staff and students only.";
+    }
+
     public static function equivalentRoles(?string $role): array
     {
         $role = trim((string) $role);

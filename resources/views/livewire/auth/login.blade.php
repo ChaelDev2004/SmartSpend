@@ -1,5 +1,7 @@
 @php
     $appName = config('app.name', 'SmartSpend');
+    $apkReady = \App\Support\AndroidApp::isAvailable();
+    $appDownloadUrl = $apkReady ? route('app.download') : url('/#app');
 @endphp
 
 <style>
@@ -275,6 +277,17 @@
         font-size: .92rem;
     }
 
+    .auth-note {
+        margin-top: 16px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--accent-soft);
+        color: var(--accent-2);
+        font-size: .82rem;
+        font-weight: 600;
+        line-height: 1.45;
+    }
+
     @keyframes authRise {
         from { opacity: 0; transform: translateY(12px); }
         to { opacity: 1; transform: translateY(0); }
@@ -391,9 +404,19 @@
                 </button>
             </form>
 
+            <div class="auth-note">
+                Guest, working, and non-working members use the {{ $appName }} mobile app.
+                @if ($apkReady)
+                    <a href="{{ $appDownloadUrl }}" class="auth-link" download="{{ \App\Support\AndroidApp::downloadName() }}">Download the app</a>.
+                @else
+                    <a href="{{ $appDownloadUrl }}" class="auth-link">Get the app</a>.
+                @endif
+                This page is for staff and students.
+            </div>
+
             <div class="auth-footer">
-                Don't have an account?
-                <a href="{{ route('register') }}" class="auth-link">Sign up</a>
+                Need a member account?
+                <a href="{{ $appDownloadUrl }}" class="auth-link" @if($apkReady) download="{{ \App\Support\AndroidApp::downloadName() }}" @endif>Sign up in the app</a>
             </div>
         </div>
     </section>

@@ -1522,6 +1522,19 @@ Route::post('/login', function (\Illuminate\Http\Request $request) {
 
     $user = auth()->user();
 
+    // Member roles (guest / working / non_working) are API-only — no web session.
+    if ($user->isMemberAccount()) {
+        $message = \App\Models\User::memberWebAuthBlockedMessage('login');
+        auth()->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return back()
+            ->withErrors(['email' => $message])
+            ->onlyInput('email')
+            ->with('info', $message);
+    }
+
     if ($user->archived_at) {
         \App\Services\UserArchiveService::restore($user, true);
         $user = $user->fresh();
@@ -1553,42 +1566,10 @@ Route::post('/login', function (\Illuminate\Http\Request $request) {
 })->middleware('guest')->name('login.post');
 
 Route::post('/register', function (\Illuminate\Http\Request $request) {
-    $validated = $request->validate(
-        [
-            'name' => 'required|min:3|max:100',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|min:6|confirmed',
-            'terms' => 'accepted',
-        ],
-        [
-            'terms.accepted' => 'You must agree to the Terms and Conditions.',
-            'password.confirmed' => 'Password confirmation does not match.',
-        ]
-    );
+    $message = \App\Models\User::memberWebAuthBlockedMessage('register');
 
-    try {
-        $user = \App\Models\User::create([
-            'name' => trim($validated['name']),
-            'email' => strtolower(trim($validated['email'])),
-            'password' => $validated['password'],
-            'role' => 'guest',
-            'status' => 'active',
-            'is_active' => true,
-        ]);
-
-        $user->forceFill(['email_verified_at' => now()])->save();
-    } catch (\Throwable $e) {
-        report($e);
-
-        return back()
-            ->withInput($request->except('password', 'password_confirmation'))
-            ->withErrors(['email' => 'Could not create your account. Please try again.'])
-            ->with('error', 'Could not create your account. Please try again.');
-    }
-
-    auth()->login($user);
-    $request->session()->regenerate();
-
-    return redirect()->route('nonWorking.dashboard')
-        ->with('success', 'Account created successfully. Awaiting role assignment by an administrator.');
+    return back()
+        ->withInput($request->except('password', 'password_confirmation'))
+        ->withErrors(['email' => $message])
+        ->with('info', $message);
 })->middleware('guest')->name('register.post');

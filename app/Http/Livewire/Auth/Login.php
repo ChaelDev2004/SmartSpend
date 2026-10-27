@@ -44,6 +44,18 @@ class Login extends Component
 
         $user = Auth::user();
 
+        // Member roles (guest / working / non_working) are API-only — no web session.
+        if ($user->isMemberAccount()) {
+            Auth::logout();
+            request()->session()->invalidate();
+            request()->session()->regenerateToken();
+
+            $message = \App\Models\User::memberWebAuthBlockedMessage('login');
+            $this->addError('email', $message);
+            $this->dispatch('swal', icon: 'info', title: 'Use the mobile app', text: $message, showConfirmButton: true);
+            return;
+        }
+
         // Archived users who log in are restored and reactivated automatically
         if ($user->archived_at) {
             \App\Services\UserArchiveService::restore($user, true);

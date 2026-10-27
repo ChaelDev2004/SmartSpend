@@ -1,5 +1,7 @@
 @php
     $appName = config('app.name', 'SmartSpend');
+    $apkReady = \App\Support\AndroidApp::isAvailable();
+    $appDownloadUrl = $apkReady ? route('app.download') : url('/#app');
 @endphp
 
 <style>
@@ -282,163 +284,37 @@
                 {{ $appName }}
             </a>
             <div>
-                <h1>Create your account</h1>
-                <p>Join the community. New accounts start as guests until an admin assigns your role.</p>
+                <h1>Join on mobile</h1>
+                <p>Member signup happens in the {{ $appName }} app. Staff and students still sign in on the web.</p>
             </div>
-            <div style="opacity:.75;font-size:.85rem;">Free signup · Admin role approval</div>
+            <div style="opacity:.75;font-size:.85rem;">Mobile signup · API-only members</div>
         </div>
     </aside>
 
     <section class="auth-panel">
         <div class="auth-card">
             <h2>Sign up</h2>
-            <p class="sub">Fill in your details to get started.</p>
+            <p class="sub">Web registration is closed for members. Create your account in the mobile app.</p>
 
             @if ($errors->any())
                 <div class="auth-error" style="margin-bottom:14px;" role="alert">{{ $errors->first() }}</div>
             @endif
-            @if (session('error'))
-                <div class="auth-error" style="margin-bottom:14px;" role="alert">{{ session('error') }}</div>
+            @if (session('error') || session('info'))
+                <div class="auth-error" style="margin-bottom:14px;" role="alert">{{ session('error') ?: session('info') }}</div>
             @endif
 
-            <form method="POST" action="{{ route('register.post') }}" wire:submit.prevent="register">
-                @csrf
-                <div class="auth-field">
-                    <label for="reg-name">Full name</label>
-                    <input
-                        id="reg-name"
-                        type="text"
-                        name="name"
-                        class="auth-input @error('name') is-invalid @enderror"
-                        wire:model="name"
-                        value="{{ old('name') }}"
-                        placeholder="Jane Doe"
-                        autocomplete="name"
-                        required
-                        autofocus
-                    >
-                    @error('name') <div class="auth-error">{{ $message }}</div> @enderror
-                </div>
-
-                <div class="auth-field">
-                    <label for="reg-email">Email</label>
-                    <input
-                        id="reg-email"
-                        type="email"
-                        name="email"
-                        class="auth-input @error('email') is-invalid @enderror"
-                        wire:model="email"
-                        value="{{ old('email') }}"
-                        placeholder="you@example.com"
-                        autocomplete="email"
-                        required
-                    >
-                    @error('email') <div class="auth-error">{{ $message }}</div> @enderror
-                </div>
-
-                <div class="auth-field">
-                    <label for="reg-password">Password</label>
-                    <div class="auth-pass-wrap">
-                        <input
-                            id="reg-password"
-                            type="password"
-                            name="password"
-                            class="auth-input @error('password') is-invalid @enderror"
-                            wire:model="password"
-                            placeholder="At least 6 characters"
-                            autocomplete="new-password"
-                            required
-                        >
-                        <button
-                            type="button"
-                            class="auth-pass-toggle"
-                            data-target="reg-password"
-                            aria-label="Show password"
-                            aria-pressed="false"
-                        >
-                            <svg class="icon-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                            <svg class="icon-hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
-                                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
-                                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
-                                <line x1="1" y1="1" x2="23" y2="23"></line>
-                            </svg>
-                        </button>
-                    </div>
-                    @error('password') <div class="auth-error">{{ $message }}</div> @enderror
-                </div>
-
-                <div class="auth-field">
-                    <label for="reg-password-confirm">Confirm password</label>
-                    <div class="auth-pass-wrap">
-                        <input
-                            id="reg-password-confirm"
-                            type="password"
-                            name="password_confirmation"
-                            class="auth-input @error('password_confirmation') is-invalid @enderror"
-                            wire:model="password_confirmation"
-                            placeholder="Repeat password"
-                            autocomplete="new-password"
-                            required
-                        >
-                        <button
-                            type="button"
-                            class="auth-pass-toggle"
-                            data-target="reg-password-confirm"
-                            aria-label="Show password"
-                            aria-pressed="false"
-                        >
-                            <svg class="icon-show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                            <svg class="icon-hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
-                                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
-                                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
-                                <line x1="1" y1="1" x2="23" y2="23"></line>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <label class="auth-check">
-                    <input type="checkbox" name="terms" value="1" wire:model="terms" @checked(old('terms'))>
-                    <span>I agree to the <strong>Terms and Conditions</strong></span>
-                </label>
-                @error('terms') <div class="auth-error" style="margin-top:-8px;margin-bottom:12px;">{{ $message }}</div> @enderror
-
-                <button type="submit" class="auth-btn" wire:loading.attr="disabled" wire:target="register">
-                    <span wire:loading.remove wire:target="register">Create account</span>
-                    <span wire:loading wire:target="register">Creating account...</span>
-                </button>
-            </form>
-
             <div class="auth-note">
-                After signup you’ll open the Guest hub. You can browse content, events, and docs, and like or comment. A super admin assigns your full role later.
+                {{ \App\Models\User::memberWebAuthBlockedMessage('register') }}
             </div>
 
+            <a href="{{ $appDownloadUrl }}" class="auth-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;margin-top:16px;" @if($apkReady) download="{{ \App\Support\AndroidApp::downloadName() }}" @endif>
+                {{ $apkReady ? 'Download the app' : 'Get the app' }}
+            </a>
+
             <div class="auth-footer">
-                Already have an account?
-                <a href="{{ route('login') }}" class="auth-link">Sign in</a>
+                Staff or student?
+                <a href="{{ route('login') }}" class="auth-link">Sign in on the web</a>
             </div>
         </div>
     </section>
 </div>
-
-<script>
-    document.querySelectorAll('.auth-pass-toggle').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var input = document.getElementById(btn.getAttribute('data-target'));
-            if (!input) return;
-            var showing = input.type === 'password';
-            input.type = showing ? 'text' : 'password';
-            btn.classList.toggle('is-visible', showing);
-            btn.setAttribute('aria-pressed', showing ? 'true' : 'false');
-            btn.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
-        });
-    });
-</script>
