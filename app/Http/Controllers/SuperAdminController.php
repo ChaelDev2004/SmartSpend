@@ -155,7 +155,8 @@ class SuperAdminController extends Controller
     public function allUsers()
     {
         $users = User::notArchived()->paginate(20);
-        return view('user-management', compact('users'));
+
+        return view('livewire.laravel-examples.user-management', compact('users'));
     }
 
     public function editRole(User $user)
@@ -229,26 +230,42 @@ class SuperAdminController extends Controller
 
     public function search(Request $request)
     {
-        $search = $request->input('search');
+        $search = trim((string) $request->input('search', ''));
 
-        $users = User::where('name', 'like', "%{$search}%")
-            ->orWhere('email', 'like', "%{$search}%")
-            ->orWhere('role', 'like', "%{$search}%")
+        if ($search === '') {
+            return redirect()->route('superadmin.all-users');
+        }
+
+        $users = User::notArchived()
+            ->where(function ($query) use ($search) {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('role', 'like', "%{$search}%");
+            })
             ->paginate(20)
             ->appends(['search' => $search]);
 
-        return view('user-management', compact('users'));
+        return view('livewire.laravel-examples.user-management', compact('users'));
     }
 
     public function filterByRole(Request $request)
     {
-        $role = $request->input('role');
+        $role = trim((string) $request->input('role', ''));
 
-        $users = User::where('role', $role)
+        if ($role === '') {
+            return redirect()->route('superadmin.all-users');
+        }
+
+        if (! in_array($role, User::ROLES, true)) {
+            abort(404);
+        }
+
+        $users = User::notArchived()
+            ->where('role', $role)
             ->paginate(20)
             ->appends(['role' => $role]);
 
-        return view('user-management', compact('users'));
+        return view('livewire.laravel-examples.user-management', compact('users'));
     }
 
     public function dashboard()
@@ -2111,7 +2128,7 @@ private function createMessageNotification($message, $receiver, $sender)
     public function eventMembers()
     {
         $events = Event::query()
-            ->where('purpose', Event::PURPOSE_MOP)
+            ->whereIn('purpose', [Event::PURPOSE_MOP, 'mop'])
             ->withCount([
                 'registrations',
                 'registrations as pending_registrations_count' => fn ($query) => $query->where('status', EventRegistration::STATUS_PENDING),
@@ -2243,21 +2260,22 @@ private function createMessageNotification($message, $receiver, $sender)
     private function eventPurposeRules(): array
     {
         return [
-            'purpose' => 'required|in:mop,applicants',
-            'payment_amount' => 'nullable|required_if:purpose,mop|numeric|min:1',
+            'purpose' => 'required|in:MOP,mop,applicants',
+            'payment_amount' => 'nullable|required_if:purpose,MOP|required_if:purpose,mop|numeric|min:1',
             'paid_slots' => 'nullable|integer|min:1',
-            'payment_method' => 'nullable|required_if:purpose,mop|in:gcash,maya,bank',
-            'payment_account_name' => 'nullable|required_if:purpose,mop|string|max:255',
-            'payment_account_number' => 'nullable|required_if:purpose,mop|string|max:50',
-            'payment_qr' => 'nullable|required_if:purpose,mop|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
-            'mop_roles' => 'nullable|required_if:purpose,mop|array|min:1',
+            'payment_method' => 'nullable|required_if:purpose,MOP|required_if:purpose,mop|in:gcash,maya,bank',
+            'payment_account_name' => 'nullable|required_if:purpose,MOP|required_if:purpose,mop|string|max:255',
+            'payment_account_number' => 'nullable|required_if:purpose,MOP|required_if:purpose,mop|string|max:50',
+            'payment_qr' => 'nullable|required_if:purpose,MOP|required_if:purpose,mop|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'mop_roles' => 'nullable|required_if:purpose,MOP|required_if:purpose,mop|array|min:1',
             'mop_roles.*' => 'in:guest,working,non_working',
         ];
     }
 
     private function mopPayload(Request $request, array $validated): array
     {
-        if (($validated['purpose'] ?? null) !== Event::PURPOSE_MOP) {
+        $purpose = $validated['purpose'] ?? null;
+        if (! in_array($purpose, [Event::PURPOSE_MOP, 'mop'], true)) {
             return [
                 'purpose' => Event::PURPOSE_APPLICANTS,
                 'payment_enabled' => false,

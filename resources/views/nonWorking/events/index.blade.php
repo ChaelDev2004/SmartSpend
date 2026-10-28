@@ -90,7 +90,7 @@
                                     <div class="card-body">
                                         <h5 class="card-title">{{ Str::limit($event->title, 50) }}</h5>
                                         @if($event->purposeLabel() !== '')
-                                            <span class="badge {{ $event->purpose === 'applicants' ? 'bg-primary' : 'bg-dark' }} mb-2">{{ $event->purposeLabel() }}</span>
+                                            <span class="badge {{ $event->purpose === 'applicants' ? 'bg-primary' : 'bg-dark' }} mb-2" style="text-transform:none;letter-spacing:.04em;">{{ $event->purposeLabel() }}</span>
                                         @endif
 
                                         <!-- Event Details -->

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Event;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class EventResource extends JsonResource
@@ -39,7 +40,8 @@ class EventResource extends JsonResource
             'banner_url' => $this->banner_url ?? null,
             'view_count' => $this->view_count ?? 0,
 
-            'purpose' => $this->purpose,
+            'purpose' => $this->isMop() ? Event::PURPOSE_MOP : $this->purpose,
+            'purpose_label' => $this->purposeLabel(),
             'payment_enabled' => $showPayment,
             'is_paid' => $showPayment,
             'payment_amount' => $showPayment && $this->payment_amount !== null ? (float) $this->payment_amount : null,
@@ -90,7 +92,7 @@ class EventResource extends JsonResource
                 if ($this->status !== 'approved' || ! $this->event_date || ! $this->event_date->isFuture()) {
                     return false;
                 }
-                if ($this->purpose === 'mop' && ! $this->showsPaymentTo($request->user())) {
+                if ($this->isMop() && ! $this->showsPaymentTo($request->user())) {
                     return false;
                 }
                 if ($this->isPaid()) {

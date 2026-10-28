@@ -18,7 +18,7 @@ class EventRegistrationService
      */
     public function apply(Event $event, array $details, UploadedFile $proof, ?User $user = null): EventRegistration
     {
-        if ($event->purpose === Event::PURPOSE_MOP && ! $event->showsPaymentTo($user)) {
+        if ($event->isMop() && ! $event->showsPaymentTo($user)) {
             throw ValidationException::withMessages([
                 'event' => 'Payment details for this event are not available for your account.',
             ]);

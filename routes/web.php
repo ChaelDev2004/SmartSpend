@@ -88,7 +88,7 @@ Route::get('/welcome', function () {
         ->take(6)
         ->get();
 
-    return view('welcome', compact('upcomingEvents', 'recentAds'));
+    return view('landing', compact('upcomingEvents', 'recentAds'));
 })->name('welcome');
 
 // Public Android APK download (sideload only — not listed on Play Store)
@@ -184,39 +184,43 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     Route::get('/users/create', [SuperAdminController::class, 'createUser'])->name('superadmin.add-user');
     Route::post('/users', [SuperAdminController::class, 'storeUser'])->name('superadmin.store-user');
 
+    // Static paths must be registered before /users/{user} or "filter"/"search" become user ids (404).
+    Route::get('/users/search', [SuperAdminController::class, 'search'])->name('superadmin.users.search');
+    Route::get('/users/filter', [SuperAdminController::class, 'filterByRole'])->name('superadmin.users.filter');
+
     // Edit user role (form POST is registered below as superadmin.assign-role)
-     Route::get('/users/{user}/edit-role', [SuperAdminController::class, 'editRole'])->name('superadmin.edit-role');
+     Route::get('/users/{user}/edit-role', [SuperAdminController::class, 'editRole'])->name('superadmin.edit-role')->whereNumber('user');
 
     // Archive users
     Route::get('/users-archive', [SuperAdminController::class, 'archivedUsers'])->name('superadmin.users.archive');
     Route::post('/users-archive/settings', [SuperAdminController::class, 'updateArchiveSettings'])->name('superadmin.users.archive.settings');
-    Route::post('/users/{user}/restore-archive', [SuperAdminController::class, 'restoreArchivedUser'])->name('superadmin.users.restore');
-    Route::delete('/users/{user}/permanent', [SuperAdminController::class, 'permanentlyDeleteArchivedUser'])->name('superadmin.users.permanent-delete');
+    Route::post('/users/{user}/restore-archive', [SuperAdminController::class, 'restoreArchivedUser'])->name('superadmin.users.restore')->whereNumber('user');
+    Route::delete('/users/{user}/permanent', [SuperAdminController::class, 'permanentlyDeleteArchivedUser'])->name('superadmin.users.permanent-delete')->whereNumber('user');
 
     // Archive user (replaces delete)
-    Route::delete('/users/{user}', [SuperAdminController::class, 'deleteUser'])->name('superadmin.delete-user');
-    Route::delete('/users/{user}/archive', [SuperAdminController::class, 'archiveUser'])->name('superadmin.user.destroy');
+    Route::delete('/users/{user}', [SuperAdminController::class, 'deleteUser'])->name('superadmin.delete-user')->whereNumber('user');
+    Route::delete('/users/{user}/archive', [SuperAdminController::class, 'archiveUser'])->name('superadmin.user.destroy')->whereNumber('user');
 
-       Route::get('/users/{user}/edit', [SuperAdminController::class, 'editUser'])->name('superadmin.user.edit');
+       Route::get('/users/{user}/edit', [SuperAdminController::class, 'editUser'])->name('superadmin.user.edit')->whereNumber('user');
 
     // Update user
-    Route::put('/users/{user}', [SuperAdminController::class, 'updateUser'])->name('superadmin.user.update');
+    Route::put('/users/{user}', [SuperAdminController::class, 'updateUser'])->name('superadmin.user.update')->whereNumber('user');
 
 
-        Route::get('/user/{user}/profile', [SuperAdminController::class, 'showUserProfile'])->name('superadmin.user.profile');
-            Route::get('/users/{user}', [SuperAdminController::class, 'showUser'])->name('superadmin.users.show');
-    Route::get('/user/{user}/profile/edit', [SuperAdminController::class, 'editUserProfile'])->name('superadmin.user.profile.edit');
-    Route::put('/user/{user}/profile/update', [SuperAdminController::class, 'updateUserProfile'])->name('superadmin.user.profile.update');
-    Route::post('/user/{user}/toggle-status', [SuperAdminController::class, 'toggleUserStatus'])->name('superadmin.user.toggle-status');
-    Route::post('/user/{user}/send-reset-password', [SuperAdminController::class, 'sendPasswordReset'])->name('superadmin.user.send-reset');
+        Route::get('/user/{user}/profile', [SuperAdminController::class, 'showUserProfile'])->name('superadmin.user.profile')->whereNumber('user');
+            Route::get('/users/{user}', [SuperAdminController::class, 'showUser'])->name('superadmin.users.show')->whereNumber('user');
+    Route::get('/user/{user}/profile/edit', [SuperAdminController::class, 'editUserProfile'])->name('superadmin.user.profile.edit')->whereNumber('user');
+    Route::put('/user/{user}/profile/update', [SuperAdminController::class, 'updateUserProfile'])->name('superadmin.user.profile.update')->whereNumber('user');
+    Route::post('/user/{user}/toggle-status', [SuperAdminController::class, 'toggleUserStatus'])->name('superadmin.user.toggle-status')->whereNumber('user');
+    Route::post('/user/{user}/send-reset-password', [SuperAdminController::class, 'sendPasswordReset'])->name('superadmin.user.send-reset')->whereNumber('user');
 
-       Route::get('/users/{user}/delete', [SuperAdminController::class, 'showDeleteConfirmation'])->name('user-management.delete.confirm');
+       Route::get('/users/{user}/delete', [SuperAdminController::class, 'showDeleteConfirmation'])->name('user-management.delete.confirm')->whereNumber('user');
 
     // Archive user with POST
-    Route::post('/users/{user}/delete', [SuperAdminController::class, 'destroy'])->name('user-management.destroy.post');
+    Route::post('/users/{user}/delete', [SuperAdminController::class, 'destroy'])->name('user-management.destroy.post')->whereNumber('user');
 
     // Archive user with DELETE method (RESTful)
-    Route::delete('/users/{user}', [SuperAdminController::class, 'destroy'])->name('user-management.destroy');
+    Route::delete('/users/{user}', [SuperAdminController::class, 'destroy'])->name('user-management.destroy')->whereNumber('user');
 
     Route::get('/search', [SuperAdminController::class, 'globalSearch'])->name('superadmin.search');
 
@@ -498,13 +502,12 @@ Route::middleware(['auth', 'role:cbma_student'])
 
 // Super Admin Routes
 Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->name('superadmin.')->group(function () {
-    Route::get('/users/search', [SuperAdminController::class, 'search'])->name('users.search');
-    Route::get('/users/filter', [SuperAdminController::class, 'filterByRole'])->name('users.filter');
-    Route::delete('/users/{user}/remove-image', [SuperAdminController::class, 'removeUserImage'])->name('user.remove-image');
-    Route::get('/users/{user}/change-password', [SuperAdminController::class, 'showChangePasswordForm'])->name('user.change-password');
-    Route::put('/users/{user}/change-password', [SuperAdminController::class, 'changePassword'])->name('user.update-password');
-    Route::get('/users/{user}/assign-role', [SuperAdminController::class, 'showAssignRole'])->name('assign-role.form');
-    Route::post('/users/{user}/assign-role', [SuperAdminController::class, 'assignRole'])->name('assign-role');
+    // users/search + users/filter are registered earlier (before /users/{user}) as superadmin.users.*
+    Route::delete('/users/{user}/remove-image', [SuperAdminController::class, 'removeUserImage'])->name('user.remove-image')->whereNumber('user');
+    Route::get('/users/{user}/change-password', [SuperAdminController::class, 'showChangePasswordForm'])->name('user.change-password')->whereNumber('user');
+    Route::put('/users/{user}/change-password', [SuperAdminController::class, 'changePassword'])->name('user.update-password')->whereNumber('user');
+    Route::get('/users/{user}/assign-role', [SuperAdminController::class, 'showAssignRole'])->name('assign-role.form')->whereNumber('user');
+    Route::post('/users/{user}/assign-role', [SuperAdminController::class, 'assignRole'])->name('assign-role')->whereNumber('user');
 
     Route::get('/notifications', [SuperAdminController::class, 'notifications'])->name('notifications.index');
     Route::get('/notifications/counts', [SuperAdminController::class, 'getNotificationCounts'])->name('notifications.counts');

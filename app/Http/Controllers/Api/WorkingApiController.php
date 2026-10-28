@@ -276,7 +276,7 @@ class WorkingApiController extends Controller
         $event = Event::findOrFail($id);
         $user = Auth::user();
 
-        if ($event->purpose === Event::PURPOSE_MOP && ! $event->showsPaymentTo($user)) {
+        if ($event->isMop() && ! $event->showsPaymentTo($user)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Payment details for this event are not available for your account.',

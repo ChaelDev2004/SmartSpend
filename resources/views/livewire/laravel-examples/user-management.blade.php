@@ -1,5 +1,22 @@
 @php
-$users = \App\Models\User::notArchived()->paginate(20);
+if (! isset($users)) {
+    $query = \App\Models\User::notArchived();
+
+    if (request()->filled('role')) {
+        $query->where('role', request('role'));
+    }
+
+    if (request()->filled('search')) {
+        $search = request('search');
+        $query->where(function ($q) use ($search) {
+            $q->where('name', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%")
+                ->orWhere('role', 'like', "%{$search}%");
+        });
+    }
+
+    $users = $query->paginate(20)->withQueryString();
+}
 @endphp
 
 <style>

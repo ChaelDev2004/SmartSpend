@@ -292,7 +292,7 @@ class WorkingController extends Controller
      */
     public function registerEvent(Request $request, Event $event)
     {
-        if ($event->purpose === Event::PURPOSE_MOP && ! $event->showsPaymentTo(Auth::user())) {
+        if ($event->isMop() && ! $event->showsPaymentTo(Auth::user())) {
             return back()->with('error', 'Payment details for this event are not available for your account.');
         }
 

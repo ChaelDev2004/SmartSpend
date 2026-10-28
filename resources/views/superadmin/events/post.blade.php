@@ -61,9 +61,9 @@
                                     @csrf
                                     <label style="font-size:.82rem;">
                                         Type
-                                        <select name="purpose" required onchange="this.form.querySelector('[data-mop-fields]').style.display = this.value === 'mop' ? 'block' : 'none'">
+                                        <select name="purpose" required onchange="this.form.querySelector('[data-mop-fields]').style.display = (this.value === 'MOP' || this.value === 'mop') ? 'block' : 'none'">
                                             <option value="applicants">For applicants</option>
-                                            <option value="mop">MOP</option>
+                                            <option value="MOP">MOP</option>
                                         </select>
                                     </label>
                                     @include('superadmin.events._mop-fields')

@@ -24,7 +24,7 @@
         <fieldset style="border:0;padding:0;margin:0;">
             <legend style="font-size:1rem;margin-bottom:8px;">Event type</legend>
             <label style="display:block;margin-bottom:6px;">
-                <input type="radio" name="purpose" value="mop" @checked(old('purpose') === 'mop') required onchange="toggleMop(this)">
+                <input type="radio" name="purpose" value="MOP" @checked(in_array(old('purpose'), ['MOP', 'mop'], true)) required onchange="toggleMop(this)">
                 MOP
             </label>
             <label style="display:block;">
@@ -45,7 +45,7 @@
 <script>
 function toggleMop(input) {
     const box = input.form.querySelector('[data-mop-fields]');
-    if (box) box.style.display = input.value === 'mop' && input.checked ? 'block' : 'none';
+    if (box) box.style.display = (input.value === 'MOP' || input.value === 'mop') && input.checked ? 'block' : 'none';
 }
 document.querySelectorAll('input[name="purpose"]:checked').forEach(toggleMop);
 </script>

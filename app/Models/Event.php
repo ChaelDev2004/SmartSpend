@@ -46,7 +46,7 @@ class Event extends Model
 
     const STATUS_PENDING  = 'pending';
     const STATUS_APPROVED = 'approved';
-    const PURPOSE_MOP = 'mop';
+    const PURPOSE_MOP = 'MOP';
     const PURPOSE_APPLICANTS = 'applicants';
 
     /**
@@ -104,11 +104,16 @@ class Event extends Model
         return $this->isPosted() && $this->purpose === self::PURPOSE_APPLICANTS;
     }
 
+    public function isMop(): bool
+    {
+        return in_array($this->purpose, [self::PURPOSE_MOP, 'mop'], true);
+    }
+
     public function purposeLabel(): string
     {
-        return match ($this->purpose) {
-            self::PURPOSE_APPLICANTS => 'For applicants',
-            self::PURPOSE_MOP => 'MOP',
+        return match (true) {
+            $this->purpose === self::PURPOSE_APPLICANTS => 'For applicants',
+            $this->isMop() => 'MOP',
             default => '',
         };
     }
@@ -119,7 +124,7 @@ class Event extends Model
             return false;
         }
 
-        if ($this->purpose !== self::PURPOSE_MOP) {
+        if (! $this->isMop()) {
             return true;
         }
 
