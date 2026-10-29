@@ -104,7 +104,7 @@ class EventResource extends JsonResource
                 }
             ),
 
-            'can_register' => $this->when($request->user(), function() {
+            'can_register' => $this->when($request->user(), function () use ($request) {
                 if ($this->status !== 'approved' || ! $this->event_date || ! $this->event_date->isFuture()) {
                     return false;
                 }
