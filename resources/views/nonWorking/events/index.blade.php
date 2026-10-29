@@ -104,11 +104,15 @@
                                                 <span>{{ $event->event_date->format('h:i A') }}</span>
                                             </div>
                                             @if($event->location)
-                                                <div class="d-flex align-items-center">
+                                                <div class="d-flex align-items-center mb-2">
                                                     <i class="fas fa-map-marker-alt text-primary me-2"></i>
                                                     <span>{{ Str::limit($event->location, 30) }}</span>
                                                 </div>
                                             @endif
+                                            <div class="d-flex align-items-center">
+                                                <i class="fas fa-user text-primary me-2"></i>
+                                                <span>{{ $event->creator->name ?? 'Unknown' }}</span>
+                                            </div>
                                         </div>
 
                                         <!-- Event Description -->

@@ -4,9 +4,12 @@
     'liked' => false,
     'likesCount' => 0,
     'commentsCount' => 0,
+    'reposted' => false,
+    'repostsCount' => 0,
     'comments' => null,
     'likeUrl',
     'commentUrl',
+    'repostUrl' => null,
     'deleteTemplate',
     'layout' => 'full',
 ])
@@ -59,6 +62,7 @@
 <div class="ce-wrap" data-ce-root
      data-like-url="{{ $likeUrl }}"
      data-comment-url="{{ $commentUrl }}"
+     data-repost-url="{{ $repostUrl }}"
      data-delete-template="{{ $deleteTemplate }}">
     <div class="ce-bar">
         <button type="button" class="ce-like {{ $liked ? 'is-on' : '' }}" data-ce-like aria-pressed="{{ $liked ? 'true' : 'false' }}">
@@ -66,6 +70,13 @@
             <span data-ce-like-label>{{ $liked ? 'Liked' : 'Like' }}</span>
             <span data-ce-likes-count>{{ $likesCount }}</span>
         </button>
+        @if($repostUrl)
+            <button type="button" class="ce-like {{ $reposted ? 'is-on' : '' }}" data-ce-repost aria-pressed="{{ $reposted ? 'true' : 'false' }}">
+                <i class="fas fa-retweet" aria-hidden="true"></i>
+                <span data-ce-repost-label>{{ $reposted ? 'Reposted' : 'Repost' }}</span>
+                <span data-ce-reposts-count>{{ $repostsCount }}</span>
+            </button>
+        @endif
         <span class="ce-stat">
             <i class="far fa-comment" aria-hidden="true"></i>
             <span data-ce-comments-count>{{ $commentsCount }}</span>
@@ -149,19 +160,33 @@
 
     function applySummary(root, summary) {
         if (!summary) return;
-        root.querySelectorAll('[data-ce-likes-count]').forEach(function (el) { el.textContent = summary.likes_count; });
-        root.querySelectorAll('[data-ce-comments-count]').forEach(function (el) { el.textContent = summary.comments_count; });
-        root.querySelectorAll('[data-ce-comments-word]').forEach(function (el) {
-            el.textContent = summary.comments_count === 1 ? 'comment' : 'comments';
-        });
+        if (typeof summary.likes_count !== 'undefined') {
+            root.querySelectorAll('[data-ce-likes-count]').forEach(function (el) { el.textContent = summary.likes_count; });
+        }
+        if (typeof summary.comments_count !== 'undefined') {
+            root.querySelectorAll('[data-ce-comments-count]').forEach(function (el) { el.textContent = summary.comments_count; });
+            root.querySelectorAll('[data-ce-comments-word]').forEach(function (el) {
+                el.textContent = summary.comments_count === 1 ? 'comment' : 'comments';
+            });
+        }
+        if (typeof summary.reposts_count !== 'undefined') {
+            root.querySelectorAll('[data-ce-reposts-count]').forEach(function (el) { el.textContent = summary.reposts_count; });
+        }
         var likeBtn = root.querySelector('[data-ce-like]');
-        if (likeBtn) {
+        if (likeBtn && typeof summary.liked !== 'undefined') {
             likeBtn.classList.toggle('is-on', !!summary.liked);
             likeBtn.setAttribute('aria-pressed', summary.liked ? 'true' : 'false');
             var icon = likeBtn.querySelector('i');
             var label = likeBtn.querySelector('[data-ce-like-label]');
             if (icon) icon.className = (summary.liked ? 'fas' : 'far') + ' fa-heart';
             if (label) label.textContent = summary.liked ? 'Liked' : 'Like';
+        }
+        var repostBtn = root.querySelector('[data-ce-repost]');
+        if (repostBtn && typeof summary.reposted !== 'undefined') {
+            repostBtn.classList.toggle('is-on', !!summary.reposted);
+            repostBtn.setAttribute('aria-pressed', summary.reposted ? 'true' : 'false');
+            var repostLabel = repostBtn.querySelector('[data-ce-repost-label]');
+            if (repostLabel) repostLabel.textContent = summary.reposted ? 'Reposted' : 'Repost';
         }
     }
 
@@ -209,6 +234,19 @@
                 .then(function (data) { applySummary(root, data.data); })
                 .catch(function (err) { alert(err.message); })
                 .finally(function () { likeBtn.disabled = false; });
+            return;
+        }
+
+        var repostBtn = e.target.closest('[data-ce-repost]');
+        if (repostBtn) {
+            var repostRoot = repostBtn.closest('[data-ce-root]');
+            var repostUrl = repostRoot && repostRoot.getAttribute('data-repost-url');
+            if (!repostRoot || !repostUrl) return;
+            repostBtn.disabled = true;
+            request(repostUrl, 'POST')
+                .then(function (data) { applySummary(repostRoot, data.data); })
+                .catch(function (err) { alert(err.message); })
+                .finally(function () { repostBtn.disabled = false; });
             return;
         }
 

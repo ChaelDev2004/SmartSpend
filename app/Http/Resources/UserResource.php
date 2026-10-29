@@ -91,6 +91,7 @@ class UserResource extends JsonResource
 
             'has_pending_franchise' => $this->hasPendingFranchiseApplication(),
             'has_approved_franchise' => $this->hasApprovedFranchiseApplication(),
+            'can_post_mop' => $this->hasApprovedFranchiseApplication(),
 
             // Timestamps
             'created_at' => $this->created_at ? $this->created_at->toISOString() : null,
@@ -172,11 +173,21 @@ class UserResource extends JsonResource
                 'register_events' => true,
                 'apply_franchise' => true,
                 'contact_poster' => true,
+                'post_events' => true,
+                'post_mop_events' => $this->hasApprovedFranchiseApplication(),
             ],
             'non_working' => [
                 'save_ads' => true,
                 'register_events' => true,
                 'contact_poster' => true,
+                'post_events' => true,
+                'post_mop_events' => $this->hasApprovedFranchiseApplication(),
+            ],
+            'guest' => [
+                'register_events' => true,
+                'apply_franchise' => true,
+                'post_events' => true,
+                'post_mop_events' => $this->hasApprovedFranchiseApplication(),
             ],
             'cbma_student' => [
                 'view_attendance' => true,

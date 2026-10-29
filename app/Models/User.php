@@ -364,6 +364,30 @@ public function submissions()
         return $this->hasMany(ContentComment::class);
     }
 
+    public function contentReposts()
+    {
+        return $this->hasMany(ContentRepost::class);
+    }
+
+    public function eventReposts()
+    {
+        return $this->hasMany(EventRepost::class);
+    }
+
+    public function repostedContents()
+    {
+        return $this->belongsToMany(Content::class, 'content_reposts')
+            ->withTimestamps()
+            ->withPivot('reposted_at');
+    }
+
+    public function repostedEvents()
+    {
+        return $this->belongsToMany(Event::class, 'event_reposts')
+            ->withTimestamps()
+            ->withPivot('reposted_at');
+    }
+
     /**
      * Content viewed by user
      */
@@ -419,6 +443,16 @@ public function submissions()
        public function profile(): HasOne
     {
         return $this->hasOne(Profile::class);
+    }
+
+    public function contentReportsFiled()
+    {
+        return $this->hasMany(ContentReport::class, 'reporter_id');
+    }
+
+    public function eventReportsFiled()
+    {
+        return $this->hasMany(EventReport::class, 'reporter_id');
     }
     // In User.php model, add:
 public function franchiseApplications()

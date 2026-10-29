@@ -34,11 +34,13 @@ class WorkingController extends Controller
 
     // Get ALL events (both upcoming and past)
     $upcomingEvents = Event::visible()
+        ->with(['creator.profile'])
         ->latest('event_date')
         ->take(5)
         ->get();
 
     $recentAds = Content::where('status', 'approved')
+        ->with(['creator.profile'])
         ->latest()
         ->take(6)
         ->get();
@@ -81,11 +83,13 @@ class WorkingController extends Controller
     {
         // Get all approved content/ads for working users
         $approvedContents = Content::where('status', 'approved')
+            ->with(['creator.profile'])
             ->latest()
             ->paginate(12);
 
         // Upcoming events
         $upcomingEvents = Event::visible()
+            ->with(['creator.profile'])
             ->whereDate('event_date', '>=', now()->toDateString())
             ->latest()
             ->take(5)
@@ -156,6 +160,7 @@ class WorkingController extends Controller
    public function adsIndex(Request $request)
 {
     $query = Content::where('status', 'approved')
+        ->with(['creator.profile'])
         ->withCount(['likes', 'comments'])
         ->withExists(['likes as is_liked' => function ($query) {
             $query->where('user_id', Auth::id());
@@ -196,7 +201,7 @@ class WorkingController extends Controller
         abort(404, 'This content is not available.');
     }
 
-    $ad->load(['creator', 'comments.user']);
+    $ad->load(['creator.profile', 'comments.user']);
     $ad->loadCount(['likes', 'comments']);
 
     // Track view
@@ -204,6 +209,7 @@ class WorkingController extends Controller
 
     // Get related ads based on type or category
     $relatedAds = Content::where('status', 'approved')
+        ->with(['creator.profile'])
         ->where('id', '!=', $ad->id)
         ->where(function($query) use ($ad) {
             if ($ad->type) {
@@ -234,7 +240,7 @@ class WorkingController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::visible()->latest();
+        $query = Event::visible()->with(['creator.profile'])->latest();
 
         // Filter upcoming/past
         if ($request->has('filter')) {
@@ -269,7 +275,7 @@ class WorkingController extends Controller
             abort(404, 'This event is not available.');
         }
 
-        $event->load('creator', 'attendees');
+        $event->load(['creator.profile', 'attendees']);
 
         $canAttend = $this->canUserAttendEvent(Auth::user(), $event);
 
@@ -694,6 +700,7 @@ class WorkingController extends Controller
 public function adsByCategory($category)
 {
     $ads = Content::where('status', 'approved')
+        ->with(['creator.profile'])
         ->where('category', $category)  // Using 'category' column directly
         ->latest()
         ->paginate(20);
@@ -963,7 +970,7 @@ public function submitFranchiseApplication(Request $request)
             ->get();
 
         $latestApplication = $applications->first();
-        $postedEvents = Event::forApplicants()->with('creator')->latest('event_date')->get();
+        $postedEvents = Event::forApplicants()->with(['creator.profile'])->latest('event_date')->get();
         $applyRequests = $user->franchiseApplyRequests()->get()->keyBy('event_id');
         $canApply = $user->hasApprovedFranchiseApplyRequest()
             && ! $user->hasPendingFranchiseApplication()

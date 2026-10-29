@@ -33,6 +33,7 @@
                 <p class="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-2">{{ $content->category ?? $content->type ?? 'Post' }}</p>
                 <h2 class="text-lg font-extrabold text-gray-900 group-hover:text-emerald-700 leading-snug">{{ $content->title }}</h2>
                 <p class="text-sm text-gray-500 mt-2 line-clamp-2">{{ Str::limit(strip_tags($content->description ?? $content->body ?? ''), 110) }}</p>
+                <p class="text-xs text-gray-400 mt-3">Posted by {{ $content->creator->name ?? 'Unknown' }}</p>
                 </div>
             </a>
         @endforeach

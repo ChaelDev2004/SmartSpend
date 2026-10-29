@@ -40,8 +40,10 @@
                 <a href="{{ route('guest.events.index') }}"
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.events.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Events</a>
                 @auth
+                    <a href="{{ route('guest.posts.index') }}"
+                       class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.posts.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">My Posts</a>
                     @if(\App\Models\Event::forApplicants()->exists())
-                    <a href="{{ route('nonWorking.franchise.status') }}"
+                    <a href="{{ route('guest.franchise.status') }}"
                        class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.franchise.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Franchise</a>
                     @endif
                 @endauth

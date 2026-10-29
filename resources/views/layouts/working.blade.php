@@ -1810,6 +1810,9 @@
                         </a>
                     </li>
                     <li>
+                        <a class="dropdown-item" href="{{ route('working.posts.index') }}">
+                            <i class="fas fa-pen"></i> My Posts
+                        </a>
                         <a class="dropdown-item" href="{{ route('working.events.my-events') }}">
                             <i class="fas fa-calendar-check"></i> My Events
                         </a>

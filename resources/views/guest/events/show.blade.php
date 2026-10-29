@@ -18,8 +18,20 @@
         <h1 class="text-3xl font-extrabold tracking-tight text-gray-900">{{ $event->title }}</h1>
         <p class="text-sm text-gray-500 mt-2">
             <i class="fas fa-map-marker-alt mr-1"></i>{{ $event->location ?? 'Online' }}
-            · Hosted by {{ $event->creator->name ?? 'Organizer' }}
         </p>
+        <div class="mt-3 flex items-center gap-3">
+            @if($event->creator && $event->creator->profile_image)
+                <img src="{{ asset('storage/' . $event->creator->profile_image) }}"
+                     alt="{{ $event->creator->name }}"
+                     class="w-10 h-10 rounded-full object-cover">
+            @endif
+            <div>
+                <p class="text-sm font-semibold text-gray-800 m-0">Hosted by {{ $event->creator->name ?? 'Organizer' }}</p>
+                @if(optional(optional($event->creator)->profile)->bio)
+                    <p class="text-xs text-gray-500 m-0">{{ Str::limit($event->creator->profile->bio, 100) }}</p>
+                @endif
+            </div>
+        </div>
     </div>
 
     <div class="px-6 sm:px-8 py-6 space-y-8">

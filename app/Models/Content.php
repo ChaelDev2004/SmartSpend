@@ -139,6 +139,18 @@ class Content extends Model
         return $this->belongsToMany(User::class, 'content_likes')->withTimestamps();
     }
 
+    public function reposts()
+    {
+        return $this->hasMany(ContentRepost::class);
+    }
+
+    public function repostedByUsers()
+    {
+        return $this->belongsToMany(User::class, 'content_reposts')
+            ->withTimestamps()
+            ->withPivot('reposted_at');
+    }
+
     public function getFileUrlAttribute(): ?string
     {
         if (! $this->file_path) {

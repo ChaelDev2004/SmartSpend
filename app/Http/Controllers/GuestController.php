@@ -388,6 +388,7 @@ class GuestController extends Controller
     public function contents(Request $request)
     {
         $query = Content::query()
+            ->with(['creator.profile'])
             ->where('status', 'approved');
 
         // Only filter by expires_at when the column exists
@@ -458,7 +459,8 @@ class GuestController extends Controller
             ->sort();
 
         // Featured/Popular content
-        $popularContents = Content::where('status', 'approved')
+        $popularContents = Content::with(['creator.profile'])
+            ->where('status', 'approved')
             ->orderBy('view_count', 'desc')
             ->take(5)
             ->get();
@@ -481,11 +483,14 @@ class GuestController extends Controller
             abort(403, 'You do not have permission to view this content.');
         }
 
+        $content->loadMissing(['creator.profile']);
+
         // Increment view count
         $content->increment('view_count');
 
         // Get related contents (same category)
-        $relatedContents = Content::where('id', '!=', $content->id)
+        $relatedContents = Content::with(['creator.profile'])
+            ->where('id', '!=', $content->id)
             ->where('status', 'approved')
             ->where('category', $content->category)
             ->latest()
@@ -501,6 +506,7 @@ class GuestController extends Controller
     public function eventsIndex(Request $request)
     {
         $query = Event::visible()
+            ->with(['creator.profile'])
             ->withCount(['likes', 'comments'])
             ->latest('event_date');
 
@@ -535,7 +541,7 @@ class GuestController extends Controller
             abort(404, 'This event is not available.');
         }
 
-        $event->load('creator');
+        $event->load(['creator.profile']);
 
         $paidRegistration = null;
         if (Auth::check()) {

@@ -551,34 +551,50 @@ class SuperAdminController extends Controller
 
     public function getNotificationCounts()
     {
-        $counts = [
-            'total' => Notification::count(),
-            'unread_count' => Notification::whereNull('read_at')->count(),
-            'today_count' => Notification::whereDate('created_at', today())->count(),
-            'users_with_notifications' => User::whereHas('notifications')->count(),
-        ];
+        $user = auth()->user();
 
-        return response()->json($counts);
+        return response()->json([
+            // Personal inbox — used by the nav bell badge
+            'total' => $user->notifications()->count(),
+            'unread_count' => $user->unreadNotificationsCount(),
+            'today_count' => $user->notifications()->whereDate('created_at', today())->count(),
+            // System-wide (admin analytics)
+            'system' => [
+                'total' => Notification::count(),
+                'unread_count' => Notification::whereNull('read_at')->count(),
+                'today_count' => Notification::whereDate('created_at', today())->count(),
+                'users_with_notifications' => User::whereHas('notifications')->count(),
+            ],
+        ]);
     }
 
     public function getRecentNotifications(Request $request)
     {
-        $limit = $request->get('limit', 10);
+        $user = auth()->user();
+        $limit = (int) $request->get('limit', 10);
+        $scope = $request->get('scope', 'mine');
 
-        $notifications = Notification::with(['notifiable' => function($query) {
-                $query->select('id', 'name', 'email', 'role', 'profile_image');
-            }])
-            ->orderBy('created_at', 'desc')
+        $query = ($scope === 'system')
+            ? Notification::query()->latest()
+            : $user->notifications()->latest();
+
+        if ($scope === 'system') {
+            $query->with(['notifiable' => function ($q) {
+                $q->select('id', 'name', 'email', 'role', 'profile_image');
+            }]);
+        }
+
+        $notifications = $query
             ->take($limit)
             ->get()
-            ->map(function($notification) {
+            ->map(function ($notification) {
                 $data = $notification->data ?? [];
                 $typeIcons = $this->getNotificationIcons();
                 $typeColors = $this->getNotificationColors();
 
                 $icon = $typeIcons[$notification->type] ?? 'bell';
                 $color = $typeColors[$notification->type] ?? 'secondary';
-                $user = $notification->notifiable;
+                $notifUser = $notification->relationLoaded('notifiable') ? $notification->notifiable : null;
 
                 return [
                     'id' => $notification->id,
@@ -588,44 +604,69 @@ class SuperAdminController extends Controller
                     'icon' => $icon,
                     'color' => $color,
                     'time' => $notification->created_at->diffForHumans(),
-                    'is_read' => !is_null($notification->read_at),
-                    'user' => $user ? [
-                        'id' => $user->id,
-                        'name' => $user->name,
-                        'email' => $user->email,
-                        'role' => $user->role,
-                        'role_label' => $user->role_label,
-                        'avatar' => $user->profile_image ? asset('storage/' . $user->profile_image) : null,
-                        'initial' => strtoupper(substr($user->name, 0, 1))
+                    'is_read' => ! is_null($notification->read_at),
+                    'user' => $notifUser ? [
+                        'id' => $notifUser->id,
+                        'name' => $notifUser->name,
+                        'email' => $notifUser->email,
+                        'role' => $notifUser->role,
+                        'role_label' => $notifUser->role_label,
+                        'avatar' => $notifUser->profile_image ? asset('storage/' . $notifUser->profile_image) : null,
+                        'initial' => strtoupper(substr($notifUser->name, 0, 1)),
                     ] : null,
-                    'data' => $data
+                    'data' => $data,
                 ];
             });
 
+        $unread = ($scope === 'system')
+            ? Notification::whereNull('read_at')->count()
+            : $user->unreadNotificationsCount();
+
+        $total = ($scope === 'system')
+            ? Notification::count()
+            : $user->notifications()->count();
+
         return response()->json([
             'notifications' => $notifications,
-            'unread_count' => Notification::whereNull('read_at')->count(),
-            'total_count' => Notification::count()
+            'unread_count' => $unread,
+            'total_count' => $total,
+            'scope' => $scope === 'system' ? 'system' : 'mine',
         ]);
     }
 
     public function markNotificationAsRead(Notification $notification)
     {
+        $user = auth()->user();
+
+        $ownsNotification = $notification->notifiable_type === User::class
+            && (int) $notification->notifiable_id === (int) $user->id;
+
+        if (! $ownsNotification && $user->role !== 'super_admin') {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
         $notification->markAsRead();
 
         return response()->json([
             'success' => true,
-            'unread_count' => Notification::whereNull('read_at')->count()
+            'unread_count' => $user->unreadNotificationsCount(),
         ]);
     }
 
-    public function markAllNotificationsAsRead()
+    public function markAllNotificationsAsRead(Request $request)
     {
-        Notification::whereNull('read_at')->update(['read_at' => now()]);
+        $user = auth()->user();
+        $scope = $request->get('scope', 'mine');
+
+        if ($scope === 'system' && $user->role === 'super_admin') {
+            Notification::whereNull('read_at')->update(['read_at' => now()]);
+        } else {
+            $user->markAllNotificationsAsRead();
+        }
 
         return response()->json([
             'success' => true,
-            'unread_count' => 0
+            'unread_count' => $user->unreadNotificationsCount(),
         ]);
     }
 

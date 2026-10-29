@@ -970,7 +970,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.getElementById('markAllRead')?.addEventListener('click', function () {
-        if (confirm('Mark all notifications as read?')) markAllNotificationsAsRead();
+        if (confirm('Mark ALL system notifications as read for every user?')) markAllNotificationsAsRead();
     });
 
     document.getElementById('clearAllNotifications')?.addEventListener('click', function () {
@@ -1002,7 +1002,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return Array.from(document.querySelectorAll('.notification-checkbox:checked')).map((cb) => cb.value);
     }
 
-    async function postJson(url, method = 'POST') {
+    async function postJson(url, method = 'POST', body = null) {
         const response = await fetch(url, {
             method,
             headers: {
@@ -1012,6 +1012,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 'X-Requested-With': 'XMLHttpRequest',
             },
             credentials: 'same-origin',
+            body: body ? JSON.stringify(body) : undefined,
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || data.success === false) {
@@ -1038,8 +1039,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function markAllNotificationsAsRead() {
         try {
-            await postJson('/superadmin/notifications/mark-all-read');
-            showToast('success', 'All notifications marked as read');
+            await postJson('/superadmin/notifications/mark-all-read', 'POST', { scope: 'system' });
+            showToast('success', 'All system notifications marked as read');
             setTimeout(() => window.location.reload(), 700);
         } catch (e) {
             showToast('error', e.message || 'Failed to mark all as read');

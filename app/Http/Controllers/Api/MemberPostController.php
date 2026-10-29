@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Content;
 use App\Models\Event;
+use App\Services\MemberEventMopService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class MemberPostController extends Controller
 {
@@ -20,9 +22,13 @@ class MemberPostController extends Controller
         $contents = Content::query()->where('created_by', Auth::id())->latest()->get();
         $events = Event::query()->where('created_by', Auth::id())->latest()->get();
 
+        $canPostMop = Auth::user()->hasApprovedFranchiseApplication();
+
         return response()->json([
             'success' => true,
             'data' => [
+                'can_post_mop' => $canPostMop,
+                'has_approved_franchise' => $canPostMop,
                 'contents' => $contents->map(fn (Content $content) => $this->contentPayload($content))->values(),
                 'events' => $events->map(fn (Event $event) => $this->eventPayload($event))->values(),
                 'counts' => [
@@ -36,6 +42,7 @@ class MemberPostController extends Controller
                         'pending' => $events->filter(fn (Event $event) => ! $event->posted_at && $event->status === 'pending' && ! $event->cancelled_at)->count(),
                         'posted' => $events->filter(fn (Event $event) => $event->isPosted())->count(),
                         'rejected' => $events->where('status', 'rejected')->count(),
+                        'mop' => $events->filter(fn (Event $event) => $event->isMop())->count(),
                     ],
                 ],
             ],
@@ -111,6 +118,76 @@ class MemberPostController extends Controller
     }
 
     /**
+     * PUT|POST /api/posts/contents/{content}
+     * Owner-only update (guest / working / non-working).
+     */
+    public function updateContent(Request $request, Content $content): JsonResponse
+    {
+        $this->assertOwner($content->created_by);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'body' => 'required|string',
+            'type' => 'required|in:text,image,video,pdf',
+            'category' => 'nullable|string|max:255',
+            'file' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,mp4,mov,pdf|max:10240',
+            'remove_file' => 'nullable|boolean',
+        ]);
+
+        $payload = [
+            'title' => $validated['title'],
+            'body' => $validated['body'],
+            'type' => $validated['type'],
+            'category' => $validated['category'] ?? $content->category ?? 'general',
+        ];
+
+        if ($request->boolean('remove_file') && $content->file_path) {
+            if (Storage::disk('public')->exists($content->file_path)) {
+                Storage::disk('public')->delete($content->file_path);
+            }
+            $payload['file_path'] = null;
+            $payload['file_type'] = null;
+        }
+
+        if ($request->hasFile('file')) {
+            if ($content->file_path && Storage::disk('public')->exists($content->file_path)) {
+                Storage::disk('public')->delete($content->file_path);
+            }
+            $payload['file_path'] = $request->file('file')->store('member_posts', 'public');
+            $payload['file_type'] = $request->file('file')->getClientOriginalExtension();
+        }
+
+        $content->update($payload);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Post updated.',
+            'data' => $this->contentPayload($content->fresh()),
+        ]);
+    }
+
+    /**
+     * DELETE /api/posts/contents/{content}
+     */
+    public function destroyContent(Content $content): JsonResponse
+    {
+        $this->assertOwner($content->created_by);
+
+        if ($content->file_path && Storage::disk('public')->exists($content->file_path)) {
+            Storage::disk('public')->delete($content->file_path);
+        }
+
+        $contentId = $content->id;
+        $content->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Post deleted.',
+            'data' => ['id' => $contentId],
+        ]);
+    }
+
+    /**
      * GET /api/posts/events
      */
     public function events(Request $request): JsonResponse
@@ -126,31 +203,25 @@ class MemberPostController extends Controller
     /**
      * POST /api/posts/events
      * Member events go live immediately (no admin approval).
+     * Approved franchise members may set purpose=MOP with payment details to earn.
      */
-    public function storeEvent(Request $request): JsonResponse
+    public function storeEvent(Request $request, MemberEventMopService $mop): JsonResponse
     {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'required|string',
-            'event_date' => 'required|date|after_or_equal:today',
-            'location' => 'nullable|string|max:255',
-        ]);
+        $payload = $mop->resolve($request, Auth::user());
 
-        $event = Event::create([
-            'title' => $validated['title'],
-            'description' => $validated['description'],
-            'event_date' => $validated['event_date'],
-            'location' => $validated['location'] ?? null,
+        $event = Event::create(array_merge($payload, [
             'created_by' => Auth::id(),
             'status' => Event::STATUS_APPROVED,
             'posted_by' => Auth::id(),
             'posted_at' => now(),
-        ]);
+        ]));
 
         return response()->json([
             'success' => true,
-            'message' => 'Event published. Other users can see it now.',
-            'data' => $this->eventPayload($event),
+            'message' => $event->isMop()
+                ? 'MOP event published. Selected roles can pay using your payment details.'
+                : 'Event published. Other users can see it now.',
+            'data' => $this->eventPayload($event->fresh()),
         ], 201);
     }
 
@@ -164,6 +235,50 @@ class MemberPostController extends Controller
         return response()->json([
             'success' => true,
             'data' => $this->eventPayload($event),
+        ]);
+    }
+
+    /**
+     * PUT /api/posts/events/{event}
+     * Owner-only update (guest / working / non-working).
+     */
+    public function updateEvent(Request $request, Event $event, MemberEventMopService $mop): JsonResponse
+    {
+        $this->assertOwner($event->created_by);
+
+        $payload = $mop->resolve($request, Auth::user(), $event, false);
+        $event->update($payload);
+
+        return response()->json([
+            'success' => true,
+            'message' => $event->fresh()->isMop()
+                ? 'MOP event updated.'
+                : 'Event updated.',
+            'data' => $this->eventPayload($event->fresh()),
+        ]);
+    }
+
+    /**
+     * DELETE /api/posts/events/{event}
+     */
+    public function destroyEvent(Event $event): JsonResponse
+    {
+        $this->assertOwner($event->created_by);
+
+        if ($event->image && Storage::disk('public')->exists($event->image)) {
+            Storage::disk('public')->delete($event->image);
+        }
+        if ($event->payment_qr_path && Storage::disk('public')->exists($event->payment_qr_path)) {
+            Storage::disk('public')->delete($event->payment_qr_path);
+        }
+
+        $eventId = $event->id;
+        $event->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Event deleted.',
+            'data' => ['id' => $eventId],
         ]);
     }
 
@@ -249,8 +364,21 @@ class MemberPostController extends Controller
             'status' => $event->status,
             'status_label' => $this->eventStatusLabel($event),
             'is_posted' => $event->isPosted(),
+            'image_url' => $event->image_url,
             'posted_at' => optional($event->posted_at)->toISOString(),
             'cancelled_at' => optional($event->cancelled_at)->toISOString(),
+            'purpose' => $event->isMop() ? Event::PURPOSE_MOP : $event->purpose,
+            'purpose_label' => $event->purposeLabel(),
+            'is_mop' => $event->isMop(),
+            'payment_enabled' => (bool) $event->payment_enabled,
+            'payment_amount' => $event->payment_amount !== null ? (float) $event->payment_amount : null,
+            'paid_slots' => $event->paid_slots,
+            'payment_method' => $event->payment_method,
+            'payment_account_name' => $event->payment_account_name,
+            'payment_account_number' => $event->payment_account_number,
+            'payment_qr_url' => $event->payment_qr_url,
+            'mop_roles' => $event->mop_roles ?? [],
+            'can_post_mop' => Auth::user()?->hasApprovedFranchiseApplication() ?? false,
             'created_at' => optional($event->created_at)->toISOString(),
             'updated_at' => optional($event->updated_at)->toISOString(),
         ];

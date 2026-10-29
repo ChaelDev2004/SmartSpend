@@ -71,14 +71,14 @@ public function dashboard()
         ->get();
 
     // Recent approved content with creator
-    $recentContent = Content::with('creator')
+    $recentContent = Content::with(['creator.profile'])
         ->where('status', 'approved')
         ->latest()
         ->take(5)
         ->get();
 
     // Upcoming events with creator
-    $upcomingEventsList = Event::visible()->with('creator')
+    $upcomingEventsList = Event::visible()->with(['creator.profile'])
         ->whereDate('event_date', '>=', now()->toDateString())
         ->orderBy('event_date')
         ->take(5)
@@ -130,7 +130,7 @@ public function dashboard()
     }
 
     // Popular content (most viewed)
-    $popularContent = Content::with('creator')
+    $popularContent = Content::with(['creator.profile'])
         ->where('status', 'approved')
         ->orderByDesc('view_count')
         ->take(3)
@@ -190,7 +190,7 @@ public function feed()
      */
     public function contentIndex(Request $request)
     {
-        $query = Content::with('creator')
+        $query = Content::with(['creator.profile'])
             ->withCount(['likes', 'comments'])
             ->where('status', 'approved');
 
@@ -259,14 +259,14 @@ public function feed()
             abort(403, 'This content is not available.');
         }
 
-        $content->load(['creator', 'comments.user']);
+        $content->load(['creator.profile', 'comments.user']);
         $content->loadCount(['likes', 'comments']);
 
         // Increment view count
         $content->increment('view_count');
 
         // Get related content (same category or type)
-        $relatedContent = Content::with('creator')
+        $relatedContent = Content::with(['creator.profile'])
             ->where('status', 'approved')
             ->where('id', '!=', $content->id)
             ->where(function($query) use ($content) {
@@ -285,7 +285,7 @@ public function feed()
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::visible()->with('creator');
+        $query = Event::visible()->with(['creator.profile']);
 
         // Search functionality
         if ($request->has('search')) {
@@ -346,10 +346,10 @@ public function feed()
             abort(403, 'This event is not available.');
         }
 
-        $event->load('creator');
+        $event->load(['creator.profile']);
 
         // Get related events
-        $relatedEvents = Event::visible()->with('creator')
+        $relatedEvents = Event::visible()->with(['creator.profile'])
             ->where('id', '!=', $event->id)
             ->whereMonth('event_date', $event->event_date->month)
             ->whereYear('event_date', $event->event_date->year)

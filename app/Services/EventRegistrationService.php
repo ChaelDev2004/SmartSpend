@@ -124,9 +124,9 @@ class EventRegistrationService
 
     protected function notifySuperAdminsOfSubmission(EventRegistration $registration): void
     {
-        $registration->loadMissing('event');
+        $registration->loadMissing(['event.creator']);
 
-        NotificationService::notifySuperAdmins('mop_registration_pending', [
+        $payload = [
             'title' => 'MOP registration to review',
             'message' => $registration->full_name . ' submitted payment for "' . $registration->event->title . '".',
             'icon' => 'ticket',
@@ -134,7 +134,21 @@ class EventRegistrationService
             'link' => route('superadmin.events.members.show', $registration->event),
             'action_url' => route('superadmin.events.members.show', $registration->event),
             'action_text' => 'Review member',
-        ]);
+        ];
+
+        NotificationService::notifySuperAdmins('mop_registration_pending', $payload);
+
+        $owner = $registration->event->creator;
+        if ($owner && in_array($owner->role, ['guest', 'working', 'non_working'], true)) {
+            NotificationService::send($owner, 'mop_registration_pending', [
+                'title' => 'Someone paid for your MOP event',
+                'message' => $registration->full_name . ' submitted payment for "' . $registration->event->title . '". Super Admin will review the proof.',
+                'icon' => 'ticket',
+                'color' => 'success',
+                'event_id' => $registration->event_id,
+                'amount' => $registration->amount,
+            ]);
+        }
     }
 
     public function approve(EventRegistration $registration, User $reviewer): EventRegistration

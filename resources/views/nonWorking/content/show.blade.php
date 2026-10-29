@@ -117,11 +117,26 @@
             </div>
             <div class="card-body">
                 <div class="text-center mb-3">
-                    <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex p-3 mb-2">
-                        <i class="fas fa-user-circle fa-3x text-primary"></i>
-                    </div>
-                    <h6>{{ $content->creator->name ?? 'Unknown' }}</h6>
-                    <p class="text-muted small mb-0">{{ $content->creator->email ?? '' }}</p>
+                    @if($content->creator && $content->creator->profile_image)
+                        <img src="{{ asset('storage/' . $content->creator->profile_image) }}"
+                             alt="{{ $content->creator->name }}"
+                             class="rounded-circle mb-2"
+                             style="width:72px;height:72px;object-fit:cover;">
+                    @else
+                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex p-3 mb-2">
+                            <i class="fas fa-user-circle fa-3x text-primary"></i>
+                        </div>
+                    @endif
+                    <h6>
+                        @if($content->creator)
+                            <a href="{{ route('nonWorking.members.show', $content->creator) }}">{{ $content->creator->name }}</a>
+                        @else
+                            Unknown
+                        @endif
+                    </h6>
+                    @if(optional(optional($content->creator)->profile)->bio)
+                        <p class="text-muted small mb-0">{{ $content->creator->profile->bio }}</p>
+                    @endif
                 </div>
                 <hr>
                 <div class="small">

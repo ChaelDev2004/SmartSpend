@@ -184,6 +184,23 @@ class Event extends Model
         return $this->hasMany(EventComment::class)->latest();
     }
 
+    public function reposts()
+    {
+        return $this->hasMany(EventRepost::class);
+    }
+
+    public function repostedByUsers()
+    {
+        return $this->belongsToMany(User::class, 'event_reposts')
+            ->withTimestamps()
+            ->withPivot('reposted_at');
+    }
+
+    public function reports()
+    {
+        return $this->hasMany(EventReport::class);
+    }
+
     public function registrations()
     {
         return $this->hasMany(EventRegistration::class);

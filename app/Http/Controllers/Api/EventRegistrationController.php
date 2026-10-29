@@ -24,7 +24,13 @@ class EventRegistrationController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::visible()->latest();
+        $query = Event::visible()
+            ->with(['creator.profile'])
+            ->withCount('reposts')
+            ->withExists(['reposts as is_reposted' => function ($query) {
+                $query->where('user_id', Auth::id());
+            }])
+            ->latest();
 
         if ($request->get('filter') === 'upcoming') {
             $query->where('event_date', '>=', now());
@@ -43,9 +49,12 @@ class EventRegistrationController extends Controller
 
         $events = $query->paginate((int) $request->get('per_page', 15));
 
+        // Resolve to a plain array (same as WorkingApiController) so mobile
+        // clients always receive data: [ {...}, ... ] instead of a nested
+        // Resource/paginator object that can decode as {}.
         return response()->json([
             'success' => true,
-            'data' => EventResource::collection($events),
+            'data' => EventResource::collection($events->getCollection())->resolve(),
             'meta' => [
                 'current_page' => $events->currentPage(),
                 'last_page' => $events->lastPage(),
@@ -64,6 +73,8 @@ class EventRegistrationController extends Controller
         if (! $event->isVisible()) {
             abort(404);
         }
+
+        $event->loadMissing(['creator.profile']);
 
         $registration = $this->currentUserRegistration($event);
 

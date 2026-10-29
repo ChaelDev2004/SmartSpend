@@ -40,12 +40,14 @@ class WorkingApiController extends Controller
 
         // Get upcoming events
         $upcomingEvents = Event::visible()
+            ->with(['creator.profile'])
             ->latest('event_date')
             ->take(5)
             ->get();
 
         // Get recent ads
         $recentAds = Content::where('status', 'approved')
+            ->with(['creator.profile'])
             ->latest()
             ->take(6)
             ->get();
@@ -95,8 +97,12 @@ class WorkingApiController extends Controller
     public function adsIndex(Request $request)
     {
         $query = Content::where('status', 'approved')
-            ->withCount(['likes', 'comments'])
+            ->with(['creator.profile'])
+            ->withCount(['likes', 'comments', 'reposts'])
             ->withExists(['likes as is_liked' => function ($query) {
+                $query->where('user_id', Auth::id());
+            }])
+            ->withExists(['reposts as is_reposted' => function ($query) {
                 $query->where('user_id', Auth::id());
             }])
             ->latest();
@@ -146,8 +152,11 @@ class WorkingApiController extends Controller
     public function showAd($id)
     {
         $ad = Content::where('status', 'approved')
-            ->withCount(['likes', 'comments'])
-            ->with(['creator', 'comments.user'])
+            ->withCount(['likes', 'comments', 'reposts'])
+            ->withExists(['reposts as is_reposted' => function ($query) {
+                $query->where('user_id', Auth::id());
+            }])
+            ->with(['creator.profile', 'comments.user'])
             ->findOrFail($id);
 
         // Track view
@@ -155,6 +164,7 @@ class WorkingApiController extends Controller
 
         // Get related ads
         $relatedAds = Content::where('status', 'approved')
+            ->with(['creator.profile'])
             ->where('id', '!=', $ad->id)
             ->where(function($query) use ($ad) {
                 if ($ad->type) {
@@ -197,7 +207,13 @@ class WorkingApiController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::visible()->latest();
+        $query = Event::visible()
+            ->with(['creator.profile'])
+            ->withCount('reposts')
+            ->withExists(['reposts as is_reposted' => function ($query) {
+                $query->where('user_id', Auth::id());
+            }])
+            ->latest();
 
         // Filter upcoming/past (compare by calendar date so same-day events stay visible)
         if ($request->has('filter')) {
@@ -239,7 +255,13 @@ class WorkingApiController extends Controller
      */
     public function showEvent($id)
     {
-        $event = Event::visible()->findOrFail($id);
+        $event = Event::visible()
+            ->with(['creator.profile'])
+            ->withCount('reposts')
+            ->withExists(['reposts as is_reposted' => function ($query) {
+                $query->where('user_id', Auth::id());
+            }])
+            ->findOrFail($id);
 
         $canAttend = $this->canUserAttendEvent(Auth::user(), $event);
         $isRegistered = $event->attendees()->where('user_id', Auth::id())->exists();
@@ -335,6 +357,8 @@ class WorkingApiController extends Controller
         // Send notifications
         $this->sendEventRegistrationNotifications($event, $user);
 
+        $event->loadMissing(['creator.profile']);
+
         return response()->json([
             'success' => true,
             'message' => 'Successfully registered for the event!',
@@ -358,6 +382,7 @@ class WorkingApiController extends Controller
 
         try {
             $upcomingRegistrations = Event::visible()
+                ->with(['creator.profile'])
                 ->whereDate('event_date', '>=', now()->toDateString())
                 ->whereHas('attendees', function($query) use ($user) {
                     $query->where('user_id', $user->id);
@@ -366,6 +391,7 @@ class WorkingApiController extends Controller
                 ->get();
 
             $pastRegistrations = Event::visible()
+                ->with(['creator.profile'])
                 ->whereDate('event_date', '<', now()->toDateString())
                 ->whereHas('attendees', function($query) use ($user) {
                     $query->where('user_id', $user->id);
@@ -395,6 +421,7 @@ class WorkingApiController extends Controller
         $perPage = $request->get('per_page', 15);
 
         $savedAds = Auth::user()->savedContents()
+            ->with(['creator.profile'])
             ->where('status', 'approved')
             ->latest()
             ->paginate($perPage);
@@ -579,6 +606,7 @@ class WorkingApiController extends Controller
 
         $perPage = $request->get('per_page', 20);
         $ads = Content::where('status', 'approved')
+            ->with(['creator.profile'])
             ->where('category_id', $categoryId)
             ->latest()
             ->paginate($perPage);

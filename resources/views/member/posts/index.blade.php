@@ -1,14 +1,30 @@
-@extends('layouts.nonworking')
+@php
+    $postsPrefix = $postsPrefix ?? 'nonWorking.posts';
+    $canPostMop = $canPostMop ?? false;
+    $layout = match(auth()->user()->role ?? 'non_working') {
+        'working' => 'layouts.working',
+        'guest' => 'layouts.guest',
+        default => 'layouts.nonworking',
+    };
+@endphp
+
+@extends($layout)
 
 @section('title', 'My Posts')
 @section('page-title', 'My Posts')
-@section('page-description', 'Events and content you submit stay pending until Super Admin approves them')
+@section('page-description', $canPostMop
+    ? 'Publish content and free or MOP events to earn'
+    : 'Edit or delete content and events you published')
 
 @section('content')
 <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.25rem;">
-    <a href="{{ route('nonWorking.posts.content.create') }}" class="btn btn-primary">Post content</a>
-    <a href="{{ route('nonWorking.posts.events.create') }}" class="btn btn-outline">Post event</a>
+    <a href="{{ route($postsPrefix . '.content.create') }}" class="btn btn-primary">Post content</a>
+    <a href="{{ route($postsPrefix . '.events.create') }}" class="btn btn-outline">Post event</a>
 </div>
+
+@if($canPostMop)
+    <p style="margin:0 0 1rem;color:#1a6b8a;">Franchise approved — you can post MOP events with your GCash/Maya details to earn.</p>
+@endif
 
 @if(session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
@@ -18,7 +34,17 @@
     <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border);"><h3 style="margin:0;">Content</h3></div>
     <div style="padding:1rem 1.25rem;">
         @forelse($contents as $content)
-            <p style="margin:0 0 0.7rem;"><strong>{{ $content->title }}</strong> · {{ ucfirst($content->status) }}</p>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;margin:0 0 0.85rem;">
+                <p style="margin:0;"><strong>{{ $content->title }}</strong> · {{ ucfirst($content->status) }}</p>
+                <div style="display:flex;gap:0.5rem;">
+                    <a href="{{ route($postsPrefix . '.content.edit', $content) }}" class="btn btn-sm btn-outline">Edit</a>
+                    <form method="POST" action="{{ route($postsPrefix . '.content.destroy', $content) }}" onsubmit="return confirm('Delete this post?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-outline">Delete</button>
+                    </form>
+                </div>
+            </div>
         @empty
             <p style="margin:0;">You have not posted content yet.</p>
         @endforelse
@@ -29,10 +55,23 @@
     <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--border);"><h3 style="margin:0;">Events</h3></div>
     <div style="padding:1rem 1.25rem;">
         @forelse($events as $event)
-            <p style="margin:0 0 0.7rem;">
-                <strong>{{ $event->title }}</strong>
-                · {{ $event->posted_at ? 'Posted' : ucfirst($event->status) }}
-            </p>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;margin:0 0 0.85rem;">
+                <p style="margin:0;">
+                    <strong>{{ $event->title }}</strong>
+                    · {{ $event->posted_at ? 'Posted' : ucfirst($event->status) }}
+                    @if($event->isMop())
+                        · MOP ₱{{ number_format((float) $event->payment_amount, 2) }}
+                    @endif
+                </p>
+                <div style="display:flex;gap:0.5rem;">
+                    <a href="{{ route($postsPrefix . '.events.edit', $event) }}" class="btn btn-sm btn-outline">Edit</a>
+                    <form method="POST" action="{{ route($postsPrefix . '.events.destroy', $event) }}" onsubmit="return confirm('Delete this event?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-outline">Delete</button>
+                    </form>
+                </div>
+            </div>
         @empty
             <p style="margin:0;">You have not posted an event yet.</p>
         @endforelse

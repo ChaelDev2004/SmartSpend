@@ -116,16 +116,32 @@
                 <!-- Event Metadata -->
                 <div class="row">
                     <div class="col-md-6">
-                        <h6 class="text-muted mb-3">Created By</h6>
+                        <h6 class="text-muted mb-3">Posted by</h6>
                         <div class="d-flex align-items-center">
-                            <div class="bg-primary bg-opacity-10 rounded-circle p-2 me-3">
-                                <i class="fas fa-user text-primary"></i>
-                            </div>
+                            @if($event->creator && $event->creator->profile_image)
+                                <img src="{{ asset('storage/' . $event->creator->profile_image) }}"
+                                     alt="{{ $event->creator->name }}"
+                                     class="rounded-circle me-3"
+                                     style="width:40px;height:40px;object-fit:cover;">
+                            @else
+                                <div class="bg-primary bg-opacity-10 rounded-circle p-2 me-3">
+                                    <i class="fas fa-user text-primary"></i>
+                                </div>
+                            @endif
                             <div>
-                                <strong>{{ $event->creator->name ?? 'Unknown' }}</strong>
+                                <strong>
+                                    @if($event->creator)
+                                        <a href="{{ route('nonWorking.members.show', $event->creator) }}">{{ $event->creator->name }}</a>
+                                    @else
+                                        Unknown
+                                    @endif
+                                </strong>
                                 <div class="text-muted small">
                                     Created: {{ $event->created_at->format('F d, Y') }}
                                 </div>
+                                @if(optional(optional($event->creator)->profile)->bio)
+                                    <div class="text-muted small">{{ Str::limit($event->creator->profile->bio, 100) }}</div>
+                                @endif
                             </div>
                         </div>
                     </div>

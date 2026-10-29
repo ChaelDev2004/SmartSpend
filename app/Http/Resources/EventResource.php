@@ -39,6 +39,18 @@ class EventResource extends JsonResource
             'image_url' => $this->image_url,
             'banner_url' => $this->banner_url ?? null,
             'view_count' => $this->view_count ?? 0,
+            'reposts_count' => (int) ($this->reposts_count ?? ($this->relationLoaded('reposts') ? $this->reposts->count() : 0)),
+            'is_reposted' => (bool) ($this->is_reposted ?? (
+                $request->user() && $this->relationLoaded('repostedByUsers')
+                    ? $this->repostedByUsers->contains('id', $request->user()->id)
+                    : false
+            )),
+            'reposted_at' => $this->when(
+                isset($this->pivot) && isset($this->pivot->reposted_at),
+                fn () => optional($this->pivot->reposted_at)->toISOString()
+                    ?? (is_string($this->pivot->reposted_at) ? $this->pivot->reposted_at : null)
+            ),
+            'is_repost' => isset($this->pivot) && isset($this->pivot->reposted_at),
 
             'purpose' => $this->isMop() ? Event::PURPOSE_MOP : $this->purpose,
             'purpose_label' => $this->purposeLabel(),
@@ -58,12 +70,15 @@ class EventResource extends JsonResource
             'is_today' => $this->event_date ? $this->event_date->isToday() : false,
             'days_until' => $this->event_date ? $this->event_date->diffInDays(now()) : null,
 
-            // Creator/Owner
-            'creator' => new UserResource($this->whenLoaded('creator')),
+            // Creator / who posted (includes profile when eager-loaded)
             'created_by' => $this->created_by,
-            'created_by_name' => $this->whenLoaded('creator', function() {
-                return $this->creator ? $this->creator->name : null;
-            }),
+            'created_by_name' => $this->whenLoaded('creator', fn () => optional($this->creator)->name),
+            'posted_by' => $this->when(
+                $this->relationLoaded('creator') && $this->creator,
+                fn () => (new PosterResource($this->creator))->resolve()
+            ),
+            'creator' => $this->whenLoaded('creator', fn () => $this->creator ? new UserResource($this->creator) : null),
+            'poster' => $this->whenLoaded('poster', fn () => $this->poster ? new UserResource($this->poster) : null),
 
             // Registration info for current user
             'is_registered' => $this->when($request->user(), function() use ($request) {

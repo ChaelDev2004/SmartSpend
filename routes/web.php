@@ -31,6 +31,7 @@ use App\Http\Controllers\SubAdminContentController;
 use App\Http\Controllers\FranchisingAdminController;
 use App\Http\Controllers\WorkingController;
 use App\Http\Controllers\MemberSubmissionController;
+use App\Http\Controllers\MemberRepostController;
 use App\Http\Controllers\ContentEngagementController;
 use App\Http\Controllers\EventEngagementController;
 use App\Http\Controllers\DocumentEngagementController;
@@ -1031,6 +1032,19 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
     Route::post('/events/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('events.like');
     Route::post('/events/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('events.comments.store');
     Route::delete('/events/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('events.comments.destroy');
+    Route::post('/events/{event}/repost', [MemberRepostController::class, 'toggleEvent'])->name('events.repost');
+
+    Route::get('/my-posts', [MemberSubmissionController::class, 'index'])->name('posts.index');
+    Route::get('/my-posts/content', [MemberSubmissionController::class, 'createContent'])->name('posts.content.create');
+    Route::post('/my-posts/content', [MemberSubmissionController::class, 'storeContent'])->name('posts.content.store');
+    Route::get('/my-posts/content/{content}/edit', [MemberSubmissionController::class, 'editContent'])->name('posts.content.edit');
+    Route::put('/my-posts/content/{content}', [MemberSubmissionController::class, 'updateContent'])->name('posts.content.update');
+    Route::delete('/my-posts/content/{content}', [MemberSubmissionController::class, 'destroyContent'])->name('posts.content.destroy');
+    Route::get('/my-posts/events', [MemberSubmissionController::class, 'createEvent'])->name('posts.events.create');
+    Route::post('/my-posts/events', [MemberSubmissionController::class, 'storeEvent'])->name('posts.events.store');
+    Route::get('/my-posts/events/{event}/edit', [MemberSubmissionController::class, 'editEvent'])->name('posts.events.edit');
+    Route::put('/my-posts/events/{event}', [MemberSubmissionController::class, 'updateEvent'])->name('posts.events.update');
+    Route::delete('/my-posts/events/{event}', [MemberSubmissionController::class, 'destroyEvent'])->name('posts.events.destroy');
 
     // Profile
     Route::get('/profile', fn () => redirect()->route('nonWorking.profile'))->name('profile');
@@ -1045,6 +1059,7 @@ Route::middleware(['auth', 'role:working'])->prefix('working')->name('working.')
     Route::post('/ads/{content}/like', [ContentEngagementController::class, 'toggleLike'])->name('ads.like');
     Route::post('/ads/{content}/comments', [ContentEngagementController::class, 'storeComment'])->name('ads.comments.store');
     Route::delete('/ads/comments/{comment}', [ContentEngagementController::class, 'destroyComment'])->name('ads.comments.destroy');
+    Route::post('/ads/{content}/repost', [MemberRepostController::class, 'toggleContent'])->name('ads.repost');
 
     Route::get('/Pages/Index', [WorkingController::class, 'index'])->name('pages.index');
 
@@ -1229,6 +1244,7 @@ Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('no
     Route::post('/content/{content}/like', [ContentEngagementController::class, 'toggleLike'])->name('content.like');
     Route::post('/content/{content}/comments', [ContentEngagementController::class, 'storeComment'])->name('content.comments.store');
     Route::delete('/content/comments/{comment}', [ContentEngagementController::class, 'destroyComment'])->name('content.comments.destroy');
+    Route::post('/content/{content}/repost', [MemberRepostController::class, 'toggleContent'])->name('content.repost');
 
     // Event Routes
     Route::get('/events', [NonWorkingController::class, 'eventsIndex'])->name('events.index');
@@ -1239,6 +1255,7 @@ Route::middleware(['auth', 'role:non_working'])->prefix('non-working')->name('no
     Route::post('/events/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('events.like');
     Route::post('/events/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('events.comments.store');
     Route::delete('/events/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('events.comments.destroy');
+    Route::post('/events/{event}/repost', [MemberRepostController::class, 'toggleEvent'])->name('events.repost');
 
     // Profile Routes
     Route::get('/profile', [NonWorkingController::class, 'profile'])->name('profile');
@@ -1293,11 +1310,19 @@ Route::post('/notifications/{id}/read', [NonWorkingController::class, 'markNotif
     Route::post('/franchise/events/{event}/request', [WorkingController::class, 'requestFranchiseApply'])->name('franchise.request');
     Route::match(['get', 'post', 'delete'], '/franchise/cancel/{application}', [WorkingController::class, 'cancelFranchiseApplication'])->name('franchise.cancel');
 
+    Route::get('/members/{user}', [MemberSubmissionController::class, 'showMember'])->name('members.show')->whereNumber('user');
+
     Route::get('/my-posts', [MemberSubmissionController::class, 'index'])->name('posts.index');
     Route::get('/my-posts/content', [MemberSubmissionController::class, 'createContent'])->name('posts.content.create');
     Route::post('/my-posts/content', [MemberSubmissionController::class, 'storeContent'])->name('posts.content.store');
+    Route::get('/my-posts/content/{content}/edit', [MemberSubmissionController::class, 'editContent'])->name('posts.content.edit');
+    Route::put('/my-posts/content/{content}', [MemberSubmissionController::class, 'updateContent'])->name('posts.content.update');
+    Route::delete('/my-posts/content/{content}', [MemberSubmissionController::class, 'destroyContent'])->name('posts.content.destroy');
     Route::get('/my-posts/events', [MemberSubmissionController::class, 'createEvent'])->name('posts.events.create');
     Route::post('/my-posts/events', [MemberSubmissionController::class, 'storeEvent'])->name('posts.events.store');
+    Route::get('/my-posts/events/{event}/edit', [MemberSubmissionController::class, 'editEvent'])->name('posts.events.edit');
+    Route::put('/my-posts/events/{event}', [MemberSubmissionController::class, 'updateEvent'])->name('posts.events.update');
+    Route::delete('/my-posts/events/{event}', [MemberSubmissionController::class, 'destroyEvent'])->name('posts.events.destroy');
 
 });
 
@@ -1478,17 +1503,31 @@ Route::get('/chat', fn () => redirect()->route('nonWorking.chat'))->name('chat')
             Route::post('/{event}/like', [EventEngagementController::class, 'toggleLike'])->name('like');
             Route::post('/{event}/comments', [EventEngagementController::class, 'storeComment'])->name('comments.store');
             Route::delete('/comments/{comment}', [EventEngagementController::class, 'destroyComment'])->name('comments.destroy');
+            Route::post('/{event}/repost', [MemberRepostController::class, 'toggleEvent'])->name('repost');
         });
 
         Route::post('/contents/{content}/like', [ContentEngagementController::class, 'toggleLike'])->name('contents.like');
         Route::post('/contents/{content}/comments', [ContentEngagementController::class, 'storeComment'])->name('contents.comments.store');
         Route::delete('/contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment'])->name('contents.comments.destroy');
+        Route::post('/contents/{content}/repost', [MemberRepostController::class, 'toggleContent'])->name('contents.repost');
 
         Route::get('/franchise/apply', [WorkingController::class, 'showFranchiseApplicationForm'])->name('franchise.apply');
         Route::post('/franchise/apply', [WorkingController::class, 'submitFranchiseApplication'])->name('franchise.submit');
         Route::get('/franchise/status', [WorkingController::class, 'franchiseApplicationStatus'])->name('franchise.status');
         Route::post('/franchise/events/{event}/request', [WorkingController::class, 'requestFranchiseApply'])->name('franchise.request');
         Route::match(['get', 'post', 'delete'], '/franchise/cancel/{application}', [WorkingController::class, 'cancelFranchiseApplication'])->name('franchise.cancel');
+
+        Route::get('/my-posts', [MemberSubmissionController::class, 'index'])->name('posts.index');
+        Route::get('/my-posts/content', [MemberSubmissionController::class, 'createContent'])->name('posts.content.create');
+        Route::post('/my-posts/content', [MemberSubmissionController::class, 'storeContent'])->name('posts.content.store');
+        Route::get('/my-posts/content/{content}/edit', [MemberSubmissionController::class, 'editContent'])->name('posts.content.edit');
+        Route::put('/my-posts/content/{content}', [MemberSubmissionController::class, 'updateContent'])->name('posts.content.update');
+        Route::delete('/my-posts/content/{content}', [MemberSubmissionController::class, 'destroyContent'])->name('posts.content.destroy');
+        Route::get('/my-posts/events', [MemberSubmissionController::class, 'createEvent'])->name('posts.events.create');
+        Route::post('/my-posts/events', [MemberSubmissionController::class, 'storeEvent'])->name('posts.events.store');
+        Route::get('/my-posts/events/{event}/edit', [MemberSubmissionController::class, 'editEvent'])->name('posts.events.edit');
+        Route::put('/my-posts/events/{event}', [MemberSubmissionController::class, 'updateEvent'])->name('posts.events.update');
+        Route::delete('/my-posts/events/{event}', [MemberSubmissionController::class, 'destroyEvent'])->name('posts.events.destroy');
 
         Route::post('/documents/{document}/like', [DocumentEngagementController::class, 'toggleLike'])->name('documents.like');
         Route::post('/documents/{document}/comments', [DocumentEngagementController::class, 'storeComment'])->name('documents.comments.store');

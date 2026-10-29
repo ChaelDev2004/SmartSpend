@@ -45,18 +45,11 @@
                   <path d="M22 20H2V18H3V11.031C3 6.043 7.03 2 12 2C16.97 2 21 6.043 21 11.031V18H22V20ZM5 18H19V11.031C19 7.148 15.866 4 12 4C8.134 4 5 7.148 5 11.031V18ZM9.5 21H14.5C14.5 22.1 13.6 23 12.5 23H11.5C10.4 23 9.5 22.1 9.5 21Z"/>
                 </svg>
                 @php
-                  // For Super Admin: Show ALL notifications from ALL users
-                  $unreadCount = \App\Models\Notification::whereNull('read_at')->count();
-                  // Get recent notifications from all users
-                  $recentNotifications = \App\Models\Notification::with(['notifiable' => function($query) {
-                      $query->select('id', 'name', 'email', 'role', 'profile_image');
-                  }])
-                  ->orderBy('created_at', 'desc')
-                  ->take(10)
-                  ->get();
+                  $unreadCount = auth()->user()->unreadNotificationsCount();
+                  $recentNotifications = auth()->user()->notifications()->take(10)->get();
                 @endphp
                 @if($unreadCount > 0)
-                  <span class="notifications-badge" id="notificationBadge">{{ $unreadCount }}</span>
+                  <span class="notifications-badge" id="notificationBadge">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
                 @endif
               </div>
               <!-- Notification Count -->
@@ -74,8 +67,7 @@
             <!-- Header -->
             <li class="dropdown-header">
               <div class="notifications-header">
-                <h6 class="notifications-title">All System Notifications</h6>
-                <small class="text-muted">Super Admin View</small>
+                <h6 class="notifications-title">Notifications</h6>
                 @if($unreadCount > 0)
                   <button class="mark-all-read-btn" id="markAllReadBtn">Mark all as read</button>
                 @endif
@@ -155,7 +147,6 @@
                     $icon = $icons[$type] ?? 'fa-bell';
                     $color = $colors[$type] ?? 'secondary';
                     $isRead = !is_null($notification->read_at);
-                    $user = $notification->notifiable;
                     $notifUrl = $data['action_url'] ?? $data['link'] ?? null;
                     $senderId = $data['sender_id'] ?? null;
                   @endphp
@@ -169,16 +160,8 @@
                       <i class="fas {{ $icon }} text-{{ $color }}"></i>
                     </div>
                     <div class="notification-content">
-                      @if($user)
-                        <div class="notification-user">
-                          <small class="text-muted">
-                            <i class="fas fa-user mr-1"></i>
-                            {{ $user->name }} ({{ $user->role_label }})
-                          </small>
-                        </div>
-                      @endif
                       <div class="notification-message">
-                        {{ $data['message'] ?? 'New notification' }}
+                        {{ $data['message'] ?? $data['title'] ?? 'New notification' }}
                       </div>
                       <div class="notification-time">
                         {{ $notification->created_at->diffForHumans() }}
@@ -200,7 +183,7 @@
                     <div class="empty-icon">
                       <i class="fas fa-bell text-muted"></i>
                     </div>
-                    <p class="empty-text">No notifications in system</p>
+                    <p class="empty-text">No notifications yet</p>
                   </div>
                 @endforelse
               </div>
@@ -209,7 +192,7 @@
             <!-- Footer -->
             <li class="notifications-footer">
               <a href="{{ route('superadmin.notifications.index') }}" class="view-all-notifications">
-                <i class="fas fa-list mr-1"></i> View All System Notifications
+                <i class="fas fa-list mr-1"></i> View all notifications
               </a>
             </li>
           </ul>
@@ -2046,7 +2029,7 @@ function updateNotificationsList(notifications) {
         <div class="empty-icon">
           <i class="fas fa-bell text-muted"></i>
         </div>
-        <p class="empty-text">No notifications in system</p>
+        <p class="empty-text">No notifications yet</p>
       </div>
     `;
     return;
@@ -2054,9 +2037,9 @@ function updateNotificationsList(notifications) {
 
   let html = '';
   notifications.forEach(notification => {
-    const icon = notification.icon || 'fa-bell';
+    const rawIcon = notification.icon || 'bell';
+    const icon = rawIcon.startsWith('fa-') ? rawIcon : `fa-${rawIcon}`;
     const color = notification.color || 'secondary';
-    const user = notification.user;
 
     html += `
       <div class="notification-item ${notification.is_read ? '' : 'unread'}"
@@ -2069,16 +2052,8 @@ function updateNotificationsList(notifications) {
           <i class="fas ${icon} text-${color}"></i>
         </div>
         <div class="notification-content">
-          ${user ? `
-            <div class="notification-user">
-              <small class="text-muted">
-                <i class="fas fa-user mr-1"></i>
-                ${user.name} (${user.role_label || user.role || ''})
-              </small>
-            </div>
-          ` : ''}
           <div class="notification-message">
-            ${notification.message || 'New notification'}
+            ${notification.message || notification.title || 'New notification'}
           </div>
           <div class="notification-time">
             ${notification.time || 'Just now'}

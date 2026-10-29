@@ -49,6 +49,7 @@
                 <h2 class="text-lg font-extrabold text-gray-900 group-hover:text-emerald-700 leading-snug">{{ $event->title }}</h2>
                 <p class="text-sm text-gray-500 mt-2 line-clamp-2">{{ Str::limit(strip_tags($event->description), 110) }}</p>
                 <p class="text-xs text-gray-400 mt-3"><i class="fas fa-map-marker-alt mr-1"></i>{{ $event->location ?? 'Online' }}</p>
+                <p class="text-xs text-gray-400 mt-1">Hosted by {{ $event->creator->name ?? 'Organizer' }}</p>
                 </div>
             </a>
         @endforeach

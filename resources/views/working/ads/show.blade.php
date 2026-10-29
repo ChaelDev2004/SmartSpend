@@ -553,9 +553,21 @@
         @if($ad->creator)
             <div class="was-block">
                 <div class="was-author">
-                    <div class="was-author-avatar" aria-hidden="true"><i class="fas fa-user"></i></div>
-                    <h3>{{ $ad->creator->name }}</h3>
+                    @if($ad->creator->profile_image)
+                        <img src="{{ asset('storage/' . $ad->creator->profile_image) }}"
+                             alt="{{ $ad->creator->name }}"
+                             class="was-author-avatar"
+                             style="object-fit:cover;border-radius:50%;">
+                    @else
+                        <div class="was-author-avatar" aria-hidden="true"><i class="fas fa-user"></i></div>
+                    @endif
+                    <h3>
+                        <a href="{{ route('nonWorking.members.show', $ad->creator) }}">{{ $ad->creator->name }}</a>
+                    </h3>
                     <p>Member since {{ $ad->creator->created_at ? $ad->creator->created_at->format('M Y') : 'N/A' }}</p>
+                    @if(optional($ad->creator->profile)->bio)
+                        <p>{{ $ad->creator->profile->bio }}</p>
+                    @endif
                 </div>
             </div>
         @endif

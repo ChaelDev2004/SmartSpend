@@ -26,6 +26,8 @@ use App\Http\Controllers\Api\AdminNotificationController;
 use App\Http\Controllers\Api\AdminProfileController;
 use App\Http\Controllers\Api\FranchiseApplicationController;
 use App\Http\Controllers\Api\MemberPostController;
+use App\Http\Controllers\Api\MemberPublicProfileController;
+use App\Http\Controllers\Api\MemberRepostController;
 use App\Http\Controllers\Api\PostReportController;
 use App\Http\Controllers\Api\AdminPostModerationController;
 
@@ -187,9 +189,13 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
         Route::post('contents', [MemberPostController::class, 'storeContent']);
         Route::get('contents/{content}', [MemberPostController::class, 'showContent']);
         Route::post('contents/{content}/report', [PostReportController::class, 'store']);
+        Route::match(['put', 'post'], 'contents/{content}', [MemberPostController::class, 'updateContent']);
+        Route::delete('contents/{content}', [MemberPostController::class, 'destroyContent']);
         Route::get('events', [MemberPostController::class, 'events']);
         Route::post('events', [MemberPostController::class, 'storeEvent']);
         Route::get('events/{event}', [MemberPostController::class, 'showEvent']);
+        Route::match(['put', 'post'], 'events/{event}', [MemberPostController::class, 'updateEvent']);
+        Route::delete('events/{event}', [MemberPostController::class, 'destroyEvent']);
     });
 
     Route::prefix('working')->middleware(['auth:sanctum', 'role:working'])->group(function () {
@@ -202,6 +208,7 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::get('ads/{content}/comments', [ContentEngagementController::class, 'indexComments']);
     Route::post('ads/{content}/comments', [ContentEngagementController::class, 'storeComment']);
     Route::delete('ads/comments/{comment}', [ContentEngagementController::class, 'destroyComment']);
+    Route::post('ads/{content}/repost', [MemberRepostController::class, 'toggleContent']);
     Route::post('ads/{id}/toggle-save', [WorkingApiController::class, 'toggleSaveAd']);
     Route::post('ads/{id}/contact', [WorkingApiController::class, 'contactAdPoster']);
     Route::post('ads/{id}/report', [WorkingApiController::class, 'reportAd']);
@@ -217,6 +224,7 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::post('events/{event}/like', [EventEngagementController::class, 'toggleLike']);
     Route::get('events/{event}/comments', [EventEngagementController::class, 'indexComments']);
     Route::post('events/{event}/comments', [EventEngagementController::class, 'storeComment']);
+    Route::post('events/{event}/repost', [MemberRepostController::class, 'toggleEvent']);
 
     Route::delete('documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment']);
     Route::post('documents/{document}/like', [DocumentEngagementController::class, 'toggleLike']);
@@ -225,6 +233,7 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
 
     Route::get('profile', [WorkingApiController::class, 'profile']);
     Route::put('profile', [WorkingApiController::class, 'updateProfile']);
+    Route::get('members/{user}', [MemberPublicProfileController::class, 'show'])->whereNumber('user');
 
     Route::post('franchise/events/{event}/request', [FranchiseApplicationController::class, 'requestApply']);
     Route::post('franchise/apply', [FranchiseApplicationController::class, 'apply']);
@@ -236,9 +245,13 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::post('posts/contents', [MemberPostController::class, 'storeContent']);
     Route::get('posts/contents/{content}', [MemberPostController::class, 'showContent']);
     Route::post('posts/contents/{content}/report', [PostReportController::class, 'store']);
+    Route::match(['put', 'post'], 'posts/contents/{content}', [MemberPostController::class, 'updateContent']);
+    Route::delete('posts/contents/{content}', [MemberPostController::class, 'destroyContent']);
     Route::get('posts/events', [MemberPostController::class, 'events']);
     Route::post('posts/events', [MemberPostController::class, 'storeEvent']);
     Route::get('posts/events/{event}', [MemberPostController::class, 'showEvent']);
+    Route::match(['put', 'post'], 'posts/events/{event}', [MemberPostController::class, 'updateEvent']);
+    Route::delete('posts/events/{event}', [MemberPostController::class, 'destroyEvent']);
 
     Route::get('notifications', [WorkingApiController::class, 'getNotifications']);
     Route::post('notifications/{id}/read', [WorkingApiController::class, 'markNotificationRead']);
@@ -263,25 +276,38 @@ Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->
     Route::get('contents/{content}/comments', [ContentEngagementController::class, 'indexComments']);
     Route::post('contents/{content}/comments', [ContentEngagementController::class, 'storeComment']);
     Route::delete('contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment']);
+    Route::post('contents/{content}/repost', [MemberRepostController::class, 'toggleContent']);
 
     Route::delete('documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment']);
     Route::post('documents/{document}/like', [DocumentEngagementController::class, 'toggleLike']);
     Route::get('documents/{document}/comments', [DocumentEngagementController::class, 'indexComments']);
     Route::post('documents/{document}/comments', [DocumentEngagementController::class, 'storeComment']);
 
+    Route::post('events/{event}/repost', [MemberRepostController::class, 'toggleEvent']);
+
     Route::post('franchise/events/{event}/request', [FranchiseApplicationController::class, 'requestApply']);
     Route::post('franchise/apply', [FranchiseApplicationController::class, 'apply']);
     Route::get('franchise/status', [FranchiseApplicationController::class, 'status']);
     Route::delete('franchise/{id}', [FranchiseApplicationController::class, 'cancel']);
+
+    Route::get('members/{user}', [MemberPublicProfileController::class, 'show'])->whereNumber('user');
 
     Route::get('posts', [MemberPostController::class, 'index']);
     Route::get('posts/contents', [MemberPostController::class, 'contents']);
     Route::post('posts/contents', [MemberPostController::class, 'storeContent']);
     Route::get('posts/contents/{content}', [MemberPostController::class, 'showContent']);
     Route::post('posts/contents/{content}/report', [PostReportController::class, 'store']);
+    Route::match(['put', 'post'], 'posts/contents/{content}', [MemberPostController::class, 'updateContent']);
+    Route::delete('posts/contents/{content}', [MemberPostController::class, 'destroyContent']);
     Route::get('posts/events', [MemberPostController::class, 'events']);
     Route::post('posts/events', [MemberPostController::class, 'storeEvent']);
     Route::get('posts/events/{event}', [MemberPostController::class, 'showEvent']);
+    Route::match(['put', 'post'], 'posts/events/{event}', [MemberPostController::class, 'updateEvent']);
+    Route::delete('posts/events/{event}', [MemberPostController::class, 'destroyEvent']);
+
+    Route::get('notifications', [WorkingApiController::class, 'getNotifications']);
+    Route::post('notifications/{id}/read', [WorkingApiController::class, 'markNotificationRead']);
+    Route::post('notifications/read-all', [WorkingApiController::class, 'markAllNotificationsRead']);
 });
 
 
@@ -671,6 +697,7 @@ Route::prefix('chat')
         Route::get('/contents/{content}/comments', [ContentEngagementController::class, 'indexComments']);
         Route::post('/contents/{content}/comments', [ContentEngagementController::class, 'storeComment']);
         Route::delete('/contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment']);
+        Route::post('/contents/{content}/repost', [MemberRepostController::class, 'toggleContent']);
         Route::post('/contents/{content}/report', [PostReportController::class, 'store']);
 
         // Paid event registration + engagement
@@ -683,6 +710,7 @@ Route::prefix('chat')
         Route::post('/events/{event}/like', [EventEngagementController::class, 'toggleLike']);
         Route::get('/events/{event}/comments', [EventEngagementController::class, 'indexComments']);
         Route::post('/events/{event}/comments', [EventEngagementController::class, 'storeComment']);
+        Route::post('/events/{event}/repost', [MemberRepostController::class, 'toggleEvent']);
 
         Route::delete('/documents/comments/{comment}', [DocumentEngagementController::class, 'destroyComment']);
         Route::post('/documents/{document}/like', [DocumentEngagementController::class, 'toggleLike']);
@@ -695,14 +723,20 @@ Route::prefix('chat')
             Route::get('/franchise/status', [FranchiseApplicationController::class, 'status']);
             Route::delete('/franchise/{id}', [FranchiseApplicationController::class, 'cancel']);
 
+            Route::get('/members/{user}', [MemberPublicProfileController::class, 'show'])->whereNumber('user');
+
             Route::get('/posts', [MemberPostController::class, 'index']);
             Route::get('/posts/contents', [MemberPostController::class, 'contents']);
             Route::post('/posts/contents', [MemberPostController::class, 'storeContent']);
             Route::get('/posts/contents/{content}', [MemberPostController::class, 'showContent']);
             Route::post('/posts/contents/{content}/report', [PostReportController::class, 'store']);
+            Route::match(['put', 'post'], '/posts/contents/{content}', [MemberPostController::class, 'updateContent']);
+            Route::delete('/posts/contents/{content}', [MemberPostController::class, 'destroyContent']);
             Route::get('/posts/events', [MemberPostController::class, 'events']);
             Route::post('/posts/events', [MemberPostController::class, 'storeEvent']);
             Route::get('/posts/events/{event}', [MemberPostController::class, 'showEvent']);
+            Route::match(['put', 'post'], '/posts/events/{event}', [MemberPostController::class, 'updateEvent']);
+            Route::delete('/posts/events/{event}', [MemberPostController::class, 'destroyEvent']);
         });
     });
 

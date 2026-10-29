@@ -431,6 +431,11 @@ class GuestApiController extends Controller
     {
 
   $query = Content::query()
+    ->with(['creator.profile'])
+    ->withCount('reposts')
+    ->withExists(['reposts as is_reposted' => function ($query) {
+        $query->where('user_id', Auth::id());
+    }])
     ->where('status', 'approved');
 
 // ✅ only apply expires_at if column exists
@@ -492,7 +497,8 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
             ->values();
 
         // Featured/Popular content
-        $popularContents = Content::where('status', 'approved')
+        $popularContents = Content::with(['creator.profile'])
+            ->where('status', 'approved')
             ->orderBy('view_count', 'desc')
             ->take(5)
             ->get();
@@ -529,9 +535,11 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
             ], 403);
         }
 
+        $content->loadMissing(['creator.profile']);
         $content->increment('view_count');
 
-        $relatedContents = Content::where('id', '!=', $content->id)
+        $relatedContents = Content::with(['creator.profile'])
+            ->where('id', '!=', $content->id)
             ->where('status', 'approved')
             ->where('category', $content->category)
             ->latest()
@@ -772,7 +780,8 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
             ->get();
 
         // Get recent approved content
-        $recentContents = Content::where('status', 'approved')
+        $recentContents = Content::with(['creator.profile'])
+            ->where('status', 'approved')
             ->latest()
             ->take(6)
             ->get();
@@ -827,7 +836,8 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
             ->get();
 
         // Search content
-        $contents = Content::where('status', 'approved')
+        $contents = Content::with(['creator.profile'])
+            ->where('status', 'approved')
             ->where(function($q) use ($query) {
                 $q->where('title', 'like', "%{$query}%")
                   ->orWhere('body', 'like', "%{$query}%")
