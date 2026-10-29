@@ -2674,13 +2674,27 @@ private function createMessageNotification($message, $receiver, $sender)
             ->with('success', 'Content "' . $title . '" deleted.');
     }
 
-    public function applyRequests()
+    public function applyRequests(Request $request)
     {
-        $requests = FranchiseApplyRequest::with(['user', 'event'])
-            ->latest()
-            ->paginate(20);
+        $filter = $request->query('filter', 'pending');
+        if (! in_array($filter, ['all', 'pending', 'approved', 'rejected'], true)) {
+            $filter = 'pending';
+        }
 
-        return view('superadmin.franchise.requests', compact('requests'));
+        $counts = [
+            'all' => FranchiseApplyRequest::count(),
+            'pending' => FranchiseApplyRequest::where('status', 'pending')->count(),
+            'approved' => FranchiseApplyRequest::where('status', 'approved')->count(),
+            'rejected' => FranchiseApplyRequest::where('status', 'rejected')->count(),
+        ];
+
+        $requests = FranchiseApplyRequest::with(['user.profile', 'event', 'reviewer'])
+            ->when($filter !== 'all', fn ($query) => $query->where('status', $filter))
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('superadmin.franchise.requests', compact('requests', 'filter', 'counts'));
     }
 
     public function updateApplyRequest(Request $request, FranchiseApplyRequest $applyRequest)
