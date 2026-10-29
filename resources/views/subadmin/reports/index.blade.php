@@ -971,7 +971,7 @@ function buildAll() {
 document.addEventListener('DOMContentLoaded', buildAll);
 
 /* ─── Theme sync ─── */
-document.getElementById('themeBtn')?.addEventListener('click', () => {
+window.addEventListener('themechange', () => {
     requestAnimationFrame(() => {
         const t = cc();
         Object.values(_C).forEach(ch => {

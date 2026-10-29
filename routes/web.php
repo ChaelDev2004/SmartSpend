@@ -824,7 +824,7 @@ Route::middleware(['auth', 'role:sub_admin'])
     Route::post('/{user}/toggle-status', [SubAdminController::class, 'toggleUserStatus'])
         ->name('subadmin.users.toggle-status');
 });
-Route::middleware(['auth', 'role:exact:dean,exact:super_admin'])
+Route::middleware(['auth', 'role:exact:super_admin'])
     ->prefix('franchising-admin')
     ->name('franchisingAdmin.')
     ->group(function () {
@@ -889,7 +889,7 @@ Route::get('/export/events', [FranchisingAdminController::class, 'exportEvents']
 
 
 // Notification routes for franchising admin hahaha
-Route::middleware(['auth', 'role:exact:dean,exact:super_admin'])->prefix('franchising')->name('franchising.')->group(function () {
+Route::middleware(['auth', 'role:exact:super_admin'])->prefix('franchising')->name('franchising.')->group(function () {
     Route::get('/notifications', [FranchisingAdminController::class, 'notifications'])->name('notifications.index');
     Route::post('/notifications/{notificationId}/mark-read', [FranchisingAdminController::class, 'markNotificationAsRead'])->name('notifications.mark-read');
     Route::post('/notifications/mark-all-read', [FranchisingAdminController::class, 'markAllNotificationsAsRead'])->name('notifications.mark-all-read');
@@ -898,7 +898,7 @@ Route::middleware(['auth', 'role:exact:dean,exact:super_admin'])->prefix('franch
     Route::get('/notifications/recent', [FranchisingAdminController::class, 'getRecentNotifications'])->name('notifications.recent');
 });
 
-Route::middleware(['auth', 'role:exact:dean,exact:super_admin'])
+Route::middleware(['auth', 'role:exact:super_admin'])
     ->prefix('franchising')
     ->name('franchising.')
     ->group(function () {

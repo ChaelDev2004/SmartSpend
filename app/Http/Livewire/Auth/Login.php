@@ -44,6 +44,18 @@ class Login extends Component
 
         $user = Auth::user();
 
+        // Franchising Admin (dean) accounts are fully removed from login.
+        if ($user->isLoginDisabled()) {
+            Auth::logout();
+            request()->session()->invalidate();
+            request()->session()->regenerateToken();
+
+            $message = \App\Models\User::loginDisabledMessage();
+            $this->addError('email', $message);
+            $this->dispatch('swal', icon: 'error', title: 'Account removed', text: $message, showConfirmButton: true);
+            return;
+        }
+
         // Member roles (guest / working / non_working) are API-only — no web session.
         if ($user->isMemberAccount()) {
             Auth::logout();

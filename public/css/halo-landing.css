@@ -1203,5 +1203,289 @@ button { font: inherit; }
     .halo-cta,
     .halo-btn-discover,
     .halo-nav-links a,
-    .halo-link-icon { transition: none; }
+    .halo-link-icon,
+    .slider,
+    .slider:before { transition: none; }
+}
+
+/* Theme switch — From Uiverse.io by alexruix */
+.switch {
+    font-size: 17px;
+    position: relative;
+    display: inline-block;
+    width: 3.5em;
+    height: 2em;
+    flex-shrink: 0;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    --background: #28096b;
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--background);
+    transition: .5s;
+    border-radius: 30px;
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 1.4em;
+    width: 1.4em;
+    border-radius: 50%;
+    left: 10%;
+    bottom: 15%;
+    box-shadow: inset 8px -4px 0px 0px #fff000;
+    background: var(--background);
+    transition: .5s;
+}
+
+input:checked + .slider {
+    background-color: #522ba7;
+}
+
+input:checked + .slider:before {
+    transform: translateX(100%);
+    box-shadow: inset 15px -4px 0px 15px #fff000;
+}
+
+/* Dark mode */
+html.dark-mode,
+html[data-theme="dark"] {
+    --halo-bg: #0b1412;
+    --halo-text: #e8f0ed;
+    --halo-text-secondary: rgba(232, 240, 237, 0.72);
+    --halo-text-muted: rgba(232, 240, 237, 0.58);
+    --ss-line: #243530;
+    --ss-surface: #12201c;
+}
+
+html.dark-mode .halo-nav.is-scrolled,
+html[data-theme="dark"] .halo-nav.is-scrolled {
+    background: rgba(11, 20, 18, 0.92);
+}
+
+html.dark-mode .halo-nav-links a,
+html[data-theme="dark"] .halo-nav-links a {
+    color: rgba(232, 240, 237, 0.62);
+}
+
+html.dark-mode .halo-nav-links a:hover,
+html.dark-mode .halo-nav-links a:focus-visible,
+html[data-theme="dark"] .halo-nav-links a:hover,
+html[data-theme="dark"] .halo-nav-links a:focus-visible {
+    color: #fff;
+}
+
+html.dark-mode .halo-brand,
+html.dark-mode .halo-brand-name,
+html.dark-mode .halo-menu-toggle,
+html.dark-mode .ss-user-name,
+html[data-theme="dark"] .halo-brand,
+html[data-theme="dark"] .halo-brand-name,
+html[data-theme="dark"] .halo-menu-toggle,
+html[data-theme="dark"] .ss-user-name {
+    color: #e8f0ed;
+}
+
+html.dark-mode .halo-btn-pill,
+html.dark-mode .halo-cta,
+html.dark-mode .halo-btn-discover,
+html[data-theme="dark"] .halo-btn-pill,
+html[data-theme="dark"] .halo-cta,
+html[data-theme="dark"] .halo-btn-discover {
+    background: #e8f0ed;
+    color: #0b1412;
+}
+
+html.dark-mode .halo-btn-pill:hover,
+html.dark-mode .halo-cta:hover,
+html.dark-mode .halo-btn-discover:hover,
+html[data-theme="dark"] .halo-btn-pill:hover,
+html[data-theme="dark"] .halo-cta:hover,
+html[data-theme="dark"] .halo-btn-discover:hover {
+    background: #fff;
+    color: #0b1412;
+}
+
+html.dark-mode .halo-cta-icon,
+html[data-theme="dark"] .halo-cta-icon {
+    background: #0b1412;
+    color: #e8f0ed;
+}
+
+html.dark-mode .halo-media-overlay,
+html[data-theme="dark"] .halo-media-overlay {
+    background:
+        linear-gradient(180deg, rgba(11,20,18,0.55) 0%, rgba(11,20,18,0.25) 38%, rgba(11,20,18,0.78) 100%),
+        radial-gradient(700px 360px at 18% 78%, rgba(14,124,107,0.28), transparent 60%);
+}
+
+html.dark-mode .halo-hero-title,
+html.dark-mode .halo-section-title,
+html.dark-mode .halo-usecases-title,
+html.dark-mode .halo-card--wide .halo-card-title,
+html[data-theme="dark"] .halo-hero-title,
+html[data-theme="dark"] .halo-section-title,
+html[data-theme="dark"] .halo-usecases-title,
+html[data-theme="dark"] .halo-card--wide .halo-card-title {
+    color: #e8f0ed;
+}
+
+html.dark-mode .halo-hero-desc,
+html.dark-mode .halo-intro-copy,
+html.dark-mode .halo-card--wide .halo-card-desc,
+html[data-theme="dark"] .halo-hero-desc,
+html[data-theme="dark"] .halo-intro-copy,
+html[data-theme="dark"] .halo-card--wide .halo-card-desc {
+    color: rgba(232, 240, 237, 0.72);
+}
+
+html.dark-mode .halo-brand-item,
+html.dark-mode .halo-partner-item,
+html[data-theme="dark"] .halo-brand-item,
+html[data-theme="dark"] .halo-partner-item {
+    color: rgba(232, 240, 237, 0.45);
+}
+
+html.dark-mode .ss-content-card,
+html.dark-mode .ss-event,
+html.dark-mode .ss-empty,
+html.dark-mode .ss-user-menu,
+html.dark-mode .halo-mobile-panel,
+html[data-theme="dark"] .ss-content-card,
+html[data-theme="dark"] .ss-event,
+html[data-theme="dark"] .ss-empty,
+html[data-theme="dark"] .ss-user-menu,
+html[data-theme="dark"] .halo-mobile-panel {
+    background: var(--ss-surface);
+    border-color: var(--ss-line);
+    color: var(--halo-text);
+}
+
+html.dark-mode .ss-thumb,
+html[data-theme="dark"] .ss-thumb {
+    background: #1a2a25;
+}
+
+html.dark-mode .ss-content-body h3,
+html.dark-mode .ss-event h3,
+html.dark-mode .ss-empty strong,
+html[data-theme="dark"] .ss-content-body h3,
+html[data-theme="dark"] .ss-event h3,
+html[data-theme="dark"] .ss-empty strong {
+    color: #e8f0ed;
+}
+
+html.dark-mode .ss-chip,
+html[data-theme="dark"] .ss-chip {
+    background: #12201c;
+    border-color: var(--ss-line);
+    color: #e8f0ed;
+}
+
+html.dark-mode .ss-chip-solid,
+html[data-theme="dark"] .ss-chip-solid {
+    background: #e8f0ed;
+    color: #0b1412;
+    border-color: #e8f0ed;
+}
+
+html.dark-mode .ss-chip-muted,
+html[data-theme="dark"] .ss-chip-muted {
+    background: #1a2a25;
+    color: rgba(232, 240, 237, 0.55);
+}
+
+html.dark-mode .ss-event-date,
+html[data-theme="dark"] .ss-event-date {
+    background: #0b1412;
+}
+
+html.dark-mode .ss-cta-band,
+html[data-theme="dark"] .ss-cta-band {
+    background: #06100e;
+}
+
+html.dark-mode .ss-cta-band .halo-btn-pill,
+html[data-theme="dark"] .ss-cta-band .halo-btn-pill {
+    background: #e8f0ed !important;
+    color: #0b1412 !important;
+}
+
+html.dark-mode .ss-footer,
+html[data-theme="dark"] .ss-footer {
+    border-top-color: var(--ss-line);
+}
+
+html.dark-mode .ss-footer-bottom,
+html[data-theme="dark"] .ss-footer-bottom {
+    border-top-color: var(--ss-line);
+}
+
+html.dark-mode .ss-user-menu a,
+html.dark-mode .ss-user-menu button,
+html.dark-mode .halo-mobile-panel a,
+html.dark-mode .halo-mobile-panel button,
+html[data-theme="dark"] .ss-user-menu a,
+html[data-theme="dark"] .ss-user-menu button,
+html[data-theme="dark"] .halo-mobile-panel a,
+html[data-theme="dark"] .halo-mobile-panel button {
+    color: #e8f0ed;
+}
+
+html.dark-mode .ss-user-menu a:hover,
+html.dark-mode .ss-user-menu button:hover,
+html.dark-mode .halo-mobile-panel a:hover,
+html.dark-mode .halo-mobile-panel button:hover,
+html[data-theme="dark"] .ss-user-menu a:hover,
+html[data-theme="dark"] .ss-user-menu button:hover,
+html[data-theme="dark"] .halo-mobile-panel a:hover,
+html[data-theme="dark"] .halo-mobile-panel button:hover {
+    background: #1a2a25;
+    color: #8dffc4;
+}
+
+html.dark-mode .ss-dl-card,
+html[data-theme="dark"] .ss-dl-card {
+    background: #12201c;
+    color: #e8f0ed;
+}
+
+html.dark-mode .ss-dl-card > p,
+html.dark-mode .ss-install li,
+html[data-theme="dark"] .ss-dl-card > p,
+html[data-theme="dark"] .ss-install li {
+    color: rgba(232, 240, 237, 0.7);
+}
+
+html.dark-mode .ss-install b,
+html[data-theme="dark"] .ss-install b {
+    background: #0b1412;
+}
+
+html.dark-mode .halo-link-more,
+html[data-theme="dark"] .halo-link-more {
+    color: #e8f0ed;
+}
+
+html.dark-mode .halo-link-icon,
+html[data-theme="dark"] .halo-link-icon {
+    background: rgba(255, 255, 255, 0.12);
+    color: #e8f0ed;
+}
+
+html.dark-mode a.halo-link-more[style*="color:#000"],
+html[data-theme="dark"] a.halo-link-more[style*="color:#000"] {
+    color: #e8f0ed !important;
 }

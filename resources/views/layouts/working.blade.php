@@ -17,6 +17,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        (function () {
+            var dark = localStorage.getItem('darkMode') === 'enabled'
+                || localStorage.getItem('ss_theme') === 'dark';
+            if (dark) document.documentElement.classList.add('dark-mode');
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -27,6 +35,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
     <!-- Google Fonts: Syne + DM Sans -->
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
     <!-- Select2 -->
@@ -1716,6 +1725,7 @@
         </form>
 
         <div class="navbar-actions">
+            <x-theme-switch id="themeToggleWorking" />
             <!-- Messages Button -->
             <button class="nav-icon-btn" id="msgToggle" title="Messages" type="button">
                 <x-icon-message />
@@ -2501,6 +2511,7 @@
     });
     </script>
 
+    <script src="{{ asset('js/theme-switch.js') }}"></script>
     @stack('scripts')
 </body>
 </html>

@@ -22,7 +22,6 @@ class User extends Authenticatable
     // The roles available in the system
     const ROLES = [
         'admin',
-        'dean',
         'cbma_student',
         'instructor_admin',
         'super_admin',
@@ -34,11 +33,30 @@ class User extends Authenticatable
     ];
 
     /**
-     * Dean uses the same access as the admin account.
+     * Removed roles that must never authenticate (web or API).
+     * Franchising Admin was previously stored as `dean` / `franchising_admin`.
+     */
+    public static function loginDisabledRoles(): array
+    {
+        return ['dean', 'franchising_admin'];
+    }
+
+    public function isLoginDisabled(): bool
+    {
+        return in_array($this->role, self::loginDisabledRoles(), true);
+    }
+
+    public static function loginDisabledMessage(): string
+    {
+        return 'Franchising Admin accounts have been removed. Please contact a Super Admin.';
+    }
+
+    /**
+     * Admin account roles (dean / franchising admin removed).
      */
     public static function adminEquivalentRoles(): array
     {
-        return ['admin', 'dean'];
+        return ['admin'];
     }
 
     public static function platformAdminRoles(): array
@@ -149,7 +167,8 @@ class User extends Authenticatable
 
         $labels = [
             'admin' => 'Administrator',
-            'dean' => 'Dean',
+            'dean' => 'Franchising Admin (disabled)',
+            'franchising_admin' => 'Franchising Admin (disabled)',
             'cbma_student' => 'CBMA Student',
             'instructor_admin' => 'Instructor',
             'super_admin' => 'Super Admin',
@@ -273,7 +292,7 @@ class User extends Authenticatable
             'sub_admin' => 'subadmin.franchise.dashboard',
             'secretary' => 'secretary.dashboard',
             'super_admin' => 'dashboard',
-            'admin', 'dean' => 'admin.dashboard',
+            'admin' => 'admin.dashboard',
             default => 'guest.dashboard',
         };
     }

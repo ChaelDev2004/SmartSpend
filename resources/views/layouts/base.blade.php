@@ -31,6 +31,7 @@
 
     @vite('resources/css/app.css')
     @livewireStyles
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
     <style>
         html.dark-mode body {
             background: #0b1412 !important;
@@ -44,6 +45,7 @@
     {{ $slot }}
 
     @livewireScripts
+    <script src="{{ asset('js/theme-switch.js') }}"></script>
     @include('partials.sweetalert')
 
     <!-- JS -->

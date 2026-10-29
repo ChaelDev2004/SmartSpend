@@ -33,11 +33,11 @@
     <script>
         (function () {
             try {
-                var t = localStorage.getItem('instructor-theme');
-                if (t !== 'light' && t !== 'dark') {
-                    t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-                }
-                document.documentElement.setAttribute('data-theme', t);
+                var dark = localStorage.getItem('darkMode') === 'enabled'
+                    || localStorage.getItem('ss_theme') === 'dark'
+                    || localStorage.getItem('instructor-theme') === 'dark';
+                if (dark) document.documentElement.classList.add('dark-mode');
+                document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
             } catch (e) {}
         })();
     </script>
@@ -49,6 +49,7 @@
     <link href="https://cdn.jsdelivr.net/npm/remixicon/fonts/remixicon.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
     <script src="https://js.pusher.com/7.0/pusher.min.js" defer></script>
     <style>
         :root,
@@ -1060,13 +1061,16 @@
 
         <!-- Logout -->
         <div class="sb-bottom">
-            <button type="button" class="sb-theme-btn" onclick="toggleInstructorTheme()" title="Toggle theme">
-                <span class="sb-item-icon">
-                    <i class="ri-moon-line i-moon"></i>
-                    <i class="ri-sun-line i-sun"></i>
+            <div class="sb-theme-btn" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:default;">
+                <span style="display:inline-flex;align-items:center;gap:10px;">
+                    <span class="sb-item-icon">
+                        <i class="ri-moon-line i-moon"></i>
+                        <i class="ri-sun-line i-sun"></i>
+                    </span>
+                    <span class="theme-label">Theme</span>
                 </span>
-                <span class="theme-label">Dark mode</span>
-            </button>
+                <x-theme-switch id="themeToggleInstructorSb" />
+            </div>
             <form method="POST" action="{{ route('logout') }}" style="margin:0;">
                 @csrf
                 <button type="submit" class="sb-logout">
@@ -1096,10 +1100,7 @@
 
             <div class="topbar-right">
 
-                <button type="button" class="theme-toggle-btn" onclick="toggleInstructorTheme(event)" title="Toggle light/dark mode" aria-label="Toggle theme">
-                    <i class="ri-moon-line i-moon"></i>
-                    <i class="ri-sun-line i-sun"></i>
-                </button>
+                <x-theme-switch id="themeToggleInstructor" />
 
                 {{-- Chat Message Button --}}
                 <div class="chat-wrapper" id="chatWrapper">
@@ -1582,22 +1583,25 @@
     }
 
     // ── Theme ──
-    function syncThemeLabels() {
-        const theme = document.documentElement.getAttribute('data-theme') || 'light';
+    function syncThemeLabels(theme) {
+        const next = theme || document.documentElement.getAttribute('data-theme') || 'light';
         document.querySelectorAll('.theme-label').forEach((el) => {
-            el.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+            el.textContent = 'Theme';
         });
-        window.dispatchEvent(new CustomEvent('instructor-theme-changed', { detail: { theme } }));
+        try { localStorage.setItem('instructor-theme', next); } catch (err) {}
+        window.dispatchEvent(new CustomEvent('instructor-theme-changed', { detail: { theme: next } }));
     }
 
     function toggleInstructorTheme(e) {
         if (e) e.stopPropagation();
-        const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-        const next = current === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
-        try { localStorage.setItem('instructor-theme', next); } catch (err) {}
-        syncThemeLabels();
+        if (window.SmartSpendTheme) {
+            window.SmartSpendTheme.toggle();
+        }
     }
+
+    window.addEventListener('themechange', function (e) {
+        syncThemeLabels(e.detail?.theme);
+    });
 
     // ── Sidebar ──
     function openSidebar() {
@@ -1722,6 +1726,7 @@
     });
 </script>
 
+<script src="{{ asset('js/theme-switch.js') }}"></script>
 @yield('scripts')
 
 </body>

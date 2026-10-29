@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Content;
 use App\Models\Event;
-use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -45,23 +44,15 @@ class MemberSubmissionController extends Controller
             'type' => $validated['type'],
             'category' => $validated['category'] ?? 'general',
             'created_by' => Auth::id(),
-            'status' => 'pending',
+            'status' => 'approved',
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
             'view_count' => 0,
-        ]);
-
-        NotificationService::notifySuperAdmins('content_pending', [
-            'title' => 'Content waiting for approval',
-            'message' => Auth::user()->name . ' posted content "' . $content->title . '". It stays hidden until you approve it.',
-            'icon' => 'file-lines',
-            'color' => 'warning',
-            'link' => route('superadmin.content.pending'),
-            'action_url' => route('superadmin.content.pending'),
-            'action_text' => 'Review content',
         ]);
 
         return redirect()
             ->route('nonWorking.posts.index')
-            ->with('success', 'Content submitted. It stays pending until Super Admin approves it.');
+            ->with('success', 'Post published. Other users can see it now.');
     }
 
     public function createEvent()
@@ -84,23 +75,13 @@ class MemberSubmissionController extends Controller
             'event_date' => $validated['event_date'],
             'location' => $validated['location'] ?? null,
             'created_by' => Auth::id(),
-            'status' => 'pending',
-            'posted_by' => null,
-            'posted_at' => null,
-        ]);
-
-        NotificationService::notifySuperAdmins('event_pending_post', [
-            'title' => 'Event waiting to be posted',
-            'message' => Auth::user()->name . ' posted event "' . $event->title . '". It stays hidden until you post it.',
-            'icon' => 'calendar',
-            'color' => 'warning',
-            'link' => route('superadmin.events.post'),
-            'action_url' => route('superadmin.events.post'),
-            'action_text' => 'Review event',
+            'status' => Event::STATUS_APPROVED,
+            'posted_by' => Auth::id(),
+            'posted_at' => now(),
         ]);
 
         return redirect()
             ->route('nonWorking.posts.index')
-            ->with('success', 'Event submitted. Guest, working, and non-working users can see it only after Super Admin posts it.');
+            ->with('success', 'Event published. Other users can see it now.');
     }
 }

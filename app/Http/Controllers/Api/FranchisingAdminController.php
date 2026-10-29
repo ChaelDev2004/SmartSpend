@@ -29,7 +29,7 @@ class FranchisingAdminController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth:sanctum', 'role:exact:dean,exact:super_admin']);
+        $this->middleware(['auth:sanctum', 'role:exact:super_admin']);
     }
 
     /**

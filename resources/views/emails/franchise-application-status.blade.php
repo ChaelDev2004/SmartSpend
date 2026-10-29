@@ -102,7 +102,7 @@
             @if($status == 'approved')
                 <span class="status-badge status-approved">Approved</span>
                 <p><strong>Congratulations!</strong> Your franchise application has been approved.</p>
-                <p>You have been upgraded to <strong>Franchising Admin</strong> status. You can now access the franchising dashboard.</p>
+                <p>Your franchise application was approved. Continue using the SmartSpend member experience for franchise updates.</p>
                 <a href="{{ url('/franchisingAdmin/dashboard') }}" class="button">Go to Franchising Dashboard</a>
             @elseif($status == 'rejected')
                 <span class="status-badge status-rejected">Rejected</span>

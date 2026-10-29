@@ -61,6 +61,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
+    <script>
+        (function () {
+            var dark = localStorage.getItem('darkMode') === 'enabled'
+                || localStorage.getItem('ss_theme') === 'dark';
+            if (dark) document.documentElement.classList.add('dark-mode');
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
     <style>
         :root {
             --ink: #0f1117;
@@ -964,6 +973,7 @@
         </div>
 
         <div class="topbar-right">
+            <x-theme-switch id="themeToggleStudent" />
             {{-- Notification Bell & Dropdown --}}
             <div class="notif-wrapper" id="notifWrapper">
                 <button class="notif-btn" onclick="toggleNotifications(event)" title="Notifications" aria-label="Notifications">
@@ -1403,6 +1413,7 @@
         })();
     </script>
 
+    <script src="{{ asset('js/theme-switch.js') }}"></script>
     @stack('scripts')
 </body>
 </html>

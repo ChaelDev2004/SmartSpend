@@ -10,7 +10,7 @@
                 </div>
                 <div class="modal-body">
                     <p>Are you sure you want to approve this franchise application?</p>
-                    <p><strong>Note:</strong> The user will be upgraded to Franchising Admin role.</p>
+                    <p><strong>Note:</strong> The applicant stays on their member account; Super Admin owns CMS access.</p>
                     <div class="mb-3">
                         <label for="approveNotes" class="form-label">Admin Notes (Optional)</label>
                         <textarea class="form-control" id="approveNotes" name="admin_notes" rows="3"

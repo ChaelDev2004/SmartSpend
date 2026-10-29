@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        (function () {
+            var dark = localStorage.getItem('darkMode') === 'enabled'
+                || localStorage.getItem('ss_theme') === 'dark';
+            if (dark) document.documentElement.classList.add('dark-mode');
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -8,6 +16,7 @@
     <title>{{ config('app.name', 'SmartSpend') }}</title>
     <link rel="icon" type="image/png" href="{{ asset('images/default-avatar.png') }}">
     <link rel="stylesheet" href="{{ asset('css/halo-landing.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
 </head>
 <body class="halo-page">
 @php
@@ -46,6 +55,8 @@
                 </nav>
 
                 <div class="halo-nav-actions">
+                    <x-theme-switch id="themeToggle" />
+
                     @auth
                         <div class="ss-user">
                             <button type="button" class="ss-user-btn" aria-haspopup="true" aria-expanded="false">
@@ -550,6 +561,7 @@
         </div>
     @endif
 
+    <script src="{{ asset('js/theme-switch.js') }}"></script>
     <script src="{{ asset('js/halo-landing.js') }}" defer></script>
     @include('partials.sweetalert')
 </body>

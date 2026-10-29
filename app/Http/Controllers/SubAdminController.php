@@ -2178,7 +2178,6 @@ public function franchiseApplications(Request $request)
 // Add this constant at the top of your SubAdminController class
 private const ALL_ROLES = [
     'admin',
-    'dean',
     'cbma_student',
     'instructor_admin',
     'super_admin',

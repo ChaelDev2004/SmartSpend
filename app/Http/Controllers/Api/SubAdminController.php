@@ -28,7 +28,6 @@ class SubAdminController extends Controller
 {
     private const DOCUMENT_ROLES = [
         'admin',
-        'dean',
         'cbma_student',
         'instructor_admin',
         'super_admin',

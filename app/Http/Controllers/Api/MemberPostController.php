@@ -5,11 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Content;
 use App\Models\Event;
-use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 
 class MemberPostController extends Controller
 {
@@ -32,6 +30,7 @@ class MemberPostController extends Controller
                         'pending' => $contents->where('status', 'pending')->count(),
                         'approved' => $contents->where('status', 'approved')->count(),
                         'rejected' => $contents->where('status', 'rejected')->count(),
+                        'suspended' => $contents->where('status', 'suspended')->count(),
                     ],
                     'events' => [
                         'pending' => $events->filter(fn (Event $event) => ! $event->posted_at && $event->status === 'pending' && ! $event->cancelled_at)->count(),
@@ -58,6 +57,7 @@ class MemberPostController extends Controller
 
     /**
      * POST /api/posts/contents
+     * Guest / working / non-working posts go live immediately (no admin approval).
      */
     public function storeContent(Request $request): JsonResponse
     {
@@ -66,35 +66,33 @@ class MemberPostController extends Controller
             'body' => 'required|string',
             'type' => 'required|in:text,image,video,pdf',
             'category' => 'nullable|string|max:255',
+            'file' => 'nullable|file|mimes:jpg,jpeg,png,gif,webp,mp4,mov,pdf|max:10240',
         ]);
+
+        $filePath = null;
+        $fileType = null;
+        if ($request->hasFile('file')) {
+            $filePath = $request->file('file')->store('member_posts', 'public');
+            $fileType = $request->file('file')->getClientOriginalExtension();
+        }
 
         $content = Content::create([
             'title' => $validated['title'],
             'body' => $validated['body'],
             'type' => $validated['type'],
             'category' => $validated['category'] ?? 'general',
+            'file_path' => $filePath,
+            'file_type' => $fileType,
             'created_by' => Auth::id(),
-            'status' => 'pending',
+            'status' => 'approved',
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
             'view_count' => 0,
         ]);
 
-        try {
-            NotificationService::notifySuperAdmins('content_pending', [
-                'title' => 'Content waiting for approval',
-                'message' => Auth::user()->name . ' posted content "' . $content->title . '". It stays hidden until you approve it.',
-                'icon' => 'file-lines',
-                'color' => 'warning',
-                'link' => route('superadmin.content.pending'),
-                'action_url' => route('superadmin.content.pending'),
-                'action_text' => 'Review content',
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('Failed to notify super admins of pending content: ' . $e->getMessage());
-        }
-
         return response()->json([
             'success' => true,
-            'message' => 'Content submitted. It stays pending until Super Admin approves it.',
+            'message' => 'Post published. Other users can see it now. Reports go to admin for review.',
             'data' => $this->contentPayload($content),
         ], 201);
     }
@@ -127,6 +125,7 @@ class MemberPostController extends Controller
 
     /**
      * POST /api/posts/events
+     * Member events go live immediately (no admin approval).
      */
     public function storeEvent(Request $request): JsonResponse
     {
@@ -143,28 +142,14 @@ class MemberPostController extends Controller
             'event_date' => $validated['event_date'],
             'location' => $validated['location'] ?? null,
             'created_by' => Auth::id(),
-            'status' => 'pending',
-            'posted_by' => null,
-            'posted_at' => null,
+            'status' => Event::STATUS_APPROVED,
+            'posted_by' => Auth::id(),
+            'posted_at' => now(),
         ]);
-
-        try {
-            NotificationService::notifySuperAdmins('event_pending_post', [
-                'title' => 'Event waiting to be posted',
-                'message' => Auth::user()->name . ' posted event "' . $event->title . '". It stays hidden until you post it.',
-                'icon' => 'calendar',
-                'color' => 'warning',
-                'link' => route('superadmin.events.post'),
-                'action_url' => route('superadmin.events.post'),
-                'action_text' => 'Review event',
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('Failed to notify super admins of pending event: ' . $e->getMessage());
-        }
 
         return response()->json([
             'success' => true,
-            'message' => 'Event submitted. It stays hidden until Super Admin posts it.',
+            'message' => 'Event published. Other users can see it now.',
             'data' => $this->eventPayload($event),
         ], 201);
     }
@@ -185,7 +170,7 @@ class MemberPostController extends Controller
     private function contentQuery(Request $request)
     {
         $validated = $request->validate([
-            'status' => 'nullable|in:pending,approved,rejected',
+            'status' => 'nullable|in:pending,approved,rejected,suspended',
         ]);
 
         return Content::query()
@@ -236,13 +221,17 @@ class MemberPostController extends Controller
             'category' => $content->category,
             'status' => $content->status,
             'status_label' => match ($content->status) {
-                'approved' => 'Approved',
+                'approved' => 'Published',
                 'rejected' => 'Rejected',
+                'suspended' => 'Suspended',
                 default => 'Pending',
             },
+            'file_url' => $content->file_url,
             'rejection_reason' => $content->rejection_reason,
+            'suspension_reason' => $content->suspension_reason,
             'approved_at' => optional($content->approved_at)->toISOString(),
             'rejected_at' => optional($content->rejected_at)->toISOString(),
+            'suspended_at' => optional($content->suspended_at)->toISOString(),
             'created_at' => optional($content->created_at)->toISOString(),
             'updated_at' => optional($content->updated_at)->toISOString(),
         ];

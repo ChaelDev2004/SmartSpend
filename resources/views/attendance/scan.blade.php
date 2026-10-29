@@ -8,11 +8,13 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
     <script>
         (function () {
             const saved = localStorage.getItem('darkMode');
             const ss = localStorage.getItem('ss_theme');
             const isDark = saved === 'enabled' || ss === 'dark';
+            if (isDark) document.documentElement.classList.add('dark-mode');
             document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
         })();
     </script>
@@ -555,9 +557,7 @@
                 <a href="{{ $backUrl }}" class="icon-btn" title="Back to dashboard" aria-label="Back to dashboard" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">
                     <i class="fas fa-arrow-left"></i>
                 </a>
-                <button type="button" class="icon-btn" id="theme-toggle" title="Toggle light / dark mode" aria-label="Toggle theme">
-                    <i class="fas fa-moon" id="theme-icon"></i>
-                </button>
+                <x-theme-switch id="themeToggleAttendance" />
             </div>
         </header>
 
@@ -640,27 +640,11 @@
     <audio id="success-sound" src="{{ asset('sounds/success.mp3') }}" preload="auto"></audio>
     <audio id="error-sound" src="{{ asset('sounds/error.mp3') }}" preload="auto"></audio>
 
+    <script src="{{ asset('js/theme-switch.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://unpkg.com/html5-qrcode"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const root = document.documentElement;
-            const themeBtn = document.getElementById('theme-toggle');
-            const themeIcon = document.getElementById('theme-icon');
-
-            function applyTheme(theme) {
-                root.setAttribute('data-theme', theme);
-                themeIcon.className = theme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-                localStorage.setItem('darkMode', theme === 'dark' ? 'enabled' : 'disabled');
-                localStorage.setItem('ss_theme', theme);
-            }
-
-            applyTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
-
-            themeBtn.addEventListener('click', function () {
-                applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-            });
-
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
             const html5QrCode = new Html5Qrcode('qr-reader');
             const successSound = document.getElementById('success-sound');

@@ -18,6 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
 
     <style>
     /* ═══════════════════════════════════════════
@@ -661,10 +662,7 @@
             </button>
 
             {{-- Dark / light --}}
-            <button class="tb-btn" id="themeBtn" title="Toggle dark / light mode">
-                <i class="fas fa-moon i-moon"></i>
-                <i class="fas fa-sun i-sun"></i>
-            </button>
+            <x-theme-switch id="themeToggleSubAdmin" />
 
             <div class="tb-div"></div>
 
@@ -1042,21 +1040,19 @@ const LS = localStorage;
     H.dataset.sidebar = s;
     H.dataset.width   = w;
     // sync active state on buttons (will run after DOM loads)
+    if (t === 'dark') H.classList.add('dark-mode');
     document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('sbCollapseBtn')?.classList.toggle('active', s === 'collapsed');
         document.getElementById('widthBtn')?.classList.toggle('active',       w === 'wide');
-        document.getElementById('themeBtn')?.classList.toggle('active',       t === 'dark');
     });
 })();
 
 document.addEventListener('DOMContentLoaded', function () {
 
-    /* ── Theme ── */
-    document.getElementById('themeBtn').addEventListener('click', function () {
-        const next = H.dataset.theme === 'light' ? 'dark' : 'light';
+    /* ── Theme (Uiverse switch via theme-switch.js) ── */
+    window.addEventListener('themechange', function (e) {
+        const next = e.detail?.theme || (H.dataset.theme === 'light' ? 'dark' : 'light');
         H.dataset.theme = next;
-        LS.setItem('ss_theme', next);
-        this.classList.toggle('active', next === 'dark');
         _updateChartTheme(next);
     });
 
@@ -1178,6 +1174,7 @@ function _updateChartTheme(theme) {
 }
 </script>
 
+<script src="{{ asset('js/theme-switch.js') }}"></script>
 @stack('scripts')
 </body>
 </html>

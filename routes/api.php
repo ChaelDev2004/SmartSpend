@@ -26,6 +26,8 @@ use App\Http\Controllers\Api\AdminNotificationController;
 use App\Http\Controllers\Api\AdminProfileController;
 use App\Http\Controllers\Api\FranchiseApplicationController;
 use App\Http\Controllers\Api\MemberPostController;
+use App\Http\Controllers\Api\PostReportController;
+use App\Http\Controllers\Api\AdminPostModerationController;
 
 use App\Http\Controllers\StudentProfileController;
 
@@ -184,6 +186,7 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
         Route::get('contents', [MemberPostController::class, 'contents']);
         Route::post('contents', [MemberPostController::class, 'storeContent']);
         Route::get('contents/{content}', [MemberPostController::class, 'showContent']);
+        Route::post('contents/{content}/report', [PostReportController::class, 'store']);
         Route::get('events', [MemberPostController::class, 'events']);
         Route::post('events', [MemberPostController::class, 'storeEvent']);
         Route::get('events/{event}', [MemberPostController::class, 'showEvent']);
@@ -232,6 +235,7 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::get('posts/contents', [MemberPostController::class, 'contents']);
     Route::post('posts/contents', [MemberPostController::class, 'storeContent']);
     Route::get('posts/contents/{content}', [MemberPostController::class, 'showContent']);
+    Route::post('posts/contents/{content}/report', [PostReportController::class, 'store']);
     Route::get('posts/events', [MemberPostController::class, 'events']);
     Route::post('posts/events', [MemberPostController::class, 'storeEvent']);
     Route::get('posts/events/{event}', [MemberPostController::class, 'showEvent']);
@@ -274,6 +278,7 @@ Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->
     Route::get('posts/contents', [MemberPostController::class, 'contents']);
     Route::post('posts/contents', [MemberPostController::class, 'storeContent']);
     Route::get('posts/contents/{content}', [MemberPostController::class, 'showContent']);
+    Route::post('posts/contents/{content}/report', [PostReportController::class, 'store']);
     Route::get('posts/events', [MemberPostController::class, 'events']);
     Route::post('posts/events', [MemberPostController::class, 'storeEvent']);
     Route::get('posts/events/{event}', [MemberPostController::class, 'showEvent']);
@@ -283,10 +288,10 @@ Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->
 require __DIR__ . '/api_expenses.php';
 
 
-// Content / events CMS — dean (academics) only
+// Content / events CMS — Super Admin only (Franchising Admin / dean removed)
 
 Route::prefix('franchising-admin')
-    ->middleware(['auth:sanctum', 'role:exact:dean,exact:super_admin'])
+    ->middleware(['auth:sanctum', 'role:exact:super_admin'])
     ->group(function () {
 
         // Dashboard
@@ -446,6 +451,16 @@ Route::prefix('admin')
         Route::put('/profile', [AdminProfileController::class, 'update']);
         Route::post('/profile', [AdminProfileController::class, 'update']); // multipart + _method=PUT
         Route::delete('/profile/avatar', [AdminProfileController::class, 'removeAvatar']);
+
+        // Member post moderation (reports → suspend / remove)
+        Route::prefix('posts')->group(function () {
+            Route::get('/reports', [AdminPostModerationController::class, 'reports']);
+            Route::get('/reported', [AdminPostModerationController::class, 'reportedPosts']);
+            Route::post('/reports/{report}/dismiss', [AdminPostModerationController::class, 'dismissReport']);
+            Route::post('/contents/{content}/suspend', [AdminPostModerationController::class, 'suspend']);
+            Route::post('/contents/{content}/unsuspend', [AdminPostModerationController::class, 'unsuspend']);
+            Route::delete('/contents/{content}', [AdminPostModerationController::class, 'destroy']);
+        });
 
         // Instructor attendance scanner (same as web: super_admin / admin)
         Route::prefix('attendance')->group(function () {
@@ -656,6 +671,7 @@ Route::prefix('chat')
         Route::get('/contents/{content}/comments', [ContentEngagementController::class, 'indexComments']);
         Route::post('/contents/{content}/comments', [ContentEngagementController::class, 'storeComment']);
         Route::delete('/contents/comments/{comment}', [ContentEngagementController::class, 'destroyComment']);
+        Route::post('/contents/{content}/report', [PostReportController::class, 'store']);
 
         // Paid event registration + engagement
         Route::get('/events', [EventRegistrationController::class, 'eventsIndex']);
@@ -683,6 +699,7 @@ Route::prefix('chat')
             Route::get('/posts/contents', [MemberPostController::class, 'contents']);
             Route::post('/posts/contents', [MemberPostController::class, 'storeContent']);
             Route::get('/posts/contents/{content}', [MemberPostController::class, 'showContent']);
+            Route::post('/posts/contents/{content}/report', [PostReportController::class, 'store']);
             Route::get('/posts/events', [MemberPostController::class, 'events']);
             Route::post('/posts/events', [MemberPostController::class, 'storeEvent']);
             Route::get('/posts/events/{event}', [MemberPostController::class, 'showEvent']);

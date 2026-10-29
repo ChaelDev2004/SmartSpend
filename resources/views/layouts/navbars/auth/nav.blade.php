@@ -31,6 +31,9 @@
       </div>
 
       <ul class="nav-actions">
+        <li class="nav-theme-switch" style="display:flex;align-items:center;margin-right:8px;">
+          <x-theme-switch id="themeToggleNav" />
+        </li>
         <!-- Notifications Dropdown for SUPER ADMIN -->
         <li class="nav-notifications">
           <div class="dropdown-hidden"></div>
@@ -326,13 +329,15 @@
 
             <!-- Dark Mode Toggle -->
             <li class="dropdown-item">
-              <a href="javascript:void(0);" onclick="toggleDarkMode()" class="dropdown-link dark-toggle">
-                <span class="dropdown-icon">
-                  <i class="fa-solid fa-moon"></i>
+              <div class="dropdown-link dark-toggle" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:default;">
+                <span style="display:inline-flex;align-items:center;gap:10px;">
+                  <span class="dropdown-icon">
+                    <i class="fa-solid fa-moon"></i>
+                  </span>
+                  <span class="dropdown-text">Dark Mode</span>
                 </span>
-                <span class="dropdown-text">Dark Mode</span>
-                <span id="darkModeStatus" class="dark-status">Off</span>
-              </a>
+                <x-theme-switch id="themeToggleDropdown" />
+              </div>
             </li>
 
             <!-- Divider -->

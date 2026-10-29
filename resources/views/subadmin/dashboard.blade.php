@@ -1224,7 +1224,7 @@ function buildCharts() {
 
 document.addEventListener('DOMContentLoaded', buildCharts);
 
-document.getElementById('themeBtn')?.addEventListener('click', () => {
+window.addEventListener('themechange', () => {
     requestAnimationFrame(() => {
         const C = chartColors();
         Object.values(_charts).forEach(c => {

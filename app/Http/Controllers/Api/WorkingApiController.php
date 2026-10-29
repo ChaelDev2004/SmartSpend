@@ -20,6 +20,7 @@ use App\Http\Resources\EventRegistrationResource;
 use App\Http\Resources\UserResource;
 use App\Http\Resources\NotificationResource;
 use App\Models\EventRegistration;
+use App\Models\ContentReport;
 
 class WorkingApiController extends Controller
 {
@@ -599,55 +600,18 @@ class WorkingApiController extends Controller
 
     /**
      * POST /api/working/ads/{id}/report
-     * Report an ad
+     * Report an ad / member post (persisted for admin suspend/remove).
      */
     public function reportAd(Request $request, $id)
     {
         $request->validate([
-            'reason' => 'required|in:spam,offensive,fraud,other',
-            'details' => 'nullable|string|max:500'
+            'reason' => 'required|in:' . implode(',', ContentReport::REASONS),
+            'details' => 'nullable|string|max:500',
         ]);
 
         $ad = Content::where('status', 'approved')->findOrFail($id);
 
-        // Log the report
-        Log::info('Ad reported', [
-            'ad_id' => $ad->id,
-            'ad_title' => $ad->title,
-            'reporter_id' => Auth::id(),
-            'reason' => $request->reason,
-            'details' => $request->details,
-            'reported_at' => now()->toDateTimeString()
-        ]);
-
-        // Notify admins about the report
-        NotificationService::notifyAdmins('ad_reported', [
-            'message' => 'Ad reported: ' . $ad->title,
-            'content_id' => $ad->id,
-            'content_title' => $ad->title,
-            'reporter_name' => Auth::user()->name,
-            'reason' => $request->reason,
-            'details' => $request->details,
-            'link' => route('admin.ads.show', $ad->id),
-            'icon' => 'flag',
-            'color' => 'danger',
-            'title' => 'Ad Reported'
-        ]);
-
-        // Notify the reporter
-        Auth::user()->notify('report_submitted', [
-            'message' => 'Thank you for reporting this ad. We will review it shortly.',
-            'content_id' => $ad->id,
-            'content_title' => $ad->title,
-            'icon' => 'check-circle',
-            'color' => 'success',
-            'title' => 'Report Submitted'
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Thank you for your report. We will review it shortly.'
-        ]);
+        return app(PostReportController::class)->store($request, $ad);
     }
 
     /**

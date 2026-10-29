@@ -68,7 +68,14 @@ public function login(Request $request)
         ], 401);
     }
 
-    // ✅ REMOVED ACTIVE CHECK
+    if ($user->isLoginDisabled()) {
+        $user->tokens()->delete();
+
+        return response()->json([
+            'success' => false,
+            'message' => User::loginDisabledMessage(),
+        ], 403);
+    }
 
     // Delete existing tokens
     $user->tokens()->delete();

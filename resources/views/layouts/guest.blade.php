@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        (function () {
+            var dark = localStorage.getItem('darkMode') === 'enabled'
+                || localStorage.getItem('ss_theme') === 'dark';
+            if (dark) document.documentElement.classList.add('dark-mode');
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -8,10 +16,15 @@
     <link rel="icon" type="image/png" href="{{ asset('images/default-avatar.png') }}">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         * { font-family: 'Plus Jakarta Sans', sans-serif; }
         :root { --ink: #12332c; --accent: #0e7c6b; --border: rgba(14,124,107,.14); --surface: #f3f8f6; }
+        html.dark-mode body,
+        html[data-theme="dark"] body { background: #0b1412 !important; color: #e8f0ed; }
+        html.dark-mode header,
+        html[data-theme="dark"] header { background: rgba(18,32,28,.92) !important; border-color: #243530 !important; }
     </style>
     @stack('styles')
 </head>
@@ -36,6 +49,7 @@
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.documents.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Docs</a>
             </nav>
             <div class="flex items-center gap-2 shrink-0">
+                <x-theme-switch id="themeToggleGuest" />
                 @auth
                     <span class="hidden sm:inline text-xs font-semibold text-gray-400 max-w-[120px] truncate">{{ auth()->user()->name }}</span>
                     <form method="POST" action="{{ route('logout') }}">
@@ -54,6 +68,7 @@
         @endif
         @yield('content')
     </main>
+    <script src="{{ asset('js/theme-switch.js') }}"></script>
     @stack('scripts')
 </body>
 </html>

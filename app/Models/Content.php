@@ -26,17 +26,41 @@ class Content extends Model
         'rejected_at',
         'rejection_reason',
         'remarks',
+        'suspended_at',
+        'suspended_by',
+        'suspension_reason',
     ];
 
     protected $casts = [
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
+        'suspended_at' => 'datetime',
         'view_count' => 'integer',
     ];
 
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function reports()
+    {
+        return $this->hasMany(ContentReport::class);
+    }
+
+    public function suspendedBy()
+    {
+        return $this->belongsTo(User::class, 'suspended_by');
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->status === 'suspended';
+    }
+
+    public function scopeSuspended($query)
+    {
+        return $query->where('status', 'suspended');
     }
         public function views()
     {

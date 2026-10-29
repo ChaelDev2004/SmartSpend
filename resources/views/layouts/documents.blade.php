@@ -10,6 +10,15 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
+    <script>
+        (function () {
+            var dark = localStorage.getItem('darkMode') === 'enabled'
+                || localStorage.getItem('ss_theme') === 'dark';
+            if (dark) document.documentElement.classList.add('dark-mode');
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
     <!-- Custom CSS -->
     <style>
         :root {
@@ -193,7 +202,10 @@
             </button>
 
             <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
+                <ul class="navbar-nav ms-auto align-items-lg-center">
+                    <li class="nav-item me-2 d-flex align-items-center">
+                        <x-theme-switch id="themeToggleDocuments" />
+                    </li>
                          <li class="nav-item">
                         <a class="nav-link" href="{{ route('nonWorking.dashboard') }}">
                            <x-icon-dashboard class="me-1" />Dashboard
@@ -332,6 +344,7 @@
         });
     </script>
 
+    <script src="{{ asset('js/theme-switch.js') }}"></script>
     @stack('scripts')
 </body>
 </html>

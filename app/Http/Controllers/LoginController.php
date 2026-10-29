@@ -33,6 +33,17 @@ class LoginController extends Controller
 
         $user = Auth::user();
 
+        if ($user->isLoginDisabled()) {
+            $message = \App\Models\User::loginDisabledMessage();
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()
+                ->withErrors(['email' => $message])
+                ->onlyInput('email');
+        }
+
         if ($user->isMemberAccount()) {
             $message = \App\Models\User::memberWebAuthBlockedMessage('login');
             Auth::logout();

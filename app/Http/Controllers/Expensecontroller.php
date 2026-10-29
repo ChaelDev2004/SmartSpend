@@ -21,7 +21,6 @@ class ExpenseController extends Controller
         'sub_admin',
         'super_admin',
         'admin',
-        'dean',
         'secretary',
     ];
 

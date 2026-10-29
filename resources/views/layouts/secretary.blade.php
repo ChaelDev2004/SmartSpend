@@ -9,6 +9,15 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
+    <script>
+        (function () {
+            var dark = localStorage.getItem('darkMode') === 'enabled'
+                || localStorage.getItem('ss_theme') === 'dark';
+            if (dark) document.documentElement.classList.add('dark-mode');
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
     <style>
         :root {
             --ink: #102018;
@@ -177,6 +186,9 @@
                 <strong>@yield('heading', 'Instructor attendance')</strong>
                 <p>@yield('subheading', auth()->user()->name)</p>
             </div>
+            <div style="margin-left:auto;display:flex;align-items:center;">
+                <x-theme-switch id="themeToggleSecretary" />
+            </div>
         </header>
         <div class="content">
             @yield('content')
@@ -190,6 +202,7 @@
         this.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
 </script>
+<script src="{{ asset('js/theme-switch.js') }}"></script>
 @stack('scripts')
 </body>
 </html>
