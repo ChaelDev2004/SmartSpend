@@ -2688,8 +2688,9 @@ private function createMessageNotification($message, $receiver, $sender)
                 'purpose' => Event::PURPOSE_APPLICANTS,
                 'payment_enabled' => false,
                 'payment_amount' => null,
-                'paid_slots' => null,
-                'payment_method' => null,
+                // NOT NULL columns — use schema defaults when payment is off
+                'paid_slots' => $event?->paid_slots ?? 50,
+                'payment_method' => $event?->payment_method ?? 'gcash',
                 'payment_account_name' => null,
                 'payment_account_number' => null,
                 'payment_qr_path' => null,
