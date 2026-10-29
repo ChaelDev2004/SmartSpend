@@ -94,6 +94,52 @@ class Event extends Model
             && $this->cancelled_at === null;
     }
 
+    /**
+     * Approved events visible to a member role:
+     * - free / applicants / non-MOP → everyone
+     * - MOP → only roles in mop_roles (or all if mop_roles empty/null)
+     * - always include events owned by $userId when provided
+     */
+    public function scopeVisibleToRole($query, ?string $role, ?int $userId = null)
+    {
+        $normalized = match ($role) {
+            'non-working' => 'non_working',
+            default => $role,
+        };
+
+        return $query->visible()->where(function ($q) use ($normalized, $userId) {
+            // Free / applicants / any non-MOP purpose
+            $q->where(function ($inner) {
+                $inner->whereNull('purpose')
+                    ->orWhere('purpose', '')
+                    ->orWhere('purpose', 'free')
+                    ->orWhere('purpose', self::PURPOSE_APPLICANTS)
+                    ->orWhere(function ($p) {
+                        $p->whereNotIn('purpose', [self::PURPOSE_MOP, 'mop']);
+                    });
+            });
+
+            // MOP events targeted at this role (or legacy with no mop_roles)
+            if ($normalized) {
+                $q->orWhere(function ($inner) use ($normalized) {
+                    $inner->whereIn('purpose', [self::PURPOSE_MOP, 'mop'])
+                        ->where(function ($r) use ($normalized) {
+                            $r->whereJsonContains('mop_roles', $normalized)
+                                ->orWhereNull('mop_roles')
+                                ->orWhereRaw('JSON_LENGTH(COALESCE(mop_roles, JSON_ARRAY())) = 0');
+                        });
+                });
+            } else {
+                $q->orWhereIn('purpose', [self::PURPOSE_MOP, 'mop']);
+            }
+
+            if ($userId) {
+                $q->orWhere('created_by', $userId)
+                    ->orWhere('posted_by', $userId);
+            }
+        });
+    }
+
     public function scopeForApplicants($query)
     {
         return $query->posted()->where('purpose', self::PURPOSE_APPLICANTS);

@@ -54,6 +54,7 @@ class EventResource extends JsonResource
 
             'purpose' => $this->isMop() ? Event::PURPOSE_MOP : $this->purpose,
             'purpose_label' => $this->purposeLabel(),
+            'mop_roles' => $this->mop_roles ?? [],
             'payment_enabled' => $showPayment,
             'is_paid' => $showPayment,
             'payment_amount' => $showPayment && $this->payment_amount !== null ? (float) $this->payment_amount : null,

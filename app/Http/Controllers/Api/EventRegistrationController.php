@@ -24,7 +24,9 @@ class EventRegistrationController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::visible()
+        $role = Auth::user()?->role;
+
+        $query = Event::visibleToRole($role, Auth::id())
             ->with(['creator.profile'])
             ->withCount('reposts')
             ->withExists(['reposts as is_reposted' => function ($query) {
@@ -33,9 +35,9 @@ class EventRegistrationController extends Controller
             ->latest();
 
         if ($request->get('filter') === 'upcoming') {
-            $query->where('event_date', '>=', now());
+            $query->whereDate('event_date', '>=', now()->toDateString());
         } elseif ($request->get('filter') === 'past') {
-            $query->where('event_date', '<', now());
+            $query->whereDate('event_date', '<', now()->toDateString());
         }
 
         if ($request->filled('search')) {

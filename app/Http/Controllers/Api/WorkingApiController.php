@@ -207,7 +207,9 @@ class WorkingApiController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $query = Event::visible()
+        $role = Auth::user()?->role;
+
+        $query = Event::visibleToRole($role, Auth::id())
             ->with(['creator.profile'])
             ->withCount('reposts')
             ->withExists(['reposts as is_reposted' => function ($query) {
