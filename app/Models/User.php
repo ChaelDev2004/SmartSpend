@@ -291,7 +291,7 @@ class User extends Authenticatable
             'cbma_student' => 'student.dashboard',
             'sub_admin' => 'subadmin.franchise.dashboard',
             'secretary' => 'secretary.dashboard',
-            'super_admin' => 'dashboard',
+            'super_admin' => 'super-admin.dashboard',
             'admin' => 'admin.dashboard',
             default => 'guest.dashboard',
         };

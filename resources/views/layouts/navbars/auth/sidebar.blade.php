@@ -144,13 +144,19 @@
     <div class="sa-sidenav-menu items-center block w-auto overflow-auto h-sidenav grow basis-full dark-mode:text-gray-300">
       <ul class="flex flex-col pl-0 mb-0">
         <li class="mt-0.5 w-full">
+          @php
+            $saDashboardActive = request()->routeIs('super-admin.dashboard') || (auth()->user()?->role !== 'super_admin' && Request::is('dashboard'));
+            $saDashboardHref = auth()->user()?->role === 'super_admin'
+              ? route('super-admin.dashboard')
+              : url('dashboard');
+          @endphp
           <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
-                {{ (Request::is('dashboard') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400') }}"
-            href="{{ url('dashboard') }}">
+                {{ ($saDashboardActive ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400') }}"
+            href="{{ $saDashboardHref }}">
 
             <div
-              class="{{ (Request::is('dashboard') ? ' bg-gradient-fuchsia' : 'dark-mode:bg-gray-700') }} shadow-soft-2xl mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white bg-center stroke-0 text-center xl:p-2.5">
-              <x-icon-dashboard style="width:14px;height:14px;" class="{{ Request::is('dashboard') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" />
+              class="{{ ($saDashboardActive ? ' bg-gradient-fuchsia' : 'dark-mode:bg-gray-700') }} shadow-soft-2xl mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white bg-center stroke-0 text-center xl:p-2.5">
+              <x-icon-dashboard style="width:14px;height:14px;" class="{{ $saDashboardActive ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" />
             </div>
             <span
               class="{{ (Request::is('rtl') ? 'mr-1' : 'ml-1') }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Dashboard</span>
@@ -225,15 +231,6 @@
 
 @if(auth()->user()?->role === 'super_admin')
 <li class="mt-0.5 w-full">
-  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.events.create') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
-    href="{{ route('superadmin.events.create') }}">
-    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.events.create') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
-      <i class="fa-solid fa-calendar-plus text-sm {{ request()->routeIs('superadmin.events.create') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
-    </div>
-    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Create Event</span>
-  </a>
-</li>
-<li class="mt-0.5 w-full">
   <a
     class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
     {{ request()->routeIs('superadmin.events.post') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
@@ -267,21 +264,12 @@
   </a>
 </li>
 <li class="mt-0.5 w-full">
-  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.content.create') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
-    href="{{ route('superadmin.content.create') }}">
-    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.content.create') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
-      <i class="fa-solid fa-file-circle-plus text-sm {{ request()->routeIs('superadmin.content.create') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
-    </div>
-    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Create Content</span>
-  </a>
-</li>
-<li class="mt-0.5 w-full">
-  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors dark-mode:hover:bg-gray-800 dark-mode:text-gray-400"
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.content.*') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
     href="{{ route('superadmin.content.pending') }}">
-    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white shadow-soft-2xl dark-mode:bg-gray-700">
-      <i class="fa-solid fa-file-circle-check text-sm text-dark dark-mode:text-gray-300" aria-hidden="true"></i>
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.content.*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-file-circle-check text-sm {{ request()->routeIs('superadmin.content.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
     </div>
-    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Pending Content</span>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content</span>
   </a>
 </li>
 @endif

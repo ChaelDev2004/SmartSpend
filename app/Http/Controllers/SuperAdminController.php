@@ -270,7 +270,103 @@ class SuperAdminController extends Controller
 
     public function dashboard()
     {
-        return redirect()->route('dashboard');
+        $pendingContent = Content::where('status', 'pending')->count();
+        $approvedContent = Content::where('status', 'approved')->count();
+        $rejectedContent = Content::where('status', 'rejected')->count();
+        $suspendedContent = Content::where('status', 'suspended')->count();
+
+        $eventsToPost = Event::query()
+            ->whereNull('posted_at')
+            ->whereNull('cancelled_at')
+            ->where('status', '!=', 'rejected')
+            ->count();
+
+        $postedEvents = Event::query()
+            ->whereNotNull('posted_at')
+            ->whereNull('cancelled_at')
+            ->count();
+
+        $upcomingEvents = Event::query()
+            ->whereNotNull('posted_at')
+            ->whereNull('cancelled_at')
+            ->whereDate('event_date', '>=', now()->toDateString())
+            ->count();
+
+        $rejectedEvents = Event::where('status', 'rejected')->count();
+
+        $pendingApplyRequests = FranchiseApplyRequest::where('status', 'pending')->count();
+        $approvedApplyRequests = FranchiseApplyRequest::where('status', 'approved')->count();
+        $rejectedApplyRequests = FranchiseApplyRequest::where('status', 'rejected')->count();
+        $totalApplyRequests = FranchiseApplyRequest::count();
+
+        $pendingEventMembers = EventRegistration::where('status', EventRegistration::STATUS_PENDING)->count();
+        $approvedEventMembers = EventRegistration::where('status', EventRegistration::STATUS_APPROVED)->count();
+        $rejectedEventMembers = EventRegistration::where('status', EventRegistration::STATUS_REJECTED)->count();
+
+        $fromDate = now()->subDays(13)->startOfDay();
+        $toDate = now()->endOfDay();
+
+        $weeklyActivity = [];
+        for ($i = 0; $i < 14; $i++) {
+            $date = $fromDate->copy()->addDays($i);
+            $key = $date->format('Y-m-d');
+            $weeklyActivity[$key] = [
+                'label' => $date->format('M j'),
+                'content' => Content::whereDate('created_at', $key)->count(),
+                'events' => Event::whereDate('created_at', $key)->count(),
+                'applications' => FranchiseApplyRequest::whereDate('created_at', $key)->count(),
+            ];
+        }
+
+        $eventDistribution = Event::selectRaw('MONTH(event_date) as month, COUNT(*) as count')
+            ->whereYear('event_date', now()->year)
+            ->whereNotNull('event_date')
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get();
+
+        $recentPendingContent = Content::with('creator')
+            ->where('status', 'pending')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        $recentEventsToPost = Event::with('creator')
+            ->whereNull('posted_at')
+            ->whereNull('cancelled_at')
+            ->where('status', '!=', 'rejected')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        $recentApplyRequests = FranchiseApplyRequest::with(['user', 'event'])
+            ->where('status', 'pending')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        return view('superadmin.dashboard', compact(
+            'pendingContent',
+            'approvedContent',
+            'rejectedContent',
+            'suspendedContent',
+            'eventsToPost',
+            'postedEvents',
+            'upcomingEvents',
+            'rejectedEvents',
+            'pendingApplyRequests',
+            'approvedApplyRequests',
+            'rejectedApplyRequests',
+            'totalApplyRequests',
+            'pendingEventMembers',
+            'approvedEventMembers',
+            'rejectedEventMembers',
+            'weeklyActivity',
+            'eventDistribution',
+            'recentPendingContent',
+            'recentEventsToPost',
+            'recentApplyRequests'
+        ));
     }
 
     /**
@@ -717,6 +813,8 @@ class SuperAdminController extends Controller
 
     public function showUserProfile(User $user)
     {
+        $user->loadMissing('profile');
+
         $recentActivity = $this->getUserRecentActivity($user);
         $userStats = $this->getUserDetailedStats($user);
         $userNotifications = $user->notifications()
@@ -726,13 +824,50 @@ class SuperAdminController extends Controller
         $loginHistory = $this->getUserLoginHistory($user);
         $roleData = $this->getRoleSpecificData($user);
 
+        $memberPosts = collect();
+        $memberEvents = collect();
+        $memberApplyRequests = collect();
+        $memberRegistrations = collect();
+        $isMemberProfile = $user->isMemberAccount();
+
+        if ($isMemberProfile) {
+            $memberPosts = Content::query()
+                ->where('created_by', $user->id)
+                ->latest()
+                ->paginate(10, ['*'], 'posts_page')
+                ->withQueryString();
+
+            $memberEvents = Event::query()
+                ->where('created_by', $user->id)
+                ->latest()
+                ->take(20)
+                ->get();
+
+            $memberApplyRequests = FranchiseApplyRequest::with('event')
+                ->where('user_id', $user->id)
+                ->latest()
+                ->take(20)
+                ->get();
+
+            $memberRegistrations = EventRegistration::with('event')
+                ->where('user_id', $user->id)
+                ->latest()
+                ->take(20)
+                ->get();
+        }
+
         return view('superadmin.user-profile', compact(
             'user',
             'recentActivity',
             'userStats',
             'userNotifications',
             'loginHistory',
-            'roleData'
+            'roleData',
+            'isMemberProfile',
+            'memberPosts',
+            'memberEvents',
+            'memberApplyRequests',
+            'memberRegistrations'
         ));
     }
 
@@ -778,6 +913,16 @@ class SuperAdminController extends Controller
             case 'super_admin':
                 $stats['users_created'] = User::where('created_by', $user->id)->count();
                 break;
+            case 'guest':
+            case 'working':
+            case 'non_working':
+                $stats['total_posts'] = Content::where('created_by', $user->id)->count();
+                $stats['approved_posts'] = Content::where('created_by', $user->id)->where('status', 'approved')->count();
+                $stats['pending_posts'] = Content::where('created_by', $user->id)->where('status', 'pending')->count();
+                $stats['events_created'] = Event::where('created_by', $user->id)->count();
+                $stats['apply_requests'] = FranchiseApplyRequest::where('user_id', $user->id)->count();
+                $stats['event_registrations'] = EventRegistration::where('user_id', $user->id)->count();
+                break;
         }
 
         return $stats;
@@ -821,6 +966,17 @@ class SuperAdminController extends Controller
                     'employee_id' => $user->employee_id,
                     'department' => $user->department ?? 'Not specified',
                     'position' => $user->position ?? 'Not specified',
+                ];
+                break;
+
+            case 'guest':
+            case 'working':
+            case 'non_working':
+                $data = [
+                    'member_type' => $user->role_label,
+                    'posts' => Content::where('created_by', $user->id)->count(),
+                    'events_created' => Event::where('created_by', $user->id)->count(),
+                    'apply_requests' => FranchiseApplyRequest::where('user_id', $user->id)->count(),
                 ];
                 break;
         }
@@ -1961,7 +2117,7 @@ private function createMessageNotification($message, $receiver, $sender)
 
     public function createEvent()
     {
-        return view('superadmin.events.create');
+        return redirect()->route('superadmin.events.post');
     }
 
     public function storeEvent(Request $request)
@@ -1999,7 +2155,7 @@ private function createMessageNotification($message, $receiver, $sender)
 
     public function createContent()
     {
-        return view('superadmin.content.create');
+        return redirect()->route('superadmin.content.pending');
     }
 
     public function storeContent(Request $request)
@@ -2059,16 +2215,63 @@ private function createMessageNotification($message, $receiver, $sender)
             ->with('success', 'Content published. Guest, working, and non-working users can see it now.');
     }
 
-    public function eventsToPost()
+    public function eventsToPost(Request $request)
     {
-        $events = Event::with('creator')
-            ->whereNull('posted_at')
-            ->whereNull('cancelled_at')
-            ->where('status', '!=', 'rejected')
-            ->latest()
-            ->paginate(20);
+        $filter = $request->input('filter', 'all');
+        if (! in_array($filter, ['all', 'awaiting', 'posted'], true)) {
+            $filter = 'all';
+        }
 
-        return view('superadmin.events.post', compact('events'));
+        $query = Event::with(['creator', 'poster'])
+            ->whereNull('cancelled_at')
+            ->where('status', '!=', 'rejected');
+
+        if ($filter === 'awaiting') {
+            $query->whereNull('posted_at');
+        } elseif ($filter === 'posted') {
+            $query->whereNotNull('posted_at')->where('status', Event::STATUS_APPROVED);
+        } else {
+            $query->where(function ($q) {
+                $q->whereNull('posted_at')
+                    ->orWhere(function ($posted) {
+                        $posted->whereNotNull('posted_at')
+                            ->where('status', Event::STATUS_APPROVED);
+                    });
+            });
+        }
+
+        $events = $query
+            ->orderByRaw('CASE WHEN posted_at IS NULL THEN 0 ELSE 1 END')
+            ->orderByDesc('posted_at')
+            ->orderByDesc('created_at')
+            ->paginate(20)
+            ->withQueryString();
+
+        $counts = [
+            'all' => Event::query()
+                ->whereNull('cancelled_at')
+                ->where('status', '!=', 'rejected')
+                ->where(function ($q) {
+                    $q->whereNull('posted_at')
+                        ->orWhere(function ($posted) {
+                            $posted->whereNotNull('posted_at')
+                                ->where('status', Event::STATUS_APPROVED);
+                        });
+                })
+                ->count(),
+            'awaiting' => Event::query()
+                ->whereNull('posted_at')
+                ->whereNull('cancelled_at')
+                ->where('status', '!=', 'rejected')
+                ->count(),
+            'posted' => Event::query()
+                ->whereNotNull('posted_at')
+                ->whereNull('cancelled_at')
+                ->where('status', Event::STATUS_APPROVED)
+                ->count(),
+        ];
+
+        return view('superadmin.events.post', compact('events', 'filter', 'counts'));
     }
 
     public function postEvent(Request $request, Event $event)
@@ -2123,6 +2326,90 @@ private function createMessageNotification($message, $receiver, $sender)
         return redirect()
             ->route('superadmin.events.post')
             ->with('success', 'Event rejected. It stays hidden from guest, working, and non-working users.');
+    }
+
+    public function showEvent(Event $event)
+    {
+        $event->load(['creator', 'poster']);
+
+        return view('superadmin.events.show', compact('event'));
+    }
+
+    public function editEvent(Event $event)
+    {
+        return view('superadmin.events.edit', compact('event'));
+    }
+
+    public function updateEvent(Request $request, Event $event)
+    {
+        $rules = array_merge([
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'event_date' => 'required|date',
+            'location' => 'nullable|string|max:255',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'remove_image' => 'nullable|boolean',
+            'remove_payment_qr' => 'nullable|boolean',
+        ], $this->eventPurposeRules());
+
+        // Existing QR satisfies MOP requirement on edit.
+        if ($event->payment_qr_path && ! $request->boolean('remove_payment_qr')) {
+            $rules['payment_qr'] = 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048';
+        }
+
+        $validated = $request->validate($rules);
+
+        if (
+            in_array($validated['purpose'], [Event::PURPOSE_MOP, 'mop'], true)
+            && ! $request->hasFile('payment_qr')
+            && (! $event->payment_qr_path || $request->boolean('remove_payment_qr'))
+        ) {
+            return back()->withInput()->withErrors([
+                'payment_qr' => 'Please upload a payment QR image for MOP events.',
+            ]);
+        }
+
+        $payload = array_merge([
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'event_date' => $validated['event_date'],
+            'location' => $validated['location'] ?? null,
+        ], $this->mopPayload($request, $validated, $event));
+
+        if ($request->boolean('remove_image') && $event->image) {
+            Storage::disk('public')->delete($event->image);
+            $payload['image'] = null;
+        }
+
+        if ($request->hasFile('image')) {
+            if ($event->image) {
+                Storage::disk('public')->delete($event->image);
+            }
+            $payload['image'] = $request->file('image')->store('events', 'public');
+        }
+
+        $event->update($payload);
+
+        return redirect()
+            ->route('superadmin.events.show', $event)
+            ->with('success', 'Event updated successfully.');
+    }
+
+    public function deleteEvent(Event $event)
+    {
+        if ($event->image) {
+            Storage::disk('public')->delete($event->image);
+        }
+        if ($event->payment_qr_path) {
+            Storage::disk('public')->delete($event->payment_qr_path);
+        }
+
+        $title = $event->title;
+        $event->delete();
+
+        return redirect()
+            ->route('superadmin.events.post')
+            ->with('success', 'Event "' . $title . '" deleted.');
     }
 
     public function eventMembers()
@@ -2184,14 +2471,34 @@ private function createMessageNotification($message, $receiver, $sender)
         }
     }
 
-    public function pendingContent()
+    public function pendingContent(Request $request)
     {
-        $contents = Content::with('creator')
-            ->where('status', 'pending')
-            ->latest()
-            ->paginate(20);
+        $filter = $request->input('filter', 'all');
+        if (! in_array($filter, ['all', 'pending', 'approved', 'rejected', 'suspended'], true)) {
+            $filter = 'all';
+        }
 
-        return view('superadmin.content.pending', compact('contents'));
+        $query = Content::with('creator');
+
+        if ($filter !== 'all') {
+            $query->where('status', $filter);
+        }
+
+        $contents = $query
+            ->orderByRaw("CASE status WHEN 'pending' THEN 0 WHEN 'suspended' THEN 1 WHEN 'approved' THEN 2 ELSE 3 END")
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        $counts = [
+            'all' => Content::count(),
+            'pending' => Content::where('status', 'pending')->count(),
+            'approved' => Content::where('status', 'approved')->count(),
+            'rejected' => Content::where('status', 'rejected')->count(),
+            'suspended' => Content::where('status', 'suspended')->count(),
+        ];
+
+        return view('superadmin.content.pending', compact('contents', 'filter', 'counts'));
     }
 
     public function approveContent(Content $content)
@@ -2227,6 +2534,103 @@ private function createMessageNotification($message, $receiver, $sender)
         }
 
         return back()->with('success', 'Content rejected.');
+    }
+
+    public function showContent(Content $content)
+    {
+        $content->load('creator');
+
+        return view('superadmin.content.show', compact('content'));
+    }
+
+    public function editContent(Content $content)
+    {
+        return view('superadmin.content.edit', compact('content'));
+    }
+
+    public function updateContent(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'body' => 'required|string',
+            'type' => 'required|in:text,image,video,pdf',
+            'category' => 'nullable|string|max:255',
+            'file' => 'nullable|file|max:10240',
+            'video_url' => 'nullable|url',
+            'status' => 'required|in:pending,approved,rejected,suspended',
+            'remove_file' => 'nullable|boolean',
+        ]);
+
+        $willHaveFile = $request->hasFile('file')
+            || ($content->file_path && ! $request->boolean('remove_file'));
+
+        if ($validated['type'] === 'video' && ! $willHaveFile && empty($validated['video_url'])) {
+            return back()->withInput()->withErrors([
+                'video_url' => 'Add a video URL or upload a video file.',
+            ]);
+        }
+
+        $payload = [
+            'title' => $validated['title'],
+            'body' => $validated['body'],
+            'type' => $validated['type'],
+            'category' => $validated['category'] ?? 'general',
+            'status' => $validated['status'],
+            'video_url' => $validated['type'] === 'video' ? ($validated['video_url'] ?? null) : null,
+        ];
+
+        if ($request->boolean('remove_file') && $content->file_path) {
+            Storage::disk('public')->delete($content->file_path);
+            $payload['file_path'] = null;
+            $payload['file_type'] = null;
+        }
+
+        if ($request->hasFile('file')) {
+            if ($content->file_path) {
+                Storage::disk('public')->delete($content->file_path);
+            }
+            $file = $request->file('file');
+            $payload['file_path'] = $validated['type'] === 'video'
+                ? $file->store('contents/videos', 'public')
+                : $file->store('contents', 'public');
+            $payload['file_type'] = $file->getClientOriginalExtension();
+        }
+
+        if ($validated['status'] === 'approved' && $content->status !== 'approved') {
+            $payload['approved_by'] = Auth::id();
+            $payload['approved_at'] = now();
+            $payload['rejected_by'] = null;
+            $payload['rejected_at'] = null;
+            $payload['rejection_reason'] = null;
+            $payload['suspended_at'] = null;
+            $payload['suspended_by'] = null;
+            $payload['suspension_reason'] = null;
+        }
+
+        if ($validated['status'] === 'rejected' && $content->status !== 'rejected') {
+            $payload['rejected_by'] = Auth::id();
+            $payload['rejected_at'] = now();
+        }
+
+        $content->update($payload);
+
+        return redirect()
+            ->route('superadmin.content.show', $content)
+            ->with('success', 'Content updated successfully.');
+    }
+
+    public function deleteContent(Content $content)
+    {
+        if ($content->file_path) {
+            Storage::disk('public')->delete($content->file_path);
+        }
+
+        $title = $content->title;
+        $content->delete();
+
+        return redirect()
+            ->route('superadmin.content.pending')
+            ->with('success', 'Content "' . $title . '" deleted.');
     }
 
     public function applyRequests()
@@ -2272,14 +2676,20 @@ private function createMessageNotification($message, $receiver, $sender)
         ];
     }
 
-    private function mopPayload(Request $request, array $validated): array
+    private function mopPayload(Request $request, array $validated, ?Event $event = null): array
     {
         $purpose = $validated['purpose'] ?? null;
         if (! in_array($purpose, [Event::PURPOSE_MOP, 'mop'], true)) {
+            if ($event?->payment_qr_path) {
+                Storage::disk('public')->delete($event->payment_qr_path);
+            }
+
             return [
                 'purpose' => Event::PURPOSE_APPLICANTS,
                 'payment_enabled' => false,
                 'payment_amount' => null,
+                'paid_slots' => null,
+                'payment_method' => null,
                 'payment_account_name' => null,
                 'payment_account_number' => null,
                 'payment_qr_path' => null,
@@ -2287,16 +2697,30 @@ private function createMessageNotification($message, $receiver, $sender)
             ];
         }
 
+        $qrPath = $event?->payment_qr_path;
+
+        if ($request->boolean('remove_payment_qr') && $qrPath) {
+            Storage::disk('public')->delete($qrPath);
+            $qrPath = null;
+        }
+
+        if ($request->hasFile('payment_qr')) {
+            if ($qrPath) {
+                Storage::disk('public')->delete($qrPath);
+            }
+            $qrPath = $request->file('payment_qr')->store('events/payment_qr', 'public');
+        }
+
         return [
             'purpose' => Event::PURPOSE_MOP,
             'payment_enabled' => true,
             'payment_amount' => $validated['payment_amount'],
-            'paid_slots' => $validated['paid_slots'] ?? 50,
+            'paid_slots' => $validated['paid_slots'] ?? ($event->paid_slots ?? 50),
             'payment_method' => $validated['payment_method'],
             'payment_account_name' => $validated['payment_account_name'],
             'payment_account_number' => $validated['payment_account_number'],
-            'payment_qr_path' => $request->file('payment_qr')->store('events/payment_qr', 'public'),
-            'mop_roles' => array_values($validated['mop_roles']),
+            'payment_qr_path' => $qrPath,
+            'mop_roles' => array_values($validated['mop_roles'] ?? []),
         ];
     }
 }

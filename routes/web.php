@@ -107,7 +107,13 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', 'role:super_admin,admin'])->group(function () {
 
-    Route::get('/dashboard', Dashboard::class)->name('dashboard');
+    Route::get('/dashboard', function () {
+        if (auth()->user()?->role === 'super_admin') {
+            return redirect()->route('super-admin.dashboard');
+        }
+
+        return redirect()->route('admin.dashboard');
+    })->name('dashboard');
     Route::get('/billing', Billing::class)->name('billing');
     Route::get('/profile', [SuperAdminController::class, 'myProfile'])->name('profile');
     Route::put('/profile', [SuperAdminController::class, 'updateMyProfile'])->name('profile.update');
@@ -234,18 +240,26 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(fun
     Route::get('/events/create', [SuperAdminController::class, 'createEvent'])->name('superadmin.events.create');
     Route::post('/events', [SuperAdminController::class, 'storeEvent'])->name('superadmin.events.store');
     Route::get('/events/post', [SuperAdminController::class, 'eventsToPost'])->name('superadmin.events.post');
+    Route::get('/events/members', [SuperAdminController::class, 'eventMembers'])->name('superadmin.events.members');
     Route::post('/events/{event}/post', [SuperAdminController::class, 'postEvent'])->name('superadmin.events.post.store');
     Route::post('/events/{event}/reject', [SuperAdminController::class, 'rejectEvent'])->name('superadmin.events.reject');
-    Route::get('/events/members', [SuperAdminController::class, 'eventMembers'])->name('superadmin.events.members');
     Route::get('/events/{event}/members', [SuperAdminController::class, 'eventMemberShow'])->name('superadmin.events.members.show');
     Route::post('/events/{event}/members/{registration}/approve', [SuperAdminController::class, 'approveEventMember'])->name('superadmin.events.members.approve');
     Route::post('/events/{event}/members/{registration}/reject', [SuperAdminController::class, 'rejectEventMember'])->name('superadmin.events.members.reject');
     Route::post('/events/{event}/members/{registration}/remove', [SuperAdminController::class, 'removeEventMember'])->name('superadmin.events.members.remove');
+    Route::get('/events/{event}', [SuperAdminController::class, 'showEvent'])->name('superadmin.events.show');
+    Route::get('/events/{event}/edit', [SuperAdminController::class, 'editEvent'])->name('superadmin.events.edit');
+    Route::put('/events/{event}', [SuperAdminController::class, 'updateEvent'])->name('superadmin.events.update');
+    Route::delete('/events/{event}', [SuperAdminController::class, 'deleteEvent'])->name('superadmin.events.destroy');
     Route::get('/content/create', [SuperAdminController::class, 'createContent'])->name('superadmin.content.create');
     Route::post('/content', [SuperAdminController::class, 'storeContent'])->name('superadmin.content.store');
     Route::get('/content/pending', [SuperAdminController::class, 'pendingContent'])->name('superadmin.content.pending');
     Route::post('/content/{content}/approve', [SuperAdminController::class, 'approveContent'])->name('superadmin.content.approve');
     Route::post('/content/{content}/reject', [SuperAdminController::class, 'rejectContent'])->name('superadmin.content.reject');
+    Route::get('/content/{content}', [SuperAdminController::class, 'showContent'])->name('superadmin.content.show');
+    Route::get('/content/{content}/edit', [SuperAdminController::class, 'editContent'])->name('superadmin.content.edit');
+    Route::put('/content/{content}', [SuperAdminController::class, 'updateContent'])->name('superadmin.content.update');
+    Route::delete('/content/{content}', [SuperAdminController::class, 'deleteContent'])->name('superadmin.content.destroy');
     Route::get('/franchise/requests', [SuperAdminController::class, 'applyRequests'])->name('superadmin.franchise.requests');
     Route::post('/franchise/requests/{applyRequest}', [SuperAdminController::class, 'updateApplyRequest'])->name('superadmin.franchise.requests.update');
 });

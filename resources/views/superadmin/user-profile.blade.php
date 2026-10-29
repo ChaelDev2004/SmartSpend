@@ -8,9 +8,15 @@
         'instructor_admin' => ['bg' => '#E6F1FB', 'color' => '#185FA5'],
         'cbma_student'     => ['bg' => '#E1F5EE', 'color' => '#0F6E56'],
         'guest'            => ['bg' => '#F1EFE8', 'color' => '#5F5E5A'],
+        'working'          => ['bg' => '#E6F1FB', 'color' => '#185FA5'],
+        'non_working'      => ['bg' => '#EEEDFE', 'color' => '#3C3489'],
     ];
     $rs       = $roleStyles[$user->role] ?? ['bg' => '#F1EFE8', 'color' => '#5F5E5A'];
     $initials = strtoupper(substr($user->name, 0, 2));
+    $profilePhone = $user->phone ?? $user->profile?->phone;
+    $profileAddress = $user->address ?? $user->profile?->address;
+    $profileBio = $user->bio ?? $user->profile?->bio;
+    $isMemberProfile = $isMemberProfile ?? $user->isMemberAccount();
 
     $iconBgs = [
         'primary'   => '#E6F1FB',
@@ -109,6 +115,24 @@
 .ps-tl-msg { font-size: 12px; color: #5f5e5a; margin-top: 2px; line-height: 1.5; }
 .ps-tl-time { font-size: 11px; color: #888780; margin-top: 4px; font-family: 'DM Mono', monospace; }
 .ps-empty { text-align: center; padding: 2.5rem 1rem; color: #888780; font-size: 13px; }
+.ps-post { padding: 14px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06); }
+.ps-post:last-child { border-bottom: none; }
+.ps-post-title { font-size: 14px; font-weight: 600; color: #1a1a1a; margin-bottom: 4px; }
+.ps-post-meta { font-size: 12px; color: #888780; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.ps-post-body { font-size: 13px; color: #5f5e5a; line-height: 1.5; }
+.ps-status { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+.ps-status.approved, .ps-status.posted { background: #E1F5EE; color: #0F6E56; }
+.ps-status.pending { background: #FAEEDA; color: #854F0B; }
+.ps-status.rejected, .ps-status.suspended { background: #FCEBEB; color: #A32D2D; }
+.ps-list-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06); }
+.ps-list-row:last-child { border-bottom: none; }
+.ps-list-title { font-size: 13px; font-weight: 500; color: #1a1a1a; }
+.ps-list-sub { font-size: 12px; color: #888780; margin-top: 2px; }
+.ps-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem; }
+.ps-tab { padding: 6px 12px; border-radius: 999px; border: 0.5px solid #d0cfc8; background: #fff; color: #5f5e5a; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; }
+.ps-tab.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.ps-panel { display: none; }
+.ps-panel.active { display: block; }
 
 /* Modal */
 .ps-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
@@ -218,26 +242,45 @@
                     <span class="ps-card-header-title">Statistics</span>
                 </div>
                 <div class="ps-stats">
-                    <div class="ps-stat">
-                        <div class="ps-stat-val" style="color:#185FA5;">{{ $userStats['total_notifications'] }}</div>
-                        <div class="ps-stat-lbl">Notifications</div>
-                    </div>
-                    <div class="ps-stat">
-                        <div class="ps-stat-val" style="color:#BA7517;">{{ $userStats['unread_notifications'] }}</div>
-                        <div class="ps-stat-lbl">Unread</div>
-                    </div>
-                    <div class="ps-stat">
-                        <div class="ps-stat-val" style="color:#0F6E56;">{{ $userStats['account_age'] }}</div>
-                        <div class="ps-stat-lbl">Account age</div>
-                    </div>
-                    <div class="ps-stat">
-                        @if($user->is_active)
-                            <div class="ps-stat-val" style="color:#1D9E75;font-size:14px;padding-top:5px;">Active</div>
-                        @else
-                            <div class="ps-stat-val" style="color:#E24B4A;font-size:14px;padding-top:5px;">Inactive</div>
-                        @endif
-                        <div class="ps-stat-lbl">Status</div>
-                    </div>
+                    @if($isMemberProfile)
+                        <div class="ps-stat">
+                            <div class="ps-stat-val" style="color:#185FA5;">{{ $userStats['total_posts'] ?? 0 }}</div>
+                            <div class="ps-stat-lbl">Posts</div>
+                        </div>
+                        <div class="ps-stat">
+                            <div class="ps-stat-val" style="color:#0F6E56;">{{ $userStats['approved_posts'] ?? 0 }}</div>
+                            <div class="ps-stat-lbl">Approved</div>
+                        </div>
+                        <div class="ps-stat">
+                            <div class="ps-stat-val" style="color:#BA7517;">{{ $userStats['apply_requests'] ?? 0 }}</div>
+                            <div class="ps-stat-lbl">Applications</div>
+                        </div>
+                        <div class="ps-stat">
+                            <div class="ps-stat-val" style="color:#3C3489;">{{ $userStats['event_registrations'] ?? 0 }}</div>
+                            <div class="ps-stat-lbl">Registrations</div>
+                        </div>
+                    @else
+                        <div class="ps-stat">
+                            <div class="ps-stat-val" style="color:#185FA5;">{{ $userStats['total_notifications'] }}</div>
+                            <div class="ps-stat-lbl">Notifications</div>
+                        </div>
+                        <div class="ps-stat">
+                            <div class="ps-stat-val" style="color:#BA7517;">{{ $userStats['unread_notifications'] }}</div>
+                            <div class="ps-stat-lbl">Unread</div>
+                        </div>
+                        <div class="ps-stat">
+                            <div class="ps-stat-val" style="color:#0F6E56;">{{ $userStats['account_age'] }}</div>
+                            <div class="ps-stat-lbl">Account age</div>
+                        </div>
+                        <div class="ps-stat">
+                            @if($user->is_active)
+                                <div class="ps-stat-val" style="color:#1D9E75;font-size:14px;padding-top:5px;">Active</div>
+                            @else
+                                <div class="ps-stat-val" style="color:#E24B4A;font-size:14px;padding-top:5px;">Inactive</div>
+                            @endif
+                            <div class="ps-stat-lbl">Status</div>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -259,7 +302,7 @@
                         </div>
                         <div>
                             <div class="ps-info-lbl">Phone</div>
-                            <div class="ps-info-val {{ !$user->phone ? 'muted' : '' }}">{{ $user->phone ?? 'Not provided' }}</div>
+                            <div class="ps-info-val {{ !$profilePhone ? 'muted' : '' }}">{{ $profilePhone ?? 'Not provided' }}</div>
                         </div>
                         <div>
                             <div class="ps-info-lbl">Date of birth</div>
@@ -269,11 +312,11 @@
                         </div>
                         <div>
                             <div class="ps-info-lbl">Address</div>
-                            <div class="ps-info-val {{ !$user->address ? 'muted' : '' }}">{{ $user->address ?? 'Not provided' }}</div>
+                            <div class="ps-info-val {{ !$profileAddress ? 'muted' : '' }}">{{ $profileAddress ?? 'Not provided' }}</div>
                         </div>
                         <div style="grid-column: 1 / -1;">
                             <div class="ps-info-lbl">Bio</div>
-                            <div class="ps-info-val {{ !$user->bio ? 'muted' : '' }}">{{ $user->bio ?? 'Not provided' }}</div>
+                            <div class="ps-info-val {{ !$profileBio ? 'muted' : '' }}">{{ $profileBio ?? 'Not provided' }}</div>
                         </div>
                     </div>
 
@@ -302,11 +345,100 @@
                 </div>
             </div>
 
+            @if($isMemberProfile)
+                <div class="ps-card">
+                    <div class="ps-card-header">
+                        <span class="ps-card-header-title">Member activity</span>
+                    </div>
+                    <div class="ps-card-body">
+                        <div class="ps-tabs" role="tablist">
+                            <button type="button" class="ps-tab active" data-panel="posts">Posts ({{ $memberPosts->total() }})</button>
+                            <button type="button" class="ps-tab" data-panel="events">Events ({{ $memberEvents->count() }})</button>
+                            <button type="button" class="ps-tab" data-panel="applications">Applications ({{ $memberApplyRequests->count() }})</button>
+                            <button type="button" class="ps-tab" data-panel="registrations">Registrations ({{ $memberRegistrations->count() }})</button>
+                        </div>
+
+                        <div class="ps-panel active" id="ps-panel-posts">
+                            @forelse($memberPosts as $post)
+                                <div class="ps-post">
+                                    <div class="ps-post-title">{{ $post->title }}</div>
+                                    <div class="ps-post-meta">
+                                        <span class="ps-status {{ $post->status }}">{{ ucfirst($post->status) }}</span>
+                                        <span>{{ ucfirst($post->type) }}</span>
+                                        <span>{{ $post->created_at->format('M d, Y g:i A') }}</span>
+                                    </div>
+                                    <div class="ps-post-body">{{ \Illuminate\Support\Str::limit(strip_tags($post->body), 180) }}</div>
+                                    @if($post->file_path)
+                                        <div class="ps-post-meta" style="margin-top:6px;">
+                                            <a href="{{ asset('storage/' . ltrim($post->file_path, '/')) }}" target="_blank" rel="noopener">View attachment</a>
+                                        </div>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="ps-empty">No posts yet.</div>
+                            @endforelse
+                            @if($memberPosts->hasPages())
+                                <div style="padding-top:12px;">{{ $memberPosts->links() }}</div>
+                            @endif
+                        </div>
+
+                        <div class="ps-panel" id="ps-panel-events">
+                            @forelse($memberEvents as $event)
+                                <div class="ps-list-row">
+                                    <div>
+                                        <div class="ps-list-title">{{ $event->title }}</div>
+                                        <div class="ps-list-sub">
+                                            {{ optional($event->event_date)->format('M d, Y') ?? 'No date' }}
+                                            @if($event->location) · {{ $event->location }} @endif
+                                        </div>
+                                    </div>
+                                    <span class="ps-status {{ $event->posted_at ? 'posted' : $event->status }}">
+                                        {{ $event->posted_at ? 'Posted' : ucfirst($event->status) }}
+                                    </span>
+                                </div>
+                            @empty
+                                <div class="ps-empty">No events created.</div>
+                            @endforelse
+                        </div>
+
+                        <div class="ps-panel" id="ps-panel-applications">
+                            @forelse($memberApplyRequests as $applyRequest)
+                                <div class="ps-list-row">
+                                    <div>
+                                        <div class="ps-list-title">{{ $applyRequest->event->title ?? 'Franchise apply request' }}</div>
+                                        <div class="ps-list-sub">{{ $applyRequest->created_at->format('M d, Y g:i A') }}</div>
+                                    </div>
+                                    <span class="ps-status {{ $applyRequest->status }}">{{ ucfirst($applyRequest->status) }}</span>
+                                </div>
+                            @empty
+                                <div class="ps-empty">No apply requests.</div>
+                            @endforelse
+                        </div>
+
+                        <div class="ps-panel" id="ps-panel-registrations">
+                            @forelse($memberRegistrations as $registration)
+                                <div class="ps-list-row">
+                                    <div>
+                                        <div class="ps-list-title">{{ $registration->event->title ?? 'Event registration' }}</div>
+                                        <div class="ps-list-sub">
+                                            {{ $registration->created_at->format('M d, Y g:i A') }}
+                                            @if($registration->ticket_code) · Ticket {{ $registration->ticket_code }} @endif
+                                        </div>
+                                    </div>
+                                    <span class="ps-status {{ $registration->status }}">{{ ucfirst($registration->status) }}</span>
+                                </div>
+                            @empty
+                                <div class="ps-empty">No event registrations.</div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             {{-- Recent activity --}}
             <div class="ps-card">
                 <div class="ps-card-header">
                     <span class="ps-card-header-title">Recent activity</span>
-                    <a href="#" class="ps-btn ps-btn-sm">View all</a>
                 </div>
                 <div class="ps-card-body" style="padding: 0 1.25rem;">
                     @if($recentActivity->count() > 0)
@@ -363,6 +495,17 @@
 <script>
 document.getElementById('psPasswordModal').addEventListener('click', function(e) {
     if (e.target === this) this.classList.remove('open');
+});
+
+document.querySelectorAll('.ps-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+        const panel = tab.dataset.panel;
+        document.querySelectorAll('.ps-tab').forEach((el) => el.classList.remove('active'));
+        document.querySelectorAll('.ps-panel').forEach((el) => el.classList.remove('active'));
+        tab.classList.add('active');
+        const target = document.getElementById('ps-panel-' + panel);
+        if (target) target.classList.add('active');
+    });
 });
 </script>
 
