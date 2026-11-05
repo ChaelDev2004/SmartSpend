@@ -335,16 +335,27 @@
                         <span class="ep-card-header-title">Quick actions</span>
                     </div>
                     <div class="ep-card-body">
-                        <a href="{{ route('superadmin.user.send-reset', $user) }}"
-                           class="ep-quick-action"
-                           onclick="return confirm('Send new password to {{ $user->email }}?')">
-                            <div class="ep-qa-icon" style="background:#E6F1FB;">🔑</div>
+                        <a href="{{ route('superadmin.user.change-password', $user) }}" class="ep-quick-action">
+                            <div class="ep-qa-icon" style="background:#E1F5EE;">🔐</div>
                             <div>
-                                <div class="ep-qa-label">Reset password</div>
-                                <div class="ep-qa-sub">Send credentials via email</div>
+                                <div class="ep-qa-label">Set new password</div>
+                                <div class="ep-qa-sub">Choose a password for this user</div>
                             </div>
                             <span class="ep-qa-arrow">›</span>
                         </a>
+
+                        <form action="{{ route('superadmin.user.send-reset', $user) }}" method="POST"
+                              onsubmit="return confirm('Send a generated password to {{ $user->email }}?');">
+                            @csrf
+                            <button type="submit" class="ep-quick-action" style="width:100%;">
+                                <div class="ep-qa-icon" style="background:#E6F1FB;">🔑</div>
+                                <div>
+                                    <div class="ep-qa-label">Email new password</div>
+                                    <div class="ep-qa-sub">Generate and send credentials</div>
+                                </div>
+                                <span class="ep-qa-arrow">›</span>
+                            </button>
+                        </form>
 
                         <form action="{{ route('superadmin.user.toggle-status', $user) }}" method="POST">
                             @csrf

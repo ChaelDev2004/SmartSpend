@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,199 +10,358 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/secretary-shell.css') }}">
     <script>
         (function () {
             var dark = localStorage.getItem('darkMode') === 'enabled'
                 || localStorage.getItem('ss_theme') === 'dark';
             if (dark) document.documentElement.classList.add('dark-mode');
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+            if (localStorage.getItem('sec_sidebar') === 'collapsed') {
+                document.documentElement.classList.add('sec-sidebar-collapsed');
+            }
         })();
     </script>
-    <style>
-        :root {
-            --ink: #102018;
-            --muted: #5d6f68;
-            --line: #d7e4df;
-            --bg: #eef3f2;
-            --surface: #ffffff;
-            --accent: #0e7c6b;
-            --accent-2: #0b5f52;
-            --accent-soft: rgba(14, 124, 107, 0.12);
-            --danger: #b42318;
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            min-height: 100vh;
-            font-family: Manrope, sans-serif;
-            color: var(--ink);
-            background: var(--bg);
-        }
-        a { color: inherit; }
-        .shell { display: flex; min-height: 100vh; }
-        .side {
-            width: 248px;
-            flex: 0 0 248px;
-            background: #102018;
-            color: #e7f3ef;
-            display: flex;
-            flex-direction: column;
-            padding: 1.25rem 0.9rem;
-        }
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 0.35rem 0.55rem 1.2rem;
-        }
-        .brand-mark {
-            width: 38px;
-            height: 38px;
-            border-radius: 12px;
-            display: grid;
-            place-items: center;
-            background: var(--accent);
-        }
-        .brand strong { display: block; font-size: 0.95rem; }
-        .brand span { color: #9fb4ac; font-size: 0.75rem; }
-        .side nav { display: flex; flex-direction: column; gap: 0.25rem; }
-        .side a {
-            display: flex;
-            align-items: center;
-            gap: 0.7rem;
-            text-decoration: none;
-            color: #d5e6e0;
-            border-radius: 12px;
-            padding: 0.72rem 0.8rem;
-            font-weight: 600;
-            font-size: 0.92rem;
-        }
-        .side a:hover, .side a.active { background: rgba(255,255,255,0.08); color: #fff; }
-        .side a.active { outline: 1px solid rgba(255,255,255,0.08); }
-        .side-foot { margin-top: auto; padding-top: 1rem; }
-        .logout-btn {
-            width: 100%;
-            border: 0;
-            background: transparent;
-            color: #f3c7c3;
-            font: inherit;
-            font-weight: 700;
-            text-align: left;
-            display: flex;
-            align-items: center;
-            gap: 0.7rem;
-            padding: 0.72rem 0.8rem;
-            border-radius: 12px;
-            cursor: pointer;
-        }
-        .logout-btn:hover { background: rgba(180, 35, 24, 0.25); }
-        .main { flex: 1; min-width: 0; }
-        .top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 1rem;
-            padding: 1rem 1.5rem;
-            background: var(--surface);
-            border-bottom: 1px solid var(--line);
-        }
-        .top p { margin: 0; color: var(--muted); font-size: 0.85rem; }
-        .top strong { display: block; }
-        .content { padding: 1.5rem; }
-        .menu-btn {
-            display: none;
-            border: 1px solid var(--line);
-            background: #fff;
-            border-radius: 10px;
-            width: 40px;
-            height: 40px;
-            cursor: pointer;
-        }
-        @media (max-width: 860px) {
-            .shell { display: block; }
-            .side {
-                display: none;
-                width: auto;
-                position: sticky;
-                top: 0;
-                z-index: 20;
-            }
-            .side.open { display: flex; }
-            .side nav { flex-direction: row; flex-wrap: wrap; }
-            .menu-btn { display: inline-grid; place-items: center; }
-            .content { padding: 1rem; }
-        }
-    </style>
     @stack('styles')
 </head>
-<body>
-<div class="shell">
-    <aside class="side" id="secretary-nav">
-        <div class="brand">
-            <div class="brand-mark" aria-hidden="true"><i class="fas fa-clipboard-check"></i></div>
-            <div>
+<body class="sec-body">
+@php
+    $user = auth()->user();
+    $initials = collect(preg_split('/\s+/', trim($user->name ?? 'S')))
+        ->filter()
+        ->take(2)
+        ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
+        ->implode('');
+    $secUnreadCount = $user?->unreadNotificationsCount() ?? 0;
+@endphp
+<div class="sec-shell{{ request()->cookie('sec_sidebar') === 'collapsed' ? '' : '' }}" id="sec-shell">
+    <aside class="sec-side" id="secretary-nav" aria-label="Secretary navigation">
+        <div class="sec-brand">
+            <div class="sec-brand-mark" aria-hidden="true"><i class="fas fa-clipboard-check"></i></div>
+            <div class="sec-brand-copy">
                 <strong>Secretary</strong>
-                <span>Instructors and attendance</span>
+                <span>Operations desk</span>
             </div>
         </div>
-        <nav aria-label="Secretary">
-            <a href="{{ route('secretary.dashboard') }}" class="{{ request()->routeIs('secretary.dashboard') ? 'active' : '' }}">
-                <i class="fas fa-table-list" aria-hidden="true"></i> Today
+
+        <nav class="sec-nav">
+            <div class="sec-nav-label">Overview</div>
+            <a href="{{ route('secretary.dashboard') }}" class="{{ request()->routeIs('secretary.dashboard') ? 'active' : '' }}" title="Today">
+                <i class="fas fa-gauge-high" aria-hidden="true"></i>
+                <span class="sec-nav-text">Dashboard</span>
             </a>
-            <a href="{{ route('secretary.instructors.index') }}" class="{{ request()->routeIs('secretary.instructors.*') ? 'active' : '' }}">
-                <i class="fas fa-chalkboard-user" aria-hidden="true"></i> Instructors
+            <a href="{{ route('secretary.instructors.index') }}" class="{{ request()->routeIs('secretary.instructors.*') ? 'active' : '' }}" title="Instructors">
+                <i class="fas fa-chalkboard-user" aria-hidden="true"></i>
+                <span class="sec-nav-text">Instructors</span>
             </a>
-            <a href="{{ route('secretary.report') }}" class="{{ request()->routeIs('secretary.report') ? 'active' : '' }}">
-                <i class="fas fa-chart-column" aria-hidden="true"></i> Report
+
+            <div class="sec-nav-label">Attendance</div>
+            <a href="{{ route('attendance.scanner') }}" class="{{ request()->routeIs('attendance.scanner') ? 'active' : '' }}" title="Scanner">
+                <i class="fas fa-qrcode" aria-hidden="true"></i>
+                <span class="sec-nav-text">Scanner</span>
             </a>
-            <a href="{{ route('attendance.scanner') }}" class="{{ request()->routeIs('attendance.scanner') ? 'active' : '' }}">
-                <i class="fas fa-qrcode" aria-hidden="true"></i> Scanner
+            <a href="{{ route('secretary.attendance.logs') }}" class="{{ request()->routeIs('secretary.attendance.logs') ? 'active' : '' }}" title="Logs">
+                <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+                <span class="sec-nav-text">Logs</span>
             </a>
-            <a href="{{ route('secretary.attendance.logs') }}" class="{{ request()->routeIs('secretary.attendance.logs') ? 'active' : '' }}">
-                <i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Logs
+            <a href="{{ route('secretary.report') }}" class="{{ request()->routeIs('secretary.report*') ? 'active' : '' }}" title="Attendance report">
+                <i class="fas fa-chart-column" aria-hidden="true"></i>
+                <span class="sec-nav-text">Attendance report</span>
             </a>
-            <a href="{{ route('staff.expenses.index') }}" class="{{ request()->routeIs('staff.expenses.*') ? 'active' : '' }}">
-                <i class="fas fa-wallet" aria-hidden="true"></i> Expenses
+
+            <div class="sec-nav-label">Files</div>
+            <a href="{{ route('secretary.file-reports.index') }}" class="{{ request()->routeIs('secretary.file-reports.*') ? 'active' : '' }}" title="File reports">
+                <i class="fas fa-file-import" aria-hidden="true"></i>
+                <span class="sec-nav-text">File reports</span>
             </a>
-            <a href="{{ route('account.profile') }}" class="{{ request()->routeIs('account.profile') ? 'active' : '' }}">
-                <i class="fas fa-user" aria-hidden="true"></i> Profile
+            <a href="{{ route('secretary.documents.index') }}" class="{{ request()->routeIs('secretary.documents.*') ? 'active' : '' }}" title="Documents">
+                <i class="fas fa-folder-open" aria-hidden="true"></i>
+                <span class="sec-nav-text">Documents</span>
+            </a>
+
+            <div class="sec-nav-label">Account</div>
+            <a href="{{ route('secretary.notifications.index') }}" class="{{ request()->routeIs('secretary.notifications.*') ? 'active' : '' }}" title="Notifications">
+                <i class="fas fa-bell" aria-hidden="true"></i>
+                <span class="sec-nav-text">Notifications</span>
+            </a>
+            <a href="{{ route('staff.expenses.index') }}" class="{{ request()->routeIs('staff.expenses.*') ? 'active' : '' }}" title="Expenses">
+                <i class="fas fa-wallet" aria-hidden="true"></i>
+                <span class="sec-nav-text">Expenses</span>
             </a>
         </nav>
-        <div class="side-foot">
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="logout-btn">
-                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i> Log out
-                </button>
-            </form>
-        </div>
     </aside>
-    <div class="main">
-        <header class="top">
-            <button type="button" class="menu-btn" id="secretary-menu" aria-controls="secretary-nav" aria-expanded="false" aria-label="Open menu">
-                <i class="fas fa-bars" aria-hidden="true"></i>
-            </button>
-            <div>
-                <strong>@yield('heading', 'Instructor attendance')</strong>
-                <p>@yield('subheading', auth()->user()->name)</p>
+
+    <div class="sec-overlay" id="sec-overlay" hidden></div>
+
+    <div class="sec-main">
+        <header class="sec-top">
+            <div class="sec-top-left">
+                <button type="button" class="sec-icon-btn" id="sec-collapse" aria-controls="secretary-nav" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+                    <i class="fas fa-bars-staggered" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="sec-icon-btn" id="sec-mobile-menu" aria-controls="secretary-nav" aria-expanded="false" aria-label="Open menu" title="Menu" style="display:none;">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
+                </button>
+                <div class="sec-heading-wrap">
+                    <strong>@yield('heading', 'Staff attendance')</strong>
+                    <p>@yield('subheading', $user->name)</p>
+                </div>
             </div>
-            <div style="margin-left:auto;display:flex;align-items:center;">
+
+            <div class="sec-top-right">
+                <div class="sec-notif" id="secNotif">
+                    <button type="button" class="sec-icon-btn sec-notif-btn" id="secNotifBtn" aria-haspopup="true" aria-expanded="false" aria-controls="secNotifMenu" title="Notifications">
+                        <i class="fas fa-bell" aria-hidden="true"></i>
+                        <span class="sec-notif-badge" id="secNotifBadge" @if($secUnreadCount < 1) hidden @endif>{{ $secUnreadCount > 99 ? '99+' : $secUnreadCount }}</span>
+                    </button>
+                    <div class="sec-notif-menu" id="secNotifMenu" role="menu" hidden>
+                        <div class="sec-notif-head">
+                            <strong>Notifications</strong>
+                            <div class="sec-notif-head-actions">
+                                <button type="button" class="sec-notif-link" id="secNotifMarkAll">Mark all read</button>
+                                <a class="sec-notif-link" href="{{ route('secretary.notifications.index') }}">View all</a>
+                            </div>
+                        </div>
+                        <div class="sec-notif-list" id="secNotifList">
+                            <p class="sec-notif-empty">Loading…</p>
+                        </div>
+                    </div>
+                </div>
                 <x-theme-switch id="themeToggleSecretary" />
+                <div class="sec-profile" id="secProfile">
+                    <button type="button" class="sec-user-chip" id="secProfileBtn" aria-haspopup="true" aria-expanded="false" aria-controls="secProfileMenu" title="{{ $user->email }}">
+                        <div class="sec-avatar" aria-hidden="true">{{ $initials ?: 'S' }}</div>
+                        <div class="sec-user-meta">
+                            <strong>{{ $user->name }}</strong>
+                            <small>Secretary</small>
+                        </div>
+                        <i class="fas fa-chevron-down sec-profile-caret" aria-hidden="true"></i>
+                    </button>
+                    <div class="sec-profile-menu" id="secProfileMenu" role="menu" hidden>
+                        <div class="sec-profile-head">
+                            <div class="sec-avatar" aria-hidden="true">{{ $initials ?: 'S' }}</div>
+                            <div>
+                                <strong>{{ $user->name }}</strong>
+                                <small>{{ $user->email }}</small>
+                            </div>
+                        </div>
+                        <a class="sec-profile-item" role="menuitem" href="{{ route('account.profile') }}">
+                            <i class="fas fa-user" aria-hidden="true"></i> Profile
+                        </a>
+                        <a class="sec-profile-item" role="menuitem" href="{{ route('secretary.notifications.index') }}">
+                            <i class="fas fa-bell" aria-hidden="true"></i> Notifications
+                        </a>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="sec-profile-item danger" role="menuitem">
+                                <i class="fas fa-right-from-bracket" aria-hidden="true"></i> Log out
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </header>
-        <div class="content">
+
+        <div class="sec-content">
             @yield('content')
         </div>
     </div>
 </div>
-<script>
-    document.getElementById('secretary-menu')?.addEventListener('click', function () {
-        const nav = document.getElementById('secretary-nav');
-        const open = nav.classList.toggle('open');
-        this.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-</script>
+
 <script src="{{ asset('js/theme-switch.js') }}"></script>
+<script>
+(function () {
+    const shell = document.getElementById('sec-shell');
+    const collapseBtn = document.getElementById('sec-collapse');
+    const mobileBtn = document.getElementById('sec-mobile-menu');
+    const overlay = document.getElementById('sec-overlay');
+    const mq = window.matchMedia('(max-width: 860px)');
+
+    function isMobile() {
+        return mq.matches;
+    }
+
+    function syncButtons() {
+        if (isMobile()) {
+            collapseBtn.style.display = 'none';
+            mobileBtn.style.display = 'inline-grid';
+            shell.classList.remove('is-collapsed');
+        } else {
+            collapseBtn.style.display = 'inline-grid';
+            mobileBtn.style.display = 'none';
+            shell.classList.remove('is-mobile-open');
+            overlay.hidden = true;
+            if (localStorage.getItem('sec_sidebar') === 'collapsed') {
+                shell.classList.add('is-collapsed');
+            }
+        }
+        collapseBtn.setAttribute('aria-expanded', shell.classList.contains('is-collapsed') ? 'false' : 'true');
+        mobileBtn.setAttribute('aria-expanded', shell.classList.contains('is-mobile-open') ? 'true' : 'false');
+    }
+
+    function setCollapsed(collapsed) {
+        shell.classList.toggle('is-collapsed', collapsed);
+        try {
+            localStorage.setItem('sec_sidebar', collapsed ? 'collapsed' : 'expanded');
+        } catch (e) {}
+        collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+
+    function setMobileOpen(open) {
+        shell.classList.toggle('is-mobile-open', open);
+        overlay.hidden = !open;
+        mobileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    if (document.documentElement.classList.contains('sec-sidebar-collapsed') && !isMobile()) {
+        shell.classList.add('is-collapsed');
+    }
+
+    collapseBtn?.addEventListener('click', function () {
+        if (isMobile()) return;
+        setCollapsed(!shell.classList.contains('is-collapsed'));
+    });
+
+    mobileBtn?.addEventListener('click', function () {
+        setMobileOpen(!shell.classList.contains('is-mobile-open'));
+    });
+
+    overlay?.addEventListener('click', function () {
+        setMobileOpen(false);
+    });
+
+    mq.addEventListener('change', syncButtons);
+    syncButtons();
+})();
+
+(function () {
+    const wrap = document.getElementById('secNotif');
+    const btn = document.getElementById('secNotifBtn');
+    const menu = document.getElementById('secNotifMenu');
+    const list = document.getElementById('secNotifList');
+    const badge = document.getElementById('secNotifBadge');
+    const markAllBtn = document.getElementById('secNotifMarkAll');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    const recentUrl = @json(route('secretary.notifications.recent'));
+    const countUrl = @json(route('secretary.notifications.unread-count'));
+    const markAllUrl = @json(route('secretary.notifications.mark-all-read'));
+
+    if (!wrap || !btn || !menu || !list) return;
+
+    function setBadge(count) {
+        const n = Number(count) || 0;
+        if (n < 1) {
+            badge.hidden = true;
+            badge.textContent = '0';
+            return;
+        }
+        badge.hidden = false;
+        badge.textContent = n > 99 ? '99+' : String(n);
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function renderItems(items) {
+        if (!items.length) {
+            list.innerHTML = '<p class="sec-notif-empty">No notifications yet.</p>';
+            return;
+        }
+
+        list.innerHTML = items.map(function (item) {
+            return '<a class="sec-notif-item' + (item.is_unread ? ' unread' : '') + '" href="' + escapeHtml(item.action_url) + '">'
+                + '<strong>' + escapeHtml(item.title) + '</strong>'
+                + '<span>' + escapeHtml(item.message) + '</span>'
+                + '<small>' + escapeHtml(item.created_at_diff) + '</small>'
+                + '</a>';
+        }).join('');
+    }
+
+    async function loadRecent() {
+        try {
+            const res = await fetch(recentUrl, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('Failed');
+            const items = await res.json();
+            renderItems(Array.isArray(items) ? items : []);
+        } catch (e) {
+            list.innerHTML = '<p class="sec-notif-empty">Unable to load notifications.</p>';
+        }
+    }
+
+    async function refreshCount() {
+        try {
+            const res = await fetch(countUrl, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            setBadge(data.count);
+        } catch (e) {}
+    }
+
+    function setOpen(open) {
+        menu.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) loadRecent();
+    }
+
+    btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        setOpen(menu.hidden);
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!wrap.contains(e.target)) setOpen(false);
+    });
+
+    markAllBtn?.addEventListener('click', async function () {
+        try {
+            await fetch(markAllUrl, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf || '',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            setBadge(0);
+            loadRecent();
+        } catch (e) {}
+    });
+
+    refreshCount();
+    setInterval(refreshCount, 30000);
+})();
+
+(function () {
+    const wrap = document.getElementById('secProfile');
+    const btn = document.getElementById('secProfileBtn');
+    const menu = document.getElementById('secProfileMenu');
+    if (!wrap || !btn || !menu) return;
+
+    function setOpen(open) {
+        menu.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        wrap.classList.toggle('open', open);
+    }
+
+    btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        setOpen(menu.hidden);
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!wrap.contains(e.target)) setOpen(false);
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') setOpen(false);
+    });
+})();
+</script>
 @stack('scripts')
 </body>
 </html>

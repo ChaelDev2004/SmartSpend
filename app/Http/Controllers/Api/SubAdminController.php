@@ -1035,12 +1035,6 @@ class SubAdminController extends Controller
                 'reviewed_at' => now(),
             ]);
 
-            if ($application->user) {
-                $application->user->update([
-                    'franchise_approved_at' => now(),
-                ]);
-            }
-
             try {
                 NotificationService::notifyFranchiseApplicationStatus(
                     $application,
@@ -1051,12 +1045,13 @@ class SubAdminController extends Controller
                 Log::warning('Franchise approval notification failed: ' . $e->getMessage());
             }
 
+            // MOP unlock waits for Super Admin to provision a business account.
             $this->sendFranchiseStatusEmail($application, 'approved');
         });
 
         return response()->json([
             'success' => true,
-            'message' => 'Franchise application approved.',
+            'message' => 'Franchise application approved. Super Admin can provision a business account.',
             'data' => $application->fresh(['user', 'reviewer']),
         ]);
     }

@@ -19,9 +19,9 @@
         <p class="sec-muted">
                 Today:
             @if ($presentToday)
-                <span class="sec-badge ok">Present{{ $presentToday->time ? ' '.\Carbon\Carbon::parse($presentToday->time)->format('g:i A') : '' }}</span>
+                <span class="sec-badge ok">Logged today{{ $presentToday->time ? ' '.\Carbon\Carbon::parse($presentToday->time)->format('g:i A') : '' }}</span>
             @else
-                <span class="sec-badge wait">Not scanned</span>
+                <span class="sec-badge wait">Not logged</span>
             @endif
         </p>
         <form method="POST" action="{{ route('secretary.instructors.update', $instructor) }}" class="sec-form">

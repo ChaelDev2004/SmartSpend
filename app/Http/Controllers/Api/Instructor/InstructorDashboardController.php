@@ -62,48 +62,13 @@ class InstructorDashboardController extends Controller
      */
     public function qrCode()
     {
-        $user = Auth::user();
-
-        // Ensure QR code directory exists
-        $qrDirectory = public_path('qr');
-        if (!File::exists($qrDirectory)) {
-            File::makeDirectory($qrDirectory, 0755, true);
-        }
-
-        // Generate a unique token if not exists
-        if (!$user->qr_token) {
-            $user->qr_token = bin2hex(random_bytes(16));
-            $user->save();
-        }
-
-        // Generate QR code if not already exists
-        if (!$user->qr_code_path || !File::exists(public_path($user->qr_code_path))) {
-            $fileName = 'qr/instructor_' . $user->id . '.png';
-            $filePath = public_path($fileName);
-
-            // QR contains the attendance scan URL with instructor_id and token
-            $qrUrl = route('instructor.qr', [$user->id, $user->qr_token]);
-
-            QrCode::format('png')
-                ->size(300)
-                ->generate($qrUrl, $filePath);
-
-            $user->qr_code_path = $fileName;
-            $user->save();
-        }
-
-        // Return QR code as base64 or URL
-        $qrCodeUrl = asset($user->qr_code_path);
-        $qrCodeBase64 = base64_encode(file_get_contents(public_path($user->qr_code_path)));
-
         return response()->json([
             'success' => true,
             'data' => [
-                'qr_code_url' => $qrCodeUrl,
-                'qr_code_base64' => $qrCodeBase64,
-                'qr_token' => $user->qr_token,
-                'scan_url' => route('instructor.qr', [$user->id, $user->qr_token])
-            ]
+                'mode' => 'station',
+                'message' => 'Scan the admin daily attendance QR to check in.',
+                'scan_endpoint' => url('/api/instructor/attendance/scan'),
+            ],
         ]);
     }
 

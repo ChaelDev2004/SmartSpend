@@ -255,12 +255,21 @@
   </a>
 </li>
 <li class="mt-0.5 w-full">
-  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors dark-mode:hover:bg-gray-800 dark-mode:text-gray-400"
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.franchise.requests') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
     href="{{ route('superadmin.franchise.requests') }}">
-    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white shadow-soft-2xl dark-mode:bg-gray-700">
-      <i class="fa-solid fa-store text-sm text-dark dark-mode:text-gray-300" aria-hidden="true"></i>
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.franchise.requests') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-store text-sm {{ request()->routeIs('superadmin.franchise.requests') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
     </div>
     <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Apply Requests</span>
+  </a>
+</li>
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.franchise.applications*') || request()->routeIs('superadmin.franchise.provision*') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('superadmin.franchise.applications') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.franchise.applications*') || request()->routeIs('superadmin.franchise.provision*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-briefcase text-sm {{ request()->routeIs('superadmin.franchise.applications*') || request()->routeIs('superadmin.franchise.provision*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Business Accounts</span>
   </a>
 </li>
 <li class="mt-0.5 w-full">
@@ -270,6 +279,18 @@
       <i class="fa-solid fa-file-circle-check text-sm {{ request()->routeIs('superadmin.content.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
     </div>
     <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content</span>
+  </a>
+</li>
+@endif
+
+@if(in_array(auth()->user()?->role, ['super_admin', 'admin'], true))
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.documents.*') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('superadmin.documents.index') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.documents.*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-folder-open text-sm {{ request()->routeIs('superadmin.documents.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Documents</span>
   </a>
 </li>
 @endif
@@ -571,16 +592,16 @@
 
        <li class="mt-0.5 w-full">
   <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
-      {{ (Request::is('attendance.scanner') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400') }}"
-    href="{{ route('attendance.scanner') }}">
+      {{ (request()->routeIs('superadmin.attendance-qr') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400') }}"
+    href="{{ route('superadmin.attendance-qr') }}">
 
     <div
-      class="{{ (Request::is('attendance.scanner') ? ' bg-gradient-fuchsia' : 'dark-mode:bg-gray-700') }} shadow-soft-2xl mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white bg-center stroke-0 text-center xl:p-2.5">
+      class="{{ (request()->routeIs('superadmin.attendance-qr') ? ' bg-gradient-fuchsia' : 'dark-mode:bg-gray-700') }} shadow-soft-2xl mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white bg-center stroke-0 text-center xl:p-2.5">
 
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <title>Scanner</title>
+        <title>Attendance QR</title>
         <path
-          class="{{ (Request::is('attendance.scanner') ? 'fill-white' : 'fill-slate-800 dark-mode:fill-gray-300') }}"
+          class="{{ (request()->routeIs('superadmin.attendance-qr') ? 'fill-white' : 'fill-slate-800 dark-mode:fill-gray-300') }}"
           d="M3 3H7V5H5V7H3V3ZM17 3H21V7H19V5H17V3ZM3 17H5V19H7V21H3V17ZM19 17H21V21H17V19H19V17ZM7 7H17V17H7V7ZM9 9V15H15V9H9Z"
         />
       </svg>
@@ -589,7 +610,7 @@
 
     <span
       class="{{ (Request::is('rtl') ? 'mr-1' : 'ml-1') }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">
-      Scanner
+      Attendance QR
     </span>
   </a>
 </li>

@@ -82,9 +82,9 @@
                         <div class="mb-3">
                             <label for="file" class="form-label">Document File *</label>
                             <input type="file" class="form-control" id="file" name="file"
-                                   accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.rar,.jpg,.jpeg,.png,.gif" required>
+                                   accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.zip,.rar,.jpg,.jpeg,.png,.gif,.odt,.ods" required>
                             <div class="form-text">
-                                Max file size: 50MB. Allowed formats: PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, TXT, ZIP, RAR, JPG, JPEG, PNG, GIF
+                                Max file size: 50MB. Allowed formats: PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, CSV, TXT, ZIP, RAR, JPG, JPEG, PNG, GIF, ODT, ODS
                             </div>
                         </div>
                         @else

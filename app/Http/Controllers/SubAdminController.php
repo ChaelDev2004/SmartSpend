@@ -744,6 +744,14 @@ public function cancelEvent(Request $request, Event $event)
     public function userManagement(Request $request)
     {
         $query = User::query()->notArchived();
+        $facultyGroups = User::facultyGroups();
+        $facultyKey = trim((string) $request->input('faculty', ''));
+
+        if ($facultyKey !== '' && isset($facultyGroups[$facultyKey])) {
+            $query->whereIn('role', $facultyGroups[$facultyKey]['roles']);
+        } else {
+            $query->whereIn('role', User::facultyRoles());
+        }
 
         // Search functionality
         if ($request->filled('search')) {
@@ -755,11 +763,6 @@ public function cancelEvent(Request $request, Event $event)
                   ->orWhere('employee_id', 'like', "%{$search}%")
                   ->orWhere('role', 'like', "%{$search}%");
             });
-        }
-
-        // Filter by role
-        if ($request->filled('role') && $request->role !== 'all') {
-            $query->where('role', $request->role);
         }
 
         // Filter by status
@@ -779,19 +782,26 @@ public function cancelEvent(Request $request, Event $event)
             }
         }
 
-        $users = $query->latest()->paginate(15)->withQueryString();
+        $users = $query->orderBy('name')->paginate(15)->withQueryString();
 
-        // Statistics (exclude archived)
-        $totalUsers = User::notArchived()->count();
-        $activeUsers = User::notArchived()->where('is_active', true)->count();
-        $inactiveUsers = User::notArchived()->where('is_active', false)->count();
+        // Statistics (faculty only)
+        $facultyRoles = User::facultyRoles();
+        $totalUsers = User::notArchived()->whereIn('role', $facultyRoles)->count();
+        $activeUsers = User::notArchived()->whereIn('role', $facultyRoles)->where('is_active', true)->count();
+        $inactiveUsers = User::notArchived()->whereIn('role', $facultyRoles)->where('is_active', false)->count();
         $archivedUsersCount = User::archived()->count();
+
+        $facultyCounts = [];
+        foreach ($facultyGroups as $key => $group) {
+            $facultyCounts[$key] = User::notArchived()->whereIn('role', $group['roles'])->count();
+        }
 
         // Role counts
         $roleCounts = [
-            'sub_admin' => User::notArchived()->where('role', 'sub_admin')->count(),
-            'cbma_student' => User::notArchived()->where('role', 'cbma_student')->count(),
-            'guest' => User::notArchived()->where('role', 'guest')->count(),
+            'sub_admin' => $facultyCounts['sub_admins'] ?? 0,
+            'cbma_student' => $facultyCounts['students'] ?? 0,
+            'instructors' => $facultyCounts['instructors'] ?? 0,
+            'secretaries' => $facultyCounts['secretaries'] ?? 0,
         ];
 
         return view('subadmin.users.index', compact(
@@ -800,7 +810,10 @@ public function cancelEvent(Request $request, Event $event)
             'activeUsers',
             'inactiveUsers',
             'archivedUsersCount',
-            'roleCounts'
+            'roleCounts',
+            'facultyGroups',
+            'facultyCounts',
+            'facultyKey'
         ));
     }
 
@@ -1810,19 +1823,15 @@ public function franchiseApplications(Request $request)
                 'reviewed_by' => Auth::id(),
                 'reviewed_at' => now(),
             ]);
- NotificationService::notifyFranchiseApplicationStatus($application, 'approved', $request->admin_notes);
-            // Keep applicant as working — Super Admin owns CMS; mark franchise approved
-            $application->user->update([
-                'franchise_approved_at' => now(),
-            ]);
+            NotificationService::notifyFranchiseApplicationStatus($application, 'approved', $request->admin_notes);
 
-            // Send approval notification
+            // MOP unlock waits for Super Admin to provision a business account.
             $this->sendApplicationStatusEmail($application, 'approved');
         });
 
         return redirect()
             ->route('subadmin.franchise.applications')
-            ->with('success', 'Franchise application approved successfully.');
+            ->with('success', 'Franchise application approved. Super Admin can provision a business account.');
     }
 
     /**
@@ -1979,13 +1988,11 @@ public function franchiseApplications(Request $request)
                 ]);
 
                 foreach ($applications->get() as $app) {
-                    $app->user->update([
-                        'franchise_approved_at' => now(),
-                    ]);
+                    NotificationService::notifyFranchiseApplicationStatus($app, 'approved', $validated['admin_notes'] ?? null);
                     $this->sendApplicationStatusEmail($app, 'approved');
                 }
 
-                $message = count($validated['application_ids']) . ' applications approved.';
+                $message = count($validated['application_ids']) . ' applications approved. Super Admin can provision business accounts.';
                 break;
 
             case 'reject':
@@ -2181,6 +2188,7 @@ private const ALL_ROLES = [
     'cbma_student',
     'instructor_admin',
     'super_admin',
+    'secretary',
     'guest',
     'working',
     'non_working',
@@ -2337,7 +2345,7 @@ public function storeDocument(Request $request)
         'title' => 'required|string|max:255',
         'description' => 'nullable|string',
         'category' => 'nullable|string|max:100',
-        'file' => 'required|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,txt,zip,rar,jpg,jpeg,png,gif|max:51200', // Max 50MB
+        'file' => 'required|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,csv,txt,zip,rar,jpg,jpeg,png,gif,odt,ods|max:51200', // Max 50MB
         'viewable_by' => 'required|array|min:1',
         'viewable_by.*' => 'in:' . implode(',', self::ALL_ROLES),
         'is_published' => 'nullable|boolean',
@@ -2472,7 +2480,7 @@ public function updateDocument(Request $request, Document $document)
         'title' => 'required|string|max:255',
         'description' => 'nullable|string',
         'category' => 'nullable|string|max:100',
-        'file' => 'nullable|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,txt,zip,rar,jpg,jpeg,png,gif|max:51200',
+        'file' => 'nullable|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,csv,txt,zip,rar,jpg,jpeg,png,gif,odt,ods|max:51200',
         'viewable_by' => 'required|array|min:1',
         'viewable_by.*' => 'in:' . implode(',', self::ALL_ROLES),
         'is_published' => 'nullable|boolean',

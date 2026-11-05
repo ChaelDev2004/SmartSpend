@@ -6,13 +6,48 @@ use App\Models\Attendance;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use InvalidArgumentException;
 
 class InstructorAttendanceScanService
 {
-    private const INSTRUCTOR_ROLES = ['instructor', 'instructor_admin', 'admin'];
+    public const CHECK_IN_ROLES = [
+        'instructor',
+        'instructor_admin',
+        'secretary',
+        'sub_admin',
+        'cbma_student',
+    ];
+
+    public const FACULTY_GROUPS = [
+        'instructors' => [
+            'label' => 'Instructors',
+            'roles' => ['instructor_admin', 'instructor'],
+            'icon' => 'fa-chalkboard-teacher',
+        ],
+        'students' => [
+            'label' => 'CBMA Students',
+            'roles' => ['cbma_student'],
+            'icon' => 'fa-user-graduate',
+        ],
+        'sub_admins' => [
+            'label' => 'Sub Admins',
+            'roles' => ['sub_admin'],
+            'icon' => 'fa-user-tie',
+        ],
+        'secretaries' => [
+            'label' => 'Secretaries',
+            'roles' => ['secretary'],
+            'icon' => 'fa-id-badge',
+        ],
+    ];
+
+    public function __construct(private DailyStationQrService $stationQr)
+    {
+    }
 
     /**
-     * Record instructor attendance from a scanned QR payload.
+     * Record attendance for the logged-in user after scanning today's admin station QR.
      *
      * @return array{ok: bool, code: string, message: string, instructor: ?User, attendance: ?Attendance, time: ?string, time_formatted: ?string, date: ?string}
      */
@@ -20,24 +55,21 @@ class InstructorAttendanceScanService
     {
         $token = $this->extractTokenFromUrl($scannedText);
 
-        Log::info('Instructor attendance scan', [
+        Log::info('Staff station attendance scan', [
             'raw' => $scannedText,
             'extracted_token' => $token,
             'scanned_by' => $scannedByUserId,
         ]);
 
-        $instructor = User::where('qr_token', $token)->first();
-
-        if (!$instructor) {
+        if (! $this->stationQr->isValidToken($token)) {
             $token = $this->alternativeExtraction($scannedText);
-            $instructor = User::where('qr_token', $token)->first();
         }
 
-        if (!$instructor) {
+        if (! $this->stationQr->isValidToken($token)) {
             return [
                 'ok' => false,
                 'code' => 'invalid_token',
-                'message' => 'Invalid instructor QR token.',
+                'message' => 'Invalid or expired attendance QR. Ask admin for today\'s code.',
                 'instructor' => null,
                 'attendance' => null,
                 'time' => null,
@@ -46,12 +78,14 @@ class InstructorAttendanceScanService
             ];
         }
 
-        if (!in_array($instructor->role, self::INSTRUCTOR_ROLES, true)) {
+        $staff = User::find($scannedByUserId);
+
+        if (! $staff || ! in_array($staff->role, self::CHECK_IN_ROLES, true)) {
             return [
                 'ok' => false,
-                'code' => 'not_instructor',
-                'message' => 'User is not an instructor. Role: ' . $instructor->role,
-                'instructor' => $instructor,
+                'code' => 'not_allowed',
+                'message' => 'Your account role cannot check in with this QR.',
+                'instructor' => $staff,
                 'attendance' => null,
                 'time' => null,
                 'time_formatted' => null,
@@ -59,7 +93,7 @@ class InstructorAttendanceScanService
             ];
         }
 
-        $existing = Attendance::where('instructor_id', $instructor->id)
+        $existing = Attendance::where('instructor_id', $staff->id)
             ->whereDate('date', today())
             ->first();
 
@@ -67,8 +101,8 @@ class InstructorAttendanceScanService
             return [
                 'ok' => false,
                 'code' => 'already_recorded',
-                'message' => 'Attendance already recorded today for ' . $instructor->name,
-                'instructor' => $instructor,
+                'message' => 'Attendance already recorded today for ' . $staff->name,
+                'instructor' => $staff,
                 'attendance' => $existing,
                 'time' => $existing->time ? Carbon::parse($existing->time)->format('H:i:s') : null,
                 'time_formatted' => $existing->time ? Carbon::parse($existing->time)->format('g:i A') : null,
@@ -78,18 +112,27 @@ class InstructorAttendanceScanService
 
         $now = now();
         $attendance = Attendance::create([
-            'instructor_id' => $instructor->id,
+            'instructor_id' => $staff->id,
             'scanned_by' => $scannedByUserId,
             'date' => $now->toDateString(),
             'time' => $now->toTimeString(),
             'token_used' => $token,
         ]);
 
+        try {
+            NotificationService::notifySecretariesAttendanceRecorded($staff, $attendance);
+        } catch (\Throwable $e) {
+            Log::warning('Failed to notify secretaries of attendance', [
+                'attendance_id' => $attendance->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return [
             'ok' => true,
             'code' => 'recorded',
-            'message' => 'Attendance recorded for ' . $instructor->name,
-            'instructor' => $instructor,
+            'message' => 'Attendance recorded for ' . $staff->name,
+            'instructor' => $staff,
             'attendance' => $attendance,
             'time' => $now->format('H:i:s'),
             'time_formatted' => $now->format('g:i A'),
@@ -98,31 +141,79 @@ class InstructorAttendanceScanService
     }
 
     /**
-     * Instructors expected today, with who has already been scanned in.
+     * Summary cards for each faculty/role group.
      *
-     * @return array{date: string, date_label: string, total: int, present: int, missing: int, rows: array<int, array<string, mixed>>}
+     * @return array{date: string, date_label: string, total: int, present: int, missing: int, groups: array<int, array<string, mixed>>}
      */
-    public function todayRoster(): array
+    public function facultyGroupSummary(): array
     {
-        $instructors = User::notArchived()
+        $groups = [];
+        $total = 0;
+        $present = 0;
+
+        foreach (self::FACULTY_GROUPS as $key => $meta) {
+            $roster = $this->todayRoster($meta['roles']);
+            $groups[] = [
+                'key' => $key,
+                'label' => $meta['label'],
+                'icon' => $meta['icon'],
+                'total' => $roster['total'],
+                'present' => $roster['present'],
+                'missing' => $roster['missing'],
+            ];
+            $total += $roster['total'];
+            $present += $roster['present'];
+        }
+
+        return [
+            'date' => today()->toDateString(),
+            'date_label' => today()->format('l, F j, Y'),
+            'total' => $total,
+            'present' => $present,
+            'missing' => $total - $present,
+            'groups' => $groups,
+        ];
+    }
+
+    /**
+     * @param  array<int, string>|null  $roles
+     * @return array{date: string, date_label: string, total: int, present: int, missing: int, group_key: ?string, group_label: ?string, rows: array<int, array<string, mixed>>}
+     */
+    public function todayRoster(?array $roles = null, ?string $groupKey = null): array
+    {
+        $roles = $roles ?? self::CHECK_IN_ROLES;
+
+        $columns = ['id', 'name', 'email', 'role'];
+        foreach (['student_id', 'employee_id', 'phone'] as $optional) {
+            if (Schema::hasColumn('users', $optional)) {
+                $columns[] = $optional;
+            }
+        }
+
+        $people = User::notArchived()
             ->where('is_active', true)
-            ->whereIn('role', ['instructor_admin', 'instructor'])
+            ->whereIn('role', $roles)
             ->orderBy('name')
-            ->get(['id', 'name', 'email']);
+            ->get($columns);
 
         $records = Attendance::with('scannedBy')
             ->whereDate('date', today())
-            ->whereIn('instructor_id', $instructors->pluck('id'))
+            ->whereIn('instructor_id', $people->pluck('id'))
             ->get()
             ->keyBy('instructor_id');
 
-        $rows = $instructors->map(function (User $instructor) use ($records) {
-            $record = $records->get($instructor->id);
+        $rows = $people->map(function (User $person) use ($records) {
+            $record = $records->get($person->id);
 
             return [
-                'id' => $instructor->id,
-                'name' => $instructor->name,
-                'email' => $instructor->email,
+                'id' => $person->id,
+                'name' => $person->name,
+                'email' => $person->email,
+                'phone' => $person->phone ?? null,
+                'student_id' => $person->student_id ?? null,
+                'employee_id' => $person->employee_id ?? null,
+                'role' => $person->role,
+                'role_label' => User::formatRoleLabel($person->role),
                 'present' => (bool) $record,
                 'time' => $record && $record->time ? Carbon::parse($record->time)->format('H:i:s') : null,
                 'time_formatted' => $record && $record->time ? Carbon::parse($record->time)->format('g:i A') : null,
@@ -133,16 +224,35 @@ class InstructorAttendanceScanService
             ['name', 'asc'],
         ])->values();
 
-        $present = $rows->where('present', true)->count();
+        $presentCount = $rows->where('present', true)->count();
+        $groupLabel = $groupKey && isset(self::FACULTY_GROUPS[$groupKey])
+            ? self::FACULTY_GROUPS[$groupKey]['label']
+            : null;
 
         return [
             'date' => today()->toDateString(),
             'date_label' => today()->format('l, F j, Y'),
             'total' => $rows->count(),
-            'present' => $present,
-            'missing' => $rows->count() - $present,
+            'present' => $presentCount,
+            'missing' => $rows->count() - $presentCount,
+            'group_key' => $groupKey,
+            'group_label' => $groupLabel,
             'rows' => $rows->all(),
         ];
+    }
+
+    /**
+     * @return array{date: string, date_label: string, total: int, present: int, missing: int, group_key: string, group_label: string, rows: array<int, array<string, mixed>>}
+     */
+    public function rosterForGroup(string $groupKey): array
+    {
+        if (! isset(self::FACULTY_GROUPS[$groupKey])) {
+            throw new InvalidArgumentException('Unknown faculty group.');
+        }
+
+        $meta = self::FACULTY_GROUPS[$groupKey];
+
+        return $this->todayRoster($meta['roles'], $groupKey);
     }
 
     public function extractTokenFromUrl(string $url): string

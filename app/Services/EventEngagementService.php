@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class EventEngagementService
 {
-    public const VIEWER_ROLES = ['working', 'non_working', 'guest'];
+    public const VIEWER_ROLES = ['working', 'non_working', 'guest', 'business'];
 
     public function canView(?User $user, Event $event): bool
     {

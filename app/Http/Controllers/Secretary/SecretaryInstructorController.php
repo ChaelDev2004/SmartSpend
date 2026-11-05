@@ -66,7 +66,6 @@ class SecretaryInstructorController extends Controller
             'role' => 'instructor_admin',
             'password' => Hash::make($password),
             'is_active' => true,
-            'qr_token' => bin2hex(random_bytes(16)),
         ]);
 
         try {

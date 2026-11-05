@@ -4,21 +4,25 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Services\DailyStationQrService;
 use App\Services\InstructorAttendanceScanService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * API mirror of the web instructor attendance scanner.
- * Used by secretary / sub_admin / admin / super_admin to scan instructor QR codes.
+ * API mirror of the web staff attendance scanner.
+ * Instructors and secretaries scan the admin daily station QR to check themselves in.
  */
 class AttendanceScanController extends Controller
 {
-    public function __construct(private InstructorAttendanceScanService $scanService)
-    {
+    public function __construct(
+        private InstructorAttendanceScanService $scanService,
+        private DailyStationQrService $stationQr,
+    ) {
     }
 
     /**
@@ -48,7 +52,7 @@ class AttendanceScanController extends Controller
         if (!$result['ok']) {
             $status = match ($result['code']) {
                 'invalid_token' => 404,
-                'not_instructor' => 422,
+                'not_allowed', 'not_instructor' => 422,
                 'already_recorded' => 409,
                 default => 400,
             };
@@ -201,13 +205,49 @@ class AttendanceScanController extends Controller
     /**
      * GET /api/secretary/attendance/roster
      *
-     * Active instructors and whether each one has been scanned today.
+     * Active instructors/secretaries and whether each one has checked in today.
      */
     public function roster(): JsonResponse
     {
         return response()->json([
             'success' => true,
             'data' => $this->scanService->todayRoster(),
+        ]);
+    }
+
+    /**
+     * GET /api/admin/attendance/station-qr
+     * Show or create today's station QR for admin display.
+     */
+    public function stationQr(Request $request): JsonResponse
+    {
+        return $this->stationQrResponse(Auth::user(), $request->boolean('regenerate'));
+    }
+
+    /**
+     * POST /api/admin/attendance/station-qr/regenerate
+     */
+    public function regenerateStationQr(): JsonResponse
+    {
+        return $this->stationQrResponse(Auth::user(), true);
+    }
+
+    private function stationQrResponse($admin, bool $force): JsonResponse
+    {
+        $code = $this->stationQr->ensureToday($admin, $force);
+        $path = public_path($code->qr_code_path);
+        $base64 = File::exists($path) ? base64_encode(File::get($path)) : null;
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'date' => optional($code->date)->toDateString() ?? today()->toDateString(),
+                'date_label' => optional($code->date)->format('l, F j, Y') ?? today()->format('l, F j, Y'),
+                'qr_code_url' => $code->qr_code_url,
+                'qr_code_base64' => $base64,
+                'token' => $code->token,
+                'regenerated' => $force,
+            ],
         ]);
     }
 }

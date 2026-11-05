@@ -25,6 +25,10 @@
 
         document.documentElement.classList.toggle('dark-mode', dark);
         document.documentElement.setAttribute('data-theme', theme);
+        if (document.body) {
+            document.body.classList.toggle('dark-mode', dark);
+            document.body.setAttribute('data-theme', theme);
+        }
 
         try {
             localStorage.setItem('ss_theme', theme);

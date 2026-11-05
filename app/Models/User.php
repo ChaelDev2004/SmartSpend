@@ -30,6 +30,7 @@ class User extends Authenticatable
         'non_working',
         'sub_admin',
         'secretary',
+        'business',
     ];
 
     /**
@@ -72,7 +73,7 @@ class User extends Authenticatable
      */
     public static function memberRoles(): array
     {
-        return ['guest', 'working', 'non_working'];
+        return ['guest', 'working', 'non_working', 'business'];
     }
 
     /**
@@ -166,7 +167,7 @@ class User extends Authenticatable
         }
 
         $labels = [
-            'admin' => 'Administrator',
+            'admin' => 'Admin (Dean)',
             'dean' => 'Franchising Admin (disabled)',
             'franchising_admin' => 'Franchising Admin (disabled)',
             'cbma_student' => 'CBMA Student',
@@ -177,6 +178,7 @@ class User extends Authenticatable
             'non_working' => 'Non-Working Student',
             'sub_admin' => 'Sub Admin',
             'secretary' => 'Secretary',
+            'business' => 'Business',
         ];
 
         return $labels[$role] ?? Str::headline($role);
@@ -190,6 +192,51 @@ class User extends Authenticatable
     public function getRoleLabel(): string
     {
         return self::formatRoleLabel($this->role);
+    }
+
+    /**
+     * Faculty groups shown in admin / sub-admin user management.
+     *
+     * @return array<string, array{label: string, roles: array<int, string>}>
+     */
+    public static function facultyGroups(): array
+    {
+        return [
+            'instructors' => [
+                'label' => 'Instructors',
+                'roles' => ['instructor_admin', 'instructor'],
+            ],
+            'students' => [
+                'label' => 'CBMA Students',
+                'roles' => ['cbma_student'],
+            ],
+            'sub_admins' => [
+                'label' => 'Sub Admins',
+                'roles' => ['sub_admin'],
+            ],
+            'secretaries' => [
+                'label' => 'Secretaries',
+                'roles' => ['secretary'],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function facultyRoles(): array
+    {
+        $roles = [];
+        foreach (self::facultyGroups() as $group) {
+            $roles = array_merge($roles, $group['roles']);
+        }
+
+        return array_values(array_unique($roles));
+    }
+
+    public function loggedInToday(): bool
+    {
+        return $this->last_login_at !== null && $this->last_login_at->isToday();
     }
 
     /**
@@ -210,6 +257,8 @@ class User extends Authenticatable
         'qr_token',
         'qr_code_path',
         'last_login_at',
+        'franchise_approved_at',
+        'employee_id',
     ];
 
     /**
@@ -228,6 +277,7 @@ class User extends Authenticatable
         'password' => 'hashed',
         'is_active' => 'boolean',
         'last_login_at' => 'datetime',
+        'franchise_approved_at' => 'datetime',
         'archived_at' => 'datetime',
     ];
 
@@ -467,12 +517,27 @@ public function hasPendingFranchiseApplication()
         ->exists();
 }
 
-public function hasApprovedFranchiseApplication()
+/**
+ * True when this user owns an approved franchise application (applicant side).
+ */
+public function ownsApprovedFranchiseApplication(): bool
 {
     return $this->franchiseApplications()
         ->where('status', 'approved')
-
         ->exists();
+}
+
+/**
+ * MOP / paid posting unlock — only provisioned business accounts.
+ */
+public function hasApprovedFranchiseApplication(): bool
+{
+    return $this->role === 'business' && $this->franchise_approved_at !== null;
+}
+
+public function provisionedFranchiseApplication()
+{
+    return $this->hasOne(FranchiseApplication::class, 'business_user_id');
 }
 
 public function franchiseApplyRequests()

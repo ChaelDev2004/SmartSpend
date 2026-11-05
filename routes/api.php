@@ -49,8 +49,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
         // Dashboard
         Route::get('dashboard', [InstructorDashboardController::class, 'index'])->name('dashboard');
 
-        // QR Code
+        // QR Code (legacy path — now points instructors to station check-in)
         Route::get('qr-code', [InstructorDashboardController::class, 'qrCode'])->name('qr.code');
+
+        // Self check-in by scanning admin daily station QR
+        Route::post('attendance/scan', [AttendanceScanController::class, 'scan'])->name('attendance.scan');
+        Route::get('attendance/today', [AttendanceScanController::class, 'today'])->name('attendance.today');
 
         // Classes
         Route::get('classes', [InstructorDashboardController::class, 'classList'])->name('classes.list');
@@ -446,8 +450,12 @@ Route::prefix('sub-admin')
         Route::post('/notifications/read-all', [SubAdminController::class, 'markAllNotificationsRead']);
         Route::post('/notifications/{id}/read', [SubAdminController::class, 'markNotificationRead']);
 
-        // Instructor attendance scanner (staff scans instructor QR)
+        // Daily station QR + scanner helpers
         Route::prefix('attendance')->group(function () {
+            Route::get('/station-qr', [AttendanceScanController::class, 'stationQr']);
+            Route::post('/station-qr/generate', [AttendanceScanController::class, 'stationQr']);
+            Route::post('/station-qr/regenerate', [AttendanceScanController::class, 'regenerateStationQr']);
+            Route::get('/roster', [AttendanceScanController::class, 'roster']);
             Route::post('/scan', [AttendanceScanController::class, 'scan']);
             Route::get('/logs', [AttendanceScanController::class, 'logs']);
             Route::get('/today', [AttendanceScanController::class, 'today']);
@@ -488,9 +496,11 @@ Route::prefix('admin')
             Route::delete('/contents/{content}', [AdminPostModerationController::class, 'destroy']);
         });
 
-        // Instructor attendance scanner (same as web: super_admin / admin)
+        // Daily station QR (admin generates) + roster/logs
         Route::prefix('attendance')->group(function () {
-            Route::post('/scan', [AttendanceScanController::class, 'scan']);
+            Route::get('/station-qr', [AttendanceScanController::class, 'stationQr']);
+            Route::post('/station-qr/regenerate', [AttendanceScanController::class, 'regenerateStationQr']);
+            Route::get('/roster', [AttendanceScanController::class, 'roster']);
             Route::get('/logs', [AttendanceScanController::class, 'logs']);
             Route::get('/today', [AttendanceScanController::class, 'today']);
         });

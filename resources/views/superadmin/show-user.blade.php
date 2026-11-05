@@ -159,7 +159,7 @@
                         </div>
                         <div class="col-4 mb-3">
                             <div class="h5 font-weight-bold text-info mb-1">
-                                {{ now()->diffInDays($user->created_at) }}
+                                {{ (int) abs(round($user->created_at->diffInDays(now()))) }}
                             </div>
                             <div class="text-xs text-uppercase text-gray-500">Days</div>
                         </div>

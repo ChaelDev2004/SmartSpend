@@ -58,6 +58,15 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
+        try {
+            \App\Services\NotificationService::notifySecretariesStaffLoggedIn($user);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed to notify secretaries of login', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return redirect()->intended($this->redirectTo($user));
     }
 

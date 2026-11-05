@@ -861,9 +861,14 @@
         </a>
 
         <div class="nav-sec"><span class="nst">Management</span></div>
+        <a href="{{ route('subadmin.attendance-qr') }}"
+           class="nav-link {{ request()->routeIs('subadmin.attendance-qr*') ? 'active' : '' }}">
+            <span class="ni"><i class="fas fa-qrcode"></i></span>
+            <span class="nl">Generate Attendance QR</span>
+        </a>
         <a href="{{ route('subadmin.attendance.scanner') }}"
            class="nav-link {{ request()->routeIs('subadmin.attendance.*') || request()->routeIs('attendance.scanner') ? 'active' : '' }}">
-            <span class="ni"><i class="fas fa-qrcode"></i></span>
+            <span class="ni"><i class="fas fa-camera"></i></span>
             <span class="nl">Attendance Scanner</span>
         </a>
         <a href="{{ route('subadmin.users.index') }}"

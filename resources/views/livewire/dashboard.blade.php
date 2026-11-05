@@ -102,9 +102,35 @@
         align-items: center;
         gap: 10px;
         margin-top: 4px;
+        flex-wrap: wrap;
     }
 
     .ad-header-title svg { color: var(--accent); flex-shrink: 0; }
+
+    .ad-role-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: 4px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(14, 124, 107, 0.12);
+        border: 1px solid rgba(14, 124, 107, 0.28);
+        color: var(--accent-light);
+        font-family: 'Manrope', sans-serif;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        line-height: 1;
+        vertical-align: middle;
+    }
+
+    html.dark-mode .ad-role-tag {
+        background: rgba(61, 184, 159, 0.16);
+        border-color: rgba(61, 184, 159, 0.35);
+        color: #3db89f;
+    }
 
     .ad-daterange {
         display: flex;
@@ -529,6 +555,9 @@
                     <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
                 </svg>
                 Analytics Dashboard
+                @if(auth()->user()?->role === 'admin')
+                    <span class="ad-role-tag">Admin (Dean)</span>
+                @endif
             </h1>
         </div>
 

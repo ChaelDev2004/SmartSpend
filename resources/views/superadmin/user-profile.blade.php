@@ -93,9 +93,31 @@
 
 /* Stats */
 .ps-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: rgba(0,0,0,0.08); }
-.ps-stat { background: #fff; padding: 1rem; text-align: center; }
-.ps-stat-val { font-size: 22px; font-weight: 600; }
-.ps-stat-lbl { font-size: 11px; color: #888780; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.04em; }
+.ps-stat {
+    background: #fff;
+    padding: 1rem 0.75rem;
+    text-align: center;
+    min-height: 88px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+.ps-stat-val {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.ps-stat-lbl {
+    font-size: 11px;
+    color: #888780;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+}
 
 /* Info grid */
 .ps-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
@@ -189,13 +211,30 @@
                         @endif
                     </div>
 
-                    <div class="ps-since">Member since {{ $user->created_at->format('M d, Y') }}</div>
+                    <div class="ps-since">
+                        @if($user->last_login_at)
+                            Last login {{ $user->last_login_at->format('M d, Y h:i A') }}
+                            <span style="opacity:.75;">({{ $user->last_login_at->diffForHumans() }})</span>
+                        @else
+                            Never logged in
+                        @endif
+                    </div>
                 </div>
 
                 <div class="ps-divider"></div>
 
                 <div class="ps-card-body">
                     <div class="ps-actions">
+
+                        {{-- Set password manually --}}
+                        <a href="{{ route('superadmin.user.change-password', $user) }}" class="ps-action">
+                            <div class="ps-action-icon" style="background:#E1F5EE;">🔐</div>
+                            <div>
+                                <div class="ps-action-label">Set new password</div>
+                                <div class="ps-action-sub">Choose a password for this user</div>
+                            </div>
+                            <span class="ps-action-arrow">›</span>
+                        </a>
 
                         {{-- Password modal trigger --}}
                         <button type="button" class="ps-action" onclick="document.getElementById('psPasswordModal').classList.add('open')">
@@ -269,14 +308,14 @@
                             <div class="ps-stat-lbl">Unread</div>
                         </div>
                         <div class="ps-stat">
-                            <div class="ps-stat-val" style="color:#0F6E56;">{{ $userStats['account_age'] }}</div>
-                            <div class="ps-stat-lbl">Account age</div>
+                            <div class="ps-stat-val" style="color:#0F6E56;">{{ $userStats['account_age'] ?? 0 }}</div>
+                            <div class="ps-stat-lbl">Days old</div>
                         </div>
                         <div class="ps-stat">
                             @if($user->is_active)
-                                <div class="ps-stat-val" style="color:#1D9E75;font-size:14px;padding-top:5px;">Active</div>
+                                <div class="ps-stat-val" style="color:#1D9E75;font-size:16px;">Active</div>
                             @else
-                                <div class="ps-stat-val" style="color:#E24B4A;font-size:14px;padding-top:5px;">Inactive</div>
+                                <div class="ps-stat-val" style="color:#E24B4A;font-size:16px;">Inactive</div>
                             @endif
                             <div class="ps-stat-lbl">Status</div>
                         </div>

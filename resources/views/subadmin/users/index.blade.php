@@ -267,6 +267,30 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
     transition:all .2s;
 }
 .file-input:hover { border-color:var(--brand); background:rgba(99,102,241,.05); }
+
+.um-faculty-tabs {
+    display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;
+}
+.um-faculty-tab {
+    display:inline-flex; align-items:center; gap:8px;
+    padding:8px 14px; border-radius:999px;
+    border:1px solid var(--bdr); background:var(--surf);
+    color:var(--t2); text-decoration:none; font-size:.8rem; font-weight:700;
+}
+.um-faculty-tab:hover { border-color:var(--brand); color:var(--brand); }
+.um-faculty-tab.active { background:var(--brand); border-color:var(--brand); color:#fff; }
+.um-faculty-count {
+    min-width:20px; height:20px; padding:0 6px; border-radius:999px;
+    display:inline-flex; align-items:center; justify-content:center;
+    font-size:.7rem; background:rgba(0,0,0,.06);
+}
+.um-faculty-tab.active .um-faculty-count { background:rgba(255,255,255,.2); }
+.um-login-pill {
+    display:inline-flex; padding:3px 9px; border-radius:999px;
+    font-size:.72rem; font-weight:700;
+}
+.um-login-pill.yes { background:rgba(16,185,129,.12); color:#059669; }
+.um-login-pill.no { background:rgba(239,68,68,.12); color:#dc2626; }
 </style>
 @endpush
 
@@ -311,26 +335,38 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
     </div>
 </div>
 
+@php
+    $facultyGroups = $facultyGroups ?? \App\Models\User::facultyGroups();
+    $facultyCounts = $facultyCounts ?? [];
+    $facultyKey = $facultyKey ?? request('faculty');
+@endphp
+
+{{-- Faculty tabs --}}
+<div class="um-faculty-tabs rv d2">
+    <a href="{{ route('subadmin.users.index') }}" class="um-faculty-tab {{ empty($facultyKey) ? 'active' : '' }}">
+        All faculty
+        <span class="um-faculty-count">{{ array_sum($facultyCounts) ?: $totalUsers }}</span>
+    </a>
+    @foreach($facultyGroups as $key => $group)
+        <a href="{{ route('subadmin.users.index', ['faculty' => $key]) }}"
+           class="um-faculty-tab {{ ($facultyKey ?? '') === $key ? 'active' : '' }}">
+            {{ $group['label'] }}
+            <span class="um-faculty-count">{{ $facultyCounts[$key] ?? 0 }}</span>
+        </a>
+    @endforeach
+</div>
+
 {{-- Filter bar --}}
 <div class="filter-card rv d2">
     <form action="{{ route('subadmin.users.index') }}" method="GET">
+        @if(!empty($facultyKey))
+            <input type="hidden" name="faculty" value="{{ $facultyKey }}">
+        @endif
         <i class="fas fa-search" style="color:var(--t3); font-size:.82rem; flex-shrink:0;"></i>
 
         <input type="text" name="search" class="f-input"
                placeholder="Search by name, email, ID…"
                value="{{ request('search') }}">
-
-        <select name="role" class="f-select">
-            <option value="all">All Roles</option>
-            <option value="sub_admin"         {{ request('role') == 'sub_admin'         ? 'selected' : '' }}>Sub Admin</option>
-            <option value="cbma_student"      {{ request('role') == 'cbma_student'      ? 'selected' : '' }}>CBMA Student</option>
-            <option value="working"           {{ request('role') == 'working'           ? 'selected' : '' }}>Working</option>
-            <option value="non_working"       {{ request('role') == 'non_working'       ? 'selected' : '' }}>Non-Working</option>
-            <option value="admin"             {{ request('role') == 'admin'             ? 'selected' : '' }}>Administrator</option>
-            <option value="dean"              {{ request('role') == 'dean'              ? 'selected' : '' }}>Dean</option>
-            <option value="instructor_admin"  {{ request('role') == 'instructor_admin'  ? 'selected' : '' }}>Instructor</option>
-            <option value="guest"             {{ request('role') == 'guest'             ? 'selected' : '' }}>Guest</option>
-        </select>
 
         <select name="status" class="f-select">
             <option value="">All Status</option>
@@ -344,7 +380,7 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
             <i class="fas fa-filter"></i> Filter
         </button>
 
-        @if(request()->hasAny(['search','role','status']))
+        @if(request()->hasAny(['search','faculty','status']))
             <a href="{{ route('subadmin.users.index') }}" class="btn-act sec"
                style="text-decoration:none; white-space:nowrap;">
                 <i class="fas fa-rotate-left"></i> Clear
@@ -357,10 +393,13 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
 <div class="um-card rv d3">
     <div class="um-card-head">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <h6><i class="fas fa-users" style="color:var(--brand); margin-right:6px;"></i>All Users</h6>
+            <h6>
+                <i class="fas fa-users" style="color:var(--brand); margin-right:6px;"></i>
+                {{ !empty($facultyKey) && isset($facultyGroups[$facultyKey]) ? $facultyGroups[$facultyKey]['label'] : 'All Faculty' }}
+            </h6>
             <span class="results-count">
                 {{ $users->total() }} {{ Str::plural('user', $users->total()) }}
-                @if(request()->hasAny(['search','role','status']))
+                @if(request()->hasAny(['search','faculty','status']))
                     <span style="color:var(--brand);">(filtered)</span>
                 @endif
             </span>
@@ -395,6 +434,8 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
                         <th>User</th>
                         <th>Role</th>
                         <th>ID / Email</th>
+                        <th>Logged today</th>
+                        <th>Login history</th>
                         <th>Status</th>
                         <th style="text-align:right; padding-right:18px;">Actions</th>
                     </tr>
@@ -421,9 +462,6 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
                                     <div style="font-weight:700; font-size:.84rem; color:var(--t1); line-height:1.2;">
                                         {{ $user->name }}
                                     </div>
-                                    <div style="font-size:.72rem; color:var(--t3); margin-top:1px;">
-                                        Joined {{ $user->created_at->diffForHumans() }}
-                                    </div>
                                 </div>
                             </div>
                         </td>
@@ -439,7 +477,7 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
                                 };
                             @endphp
                             <span class="role-chip {{ $rc }}">
-                                {{ str_replace('_',' ',ucfirst($user->role)) }}
+                                {{ $user->role_label }}
                             </span>
                         </td>
 
@@ -448,6 +486,27 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
                                 {{ $user->student_id ?? $user->employee_id ?? '—' }}
                             </div>
                             <div style="font-size:.72rem; color:var(--t3);">{{ $user->email }}</div>
+                        </td>
+
+                        <td>
+                            @if($user->loggedInToday())
+                                <span class="um-login-pill yes">Yes</span>
+                            @else
+                                <span class="um-login-pill no">No</span>
+                            @endif
+                        </td>
+
+                        <td>
+                            @if($user->last_login_at)
+                                <div style="font-size:.83rem; color:var(--t1); font-weight:600;">
+                                    {{ $user->last_login_at->format('M d, Y') }}
+                                </div>
+                                <div style="font-size:.72rem; color:var(--t3);">
+                                    {{ $user->last_login_at->format('h:i A') }}
+                                </div>
+                            @else
+                                <div style="font-size:.83rem; color:var(--t3);">Never</div>
+                            @endif
                         </td>
 
                         <td>
@@ -561,13 +620,13 @@ input[type="checkbox"] { width:15px; height:15px; accent-color:var(--brand); cur
             <i class="fas fa-users-slash"></i>
             <h5>No users found</h5>
             <p>
-                @if(request()->hasAny(['search','role','status']))
+                @if(request()->hasAny(['search','faculty','status']))
                     Try adjusting your search or filter criteria.
                 @else
                     Get started by adding your first user.
                 @endif
             </p>
-            @if(!request()->hasAny(['search','role','status']))
+            @if(!request()->hasAny(['search','faculty','status']))
                 <a href="{{ route('subadmin.users.create') }}" class="btn-act pri"
                    style="text-decoration:none; display:inline-flex; margin-top:14px;">
                     <i class="fas fa-user-plus"></i> Add User

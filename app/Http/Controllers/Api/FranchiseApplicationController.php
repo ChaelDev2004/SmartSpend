@@ -279,7 +279,7 @@ class FranchiseApplicationController extends Controller
             ], 422);
         }
 
-        if ($user->hasApprovedFranchiseApplication()) {
+        if ($user->ownsApprovedFranchiseApplication()) {
             return response()->json([
                 'success' => false,
                 'message' => 'You already have an approved franchise application.',

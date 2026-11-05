@@ -14,7 +14,7 @@ class MemberSubmissionController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:guest,working,non_working']);
+        $this->middleware(['auth', 'role:guest,working,non_working,business']);
     }
 
     public function index()

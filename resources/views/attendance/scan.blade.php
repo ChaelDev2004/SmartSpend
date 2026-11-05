@@ -564,8 +564,8 @@
         <div class="layout">
             <section class="panel scanner-panel">
                 <div class="scanner-head">
-                    <h2>Scan instructor QR</h2>
-                    <p>Hold the code steady inside the frame</p>
+                    <h2>Scan attendance QR</h2>
+                    <p>Scan the admin/sub-admin daily QR to check in</p>
                 </div>
 
                 <div class="stats-row">

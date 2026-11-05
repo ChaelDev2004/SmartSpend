@@ -799,7 +799,7 @@ public function adsByCategory($category)
                 ->with('info', 'You already have a pending franchise application.');
         }
 
-        if ($user->hasApprovedFranchiseApplication()) {
+        if ($user->ownsApprovedFranchiseApplication()) {
             return redirect()->route($routes['status'])
                 ->with('success', 'Your franchise application has already been approved!');
         }
@@ -974,7 +974,7 @@ public function submitFranchiseApplication(Request $request)
         $applyRequests = $user->franchiseApplyRequests()->get()->keyBy('event_id');
         $canApply = $user->hasApprovedFranchiseApplyRequest()
             && ! $user->hasPendingFranchiseApplication()
-            && ! $user->hasApprovedFranchiseApplication();
+            && ! $user->ownsApprovedFranchiseApplication();
 
         return view('working.franchise.status', [
             'applications' => $applications,

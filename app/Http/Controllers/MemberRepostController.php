@@ -11,7 +11,7 @@ class MemberRepostController extends Controller
 {
     public function __construct(private MemberRepostService $reposts)
     {
-        $this->middleware(['auth', 'role:guest,working,non_working']);
+        $this->middleware(['auth', 'role:guest,working,non_working,business']);
     }
 
     public function toggleContent(Request $request, Content $content)

@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class MemberRepostService
 {
-    public const MEMBER_ROLES = ['guest', 'working', 'non_working'];
+    public const MEMBER_ROLES = ['guest', 'working', 'non_working', 'business'];
 
     public function canRepostContent(?User $user, Content $content): bool
     {

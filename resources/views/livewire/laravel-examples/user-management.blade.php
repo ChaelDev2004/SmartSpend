@@ -1,9 +1,23 @@
 @php
+$facultyGroups = \App\Models\User::facultyGroups();
+$facultyRoles = \App\Models\User::facultyRoles();
+$activeFaculty = request('faculty');
+$viewerRole = auth()->user()?->role;
+$facultyOnlyViewer = in_array($viewerRole, ['admin', 'sub_admin'], true);
+$facultyTabBase = request()->routeIs('user-management')
+    ? route('user-management')
+    : route('superadmin.all-users');
+
 if (! isset($users)) {
     $query = \App\Models\User::notArchived();
 
-    if (request()->filled('role')) {
+    if ($activeFaculty && isset($facultyGroups[$activeFaculty])) {
+        $query->whereIn('role', $facultyGroups[$activeFaculty]['roles']);
+    } elseif (request()->filled('role') && ! $facultyOnlyViewer) {
         $query->where('role', request('role'));
+    } else {
+        // Default / All faculty tab: instructors, students, sub admins, secretaries only
+        $query->whereIn('role', $facultyRoles);
     }
 
     if (request()->filled('search')) {
@@ -15,7 +29,12 @@ if (! isset($users)) {
         });
     }
 
-    $users = $query->paginate(20)->withQueryString();
+    $users = $query->orderBy('name')->paginate(20)->withQueryString();
+}
+
+$facultyCounts = [];
+foreach ($facultyGroups as $key => $group) {
+    $facultyCounts[$key] = \App\Models\User::notArchived()->whereIn('role', $group['roles'])->count();
 }
 @endphp
 
@@ -372,6 +391,79 @@ if (! isset($users)) {
     .au-filter-select:focus {
         border-color: var(--accent);
         box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .au-faculty-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 0 16px;
+        animation: auFadeUp 0.35s ease both;
+    }
+
+    .au-faculty-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border-radius: 999px;
+        border: 1.5px solid var(--border);
+        background: var(--surface);
+        color: var(--text-secondary);
+        text-decoration: none;
+        font-size: 12.5px;
+        font-weight: 600;
+        transition: all var(--transition);
+    }
+
+    .au-faculty-tab:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+
+    .au-faculty-tab.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+    }
+
+    .au-faculty-count {
+        min-width: 22px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+        background: rgba(0,0,0,0.06);
+    }
+
+    .au-faculty-tab.active .au-faculty-count {
+        background: rgba(255,255,255,0.2);
+    }
+
+    .au-login-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .au-login-pill.today {
+        background: var(--success-bg);
+        color: var(--success);
+        border: 1px solid var(--success-border);
+    }
+
+    .au-login-pill.miss {
+        background: var(--danger-bg);
+        color: var(--danger);
+        border: 1px solid var(--danger-border);
     }
 
     /* ── Table ───────────────────────────────────── */
@@ -768,7 +860,13 @@ if (! isset($users)) {
     <div class="au-header">
         <div class="au-header-left">
             <span class="au-header-eyebrow">User Management</span>
-            <h1 class="au-header-title">All Users</h1>
+            <h1 class="au-header-title">
+                @if($activeFaculty && isset($facultyGroups[$activeFaculty]))
+                    {{ $facultyGroups[$activeFaculty]['label'] }}
+                @else
+                    Faculty Users
+                @endif
+            </h1>
         </div>
         <div class="au-header-actions">
             <a href="{{ route('superadmin.users.archive') }}" class="au-btn" style="background:var(--surface);border:1.5px solid var(--border);color:var(--text-secondary);">
@@ -897,12 +995,31 @@ if (! isset($users)) {
         </div>
     </div>
 
+    {{-- ── Faculty tabs ─────────────────────────────── --}}
+    <div class="au-faculty-tabs">
+        <a href="{{ $facultyTabBase }}"
+           class="au-faculty-tab {{ ! $activeFaculty ? 'active' : '' }}">
+            All faculty
+            <span class="au-faculty-count">{{ array_sum($facultyCounts) }}</span>
+        </a>
+        @foreach($facultyGroups as $key => $group)
+            <a href="{{ $facultyTabBase }}?faculty={{ $key }}"
+               class="au-faculty-tab {{ $activeFaculty === $key ? 'active' : '' }}">
+                {{ $group['label'] }}
+                <span class="au-faculty-count">{{ $facultyCounts[$key] ?? 0 }}</span>
+            </a>
+        @endforeach
+    </div>
+
     {{-- ── Main Card ────────────────────────────────── --}}
     <div class="au-card">
 
         {{-- Toolbar --}}
         <div class="au-toolbar">
             <form action="{{ route('superadmin.users.search') }}" method="GET" class="au-search-wrap">
+                @if($activeFaculty)
+                    <input type="hidden" name="faculty" value="{{ $activeFaculty }}">
+                @endif
                 <span class="au-search-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -920,19 +1037,24 @@ if (! isset($users)) {
                 </button>
             </form>
 
-            <form action="{{ route('superadmin.users.filter') }}" method="GET">
-                <select class="au-filter-select" name="role" onchange="this.form.submit()">
-                    <option value="">All Roles</option>
-                    @foreach(\App\Models\User::ROLES as $role)
-                        <option value="{{ $role }}" {{ request('role') == $role ? 'selected' : '' }}>
-                            {{ \App\Models\User::formatRoleLabel($role) }}
-                        </option>
-                    @endforeach
-                </select>
-            </form>
+            @unless($facultyOnlyViewer)
+                <form action="{{ route('superadmin.users.filter') }}" method="GET">
+                    @if($activeFaculty)
+                        <input type="hidden" name="faculty" value="{{ $activeFaculty }}">
+                    @endif
+                    <select class="au-filter-select" name="role" onchange="this.form.submit()">
+                        <option value="">All Roles</option>
+                        @foreach(\App\Models\User::ROLES as $role)
+                            <option value="{{ $role }}" {{ request('role') == $role ? 'selected' : '' }}>
+                                {{ \App\Models\User::formatRoleLabel($role) }}
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            @endunless
 
-            @if(request('search') || request('role'))
-                <a href="{{ route('superadmin.all-users') }}" class="au-btn" style="background:var(--surface);border:1.5px solid var(--border);color:var(--text-secondary);font-size:12.5px;padding:8px 14px;gap:6px;">
+            @if(request('search') || request('role') || request('faculty'))
+                <a href="{{ $facultyTabBase }}" class="au-btn" style="background:var(--surface);border:1.5px solid var(--border);color:var(--text-secondary);font-size:12.5px;padding:8px 14px;gap:6px;">
                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none"
                          stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -963,7 +1085,8 @@ if (! isset($users)) {
                             <th>User</th>
                             <th>Email</th>
                             <th class="center">Role</th>
-                            <th class="center">Created</th>
+                            <th class="center">Logged today</th>
+                            <th class="center">Login history</th>
                             <th class="center">Actions</th>
                         </tr>
                     </thead>
@@ -986,9 +1109,6 @@ if (! isset($users)) {
                                         </div>
                                         <div class="au-user-meta">
                                             <span class="au-user-name">{{ $user->name }}</span>
-                                            <span class="au-user-sub">
-                                                {{ $user->last_login_at ? 'Last login ' . $user->last_login_at->diffForHumans() : 'Never logged in' }}
-                                            </span>
                                         </div>
                                     </div>
                                 </td>
@@ -1042,11 +1162,25 @@ if (! isset($users)) {
                                     </div>
                                 </td>
 
-                                {{-- Created --}}
+                                {{-- Logged today --}}
+                                <td class="center">
+                                    @if($user->loggedInToday())
+                                        <span class="au-login-pill today">Yes</span>
+                                    @else
+                                        <span class="au-login-pill miss">No</span>
+                                    @endif
+                                </td>
+
+                                {{-- Login history --}}
                                 <td class="center">
                                     <div class="au-date-cell">
-                                        <span class="au-date-main">{{ $user->created_at->format('M d, Y') }}</span>
-                                        <span class="au-date-sub">{{ $user->created_at->format('h:i A') }}</span>
+                                        @if($user->last_login_at)
+                                            <span class="au-date-main">{{ $user->last_login_at->format('M d, Y') }}</span>
+                                            <span class="au-date-sub">{{ $user->last_login_at->format('h:i A') }} · {{ $user->last_login_at->diffForHumans() }}</span>
+                                        @else
+                                            <span class="au-date-main">Never</span>
+                                            <span class="au-date-sub">No login yet</span>
+                                        @endif
                                     </div>
                                 </td>
 

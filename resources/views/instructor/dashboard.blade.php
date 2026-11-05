@@ -504,7 +504,7 @@
     </div>
     <div style="padding:16px 20px 20px;display:flex;flex-wrap:wrap;gap:10px;">
         <a href="{{ route('instructor.class.create.form') }}" class="qa-btn teal"><i class="ri-add-circle-line"></i> Create New Class</a>
-        <a href="{{ route('instructor.qr') }}" class="qa-btn emerald"><i class="ri-qr-scan-2-line"></i> View QR Code</a>
+        <a href="{{ route('attendance.scanner') }}" class="qa-btn emerald"><i class="ri-qr-scan-2-line"></i> Scan attendance</a>
         <a href="{{ route('instructor.class.list') }}" class="qa-btn sky"><i class="ri-list-check-3"></i> All Classes</a>
     </div>
 </div>

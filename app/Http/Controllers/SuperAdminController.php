@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Content;
 use App\Models\Event;
 use App\Models\EventRegistration;
+use App\Models\FranchiseApplication;
 use App\Models\FranchiseApplyRequest;
 use App\Models\User;
 use App\Services\EventRegistrationService;
@@ -152,9 +153,9 @@ class SuperAdminController extends Controller
     /**
      * List all users
      */
-    public function allUsers()
+    public function allUsers(Request $request)
     {
-        $users = User::notArchived()->paginate(20);
+        $users = $this->userManagementQuery($request)->paginate(20)->withQueryString();
 
         return view('livewire.laravel-examples.user-management', compact('users'));
     }
@@ -214,58 +215,76 @@ class SuperAdminController extends Controller
     public function changePassword(Request $request, User $user)
     {
         $request->validate([
-            'password' => ['required', 'confirmed', Password::defaults()],
+            'password' => ['required', 'confirmed', 'min:8'],
         ]);
 
         $user->update([
             'password' => Hash::make($request->password),
         ]);
 
-        $this->notifyUserAboutPasswordChange($user, Auth::user());
+        if ($request->boolean('notify_user', true)) {
+            $this->notifyUserAboutPasswordChange($user, Auth::user());
+        }
 
         return redirect()
-            ->route('user-management')
-            ->with('success', 'Password changed successfully.');
+            ->route('superadmin.user.profile', $user)
+            ->with('success', 'New password saved for ' . $user->name . '.');
     }
 
     public function search(Request $request)
     {
         $search = trim((string) $request->input('search', ''));
 
-        if ($search === '') {
+        if ($search === '' && ! $request->filled('faculty') && ! $request->filled('role')) {
             return redirect()->route('superadmin.all-users');
         }
 
-        $users = User::notArchived()
-            ->where(function ($query) use ($search) {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('role', 'like', "%{$search}%");
-            })
-            ->paginate(20)
-            ->appends(['search' => $search]);
+        $users = $this->userManagementQuery($request)->paginate(20)->withQueryString();
 
         return view('livewire.laravel-examples.user-management', compact('users'));
     }
 
     public function filterByRole(Request $request)
     {
-        $role = trim((string) $request->input('role', ''));
-
-        if ($role === '') {
+        if (! $request->filled('role') && ! $request->filled('faculty')) {
             return redirect()->route('superadmin.all-users');
         }
 
-        if (! in_array($role, User::ROLES, true)) {
+        if ($request->filled('role') && ! in_array($request->input('role'), User::ROLES, true)) {
             abort(404);
         }
 
-        $users = User::notArchived()
-            ->where('role', $role)
-            ->paginate(20)
-            ->appends(['role' => $role]);
+        $users = $this->userManagementQuery($request)->paginate(20)->withQueryString();
 
         return view('livewire.laravel-examples.user-management', compact('users'));
+    }
+
+    private function userManagementQuery(Request $request)
+    {
+        $query = User::notArchived();
+        $viewer = Auth::user();
+        $facultyOnly = in_array($viewer?->role, ['admin', 'sub_admin'], true);
+        $facultyGroups = User::facultyGroups();
+        $facultyKey = trim((string) $request->input('faculty', ''));
+
+        if ($facultyKey !== '' && isset($facultyGroups[$facultyKey])) {
+            $query->whereIn('role', $facultyGroups[$facultyKey]['roles']);
+        } elseif ($request->filled('role') && ! $facultyOnly) {
+            $query->where('role', (string) $request->input('role'));
+        } else {
+            $query->whereIn('role', User::facultyRoles());
+        }
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('role', 'like', "%{$search}%");
+            });
+        }
+
+        return $query->orderBy('name');
     }
 
     public function dashboard()
@@ -937,7 +956,7 @@ class SuperAdminController extends Controller
         $stats = [
             'total_notifications' => $user->notifications()->count(),
             'unread_notifications' => $user->notifications()->whereNull('read_at')->count(),
-            'account_age' => now()->diffInDays($user->created_at) . ' days',
+            'account_age' => (int) abs(round($user->created_at->diffInDays(now()))),
             'last_active' => $user->updated_at->diffForHumans(),
             'total_messages_sent' => Message::where('sender_id', $user->id)->count(),
             'total_messages_received' => Message::where('receiver_id', $user->id)->count(),
@@ -1199,7 +1218,7 @@ class SuperAdminController extends Controller
         $stats = [
             'notifications_count' => $user->notifications()->count(),
             'unread_count' => $user->notifications()->whereNull('read_at')->count(),
-            'account_age_days' => now()->diffInDays($user->created_at),
+            'account_age_days' => (int) abs(round($user->created_at->diffInDays(now()))),
             'messages_sent' => Message::where('sender_id', $user->id)->count(),
             'messages_received' => Message::where('receiver_id', $user->id)->count(),
             'groups_count' => $user->chatGroups()->count(),
@@ -2695,6 +2714,121 @@ private function createMessageNotification($message, $receiver, $sender)
             ->withQueryString();
 
         return view('superadmin.franchise.requests', compact('requests', 'filter', 'counts'));
+    }
+
+    /**
+     * Approved franchise applications awaiting (or already given) a business account.
+     */
+    public function franchiseApplications(Request $request)
+    {
+        $filter = $request->query('filter', 'awaiting');
+        if (! in_array($filter, ['awaiting', 'provisioned', 'all'], true)) {
+            $filter = 'awaiting';
+        }
+
+        $base = FranchiseApplication::query()->where('status', 'approved');
+
+        $counts = [
+            'awaiting' => (clone $base)->whereNull('business_user_id')->count(),
+            'provisioned' => (clone $base)->whereNotNull('business_user_id')->count(),
+            'all' => (clone $base)->count(),
+        ];
+
+        $applications = FranchiseApplication::with(['user', 'businessUser', 'provisioner'])
+            ->where('status', 'approved')
+            ->when($filter === 'awaiting', fn ($q) => $q->whereNull('business_user_id'))
+            ->when($filter === 'provisioned', fn ($q) => $q->whereNotNull('business_user_id'))
+            ->latest('approved_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('superadmin.franchise.applications', compact('applications', 'filter', 'counts'));
+    }
+
+    public function showProvisionBusinessAccount(FranchiseApplication $application)
+    {
+        if ($application->status !== 'approved') {
+            return redirect()
+                ->route('superadmin.franchise.applications')
+                ->with('error', 'Only approved applications can be provisioned.');
+        }
+
+        if ($application->isProvisioned()) {
+            return redirect()
+                ->route('superadmin.franchise.applications', ['filter' => 'provisioned'])
+                ->with('info', 'This application already has a business account.');
+        }
+
+        return view('superadmin.franchise.provision', compact('application'));
+    }
+
+    public function provisionBusinessAccount(Request $request, FranchiseApplication $application)
+    {
+        if ($application->status !== 'approved') {
+            return back()->with('error', 'Only approved applications can be provisioned.');
+        }
+
+        if ($application->isProvisioned()) {
+            return redirect()
+                ->route('superadmin.franchise.applications', ['filter' => 'provisioned'])
+                ->with('info', 'This application already has a business account.');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+        ]);
+
+        $password = Str::random(10);
+
+        $businessUser = null;
+
+        DB::transaction(function () use ($application, $validated, $password, &$businessUser) {
+            $businessUser = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'role' => 'business',
+                'password' => Hash::make($password),
+                'is_active' => true,
+                'status' => 'active',
+                'franchise_approved_at' => now(),
+            ]);
+
+            $application->update([
+                'business_user_id' => $businessUser->id,
+                'provisioned_at' => now(),
+                'provisioned_by' => Auth::id(),
+            ]);
+        });
+
+        try {
+            Mail::to($businessUser->email)->send(new SendUserCredentials($businessUser, $password));
+            $emailStatus = "Login credentials sent to {$businessUser->email}.";
+        } catch (\Throwable $e) {
+            \Log::error('Business credential email failed: ' . $e->getMessage());
+            $emailStatus = "Email could not be sent. Temporary password: {$password}";
+        }
+
+        if ($application->user) {
+            try {
+                $application->user->notify('franchise_application_approved', [
+                    'title' => 'Business Account Ready',
+                    'message' => 'Your business account was created at ' . $businessUser->email . '. Check that inbox for login credentials. Your member account is unchanged.',
+                    'application_id' => $application->id,
+                    'business_email' => $businessUser->email,
+                    'icon' => 'check-circle',
+                    'color' => 'success',
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning('Business provision applicant notify failed: ' . $e->getMessage());
+            }
+        }
+
+        $this->notifySuperAdminAboutNewUser($businessUser, Auth::user());
+
+        return redirect()
+            ->route('superadmin.franchise.applications', ['filter' => 'provisioned'])
+            ->with('success', "Business account created for {$application->business_name}. {$emailStatus}");
     }
 
     public function updateApplyRequest(Request $request, FranchiseApplyRequest $applyRequest)

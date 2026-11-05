@@ -86,6 +86,15 @@ public function login(Request $request)
     // Update last login
     $user->update(['last_login_at' => now()]);
 
+    try {
+        \App\Services\NotificationService::notifySecretariesStaffLoggedIn($user);
+    } catch (\Throwable $e) {
+        \Illuminate\Support\Facades\Log::warning('Failed to notify secretaries of API login', [
+            'user_id' => $user->id,
+            'error' => $e->getMessage(),
+        ]);
+    }
+
     return response()->json([
         'success' => true,
         'message' => 'Login successful',

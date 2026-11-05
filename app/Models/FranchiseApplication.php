@@ -11,6 +11,7 @@ class FranchiseApplication extends Model
 
     protected $fillable = [
         'user_id',
+        'business_user_id',
         'full_name',
         'email',
         'phone',
@@ -38,7 +39,9 @@ class FranchiseApplication extends Model
         'reviewed_by',
         'reviewed_at',
         'approved_at',
-        'rejected_at'
+        'rejected_at',
+        'provisioned_at',
+        'provisioned_by',
     ];
 
     protected $casts = [
@@ -48,6 +51,7 @@ class FranchiseApplication extends Model
         'reviewed_at' => 'datetime',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
+        'provisioned_at' => 'datetime',
     ];
 
     public function user()
@@ -55,9 +59,29 @@ class FranchiseApplication extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function businessUser()
+    {
+        return $this->belongsTo(User::class, 'business_user_id');
+    }
+
+    public function provisioner()
+    {
+        return $this->belongsTo(User::class, 'provisioned_by');
+    }
+
     public function reviewer()
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function isProvisioned(): bool
+    {
+        return $this->business_user_id !== null && $this->provisioned_at !== null;
+    }
+
+    public function scopeAwaitingProvision($query)
+    {
+        return $query->where('status', 'approved')->whereNull('business_user_id');
     }
 
     // Status scopes

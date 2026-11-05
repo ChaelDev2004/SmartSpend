@@ -66,9 +66,9 @@
                     <td>{{ $instructor->taught_classes_count }}</td>
                     <td>
                         @if (in_array($instructor->id, $presentIds, true))
-                            <span class="sec-badge ok">Present</span>
+                            <span class="sec-badge ok">Logged today</span>
                         @else
-                            <span class="sec-badge wait">Not scanned</span>
+                            <span class="sec-badge wait">Not logged</span>
                         @endif
                     </td>
                     <td>

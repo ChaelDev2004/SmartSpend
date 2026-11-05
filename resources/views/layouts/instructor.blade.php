@@ -1038,16 +1038,22 @@
                 Attendance
             </a>
 
+            <a href="{{ route('instructor.file-reports.index') }}"
+               class="sb-item {{ request()->routeIs('instructor.file-reports.*') ? 'active' : '' }}">
+                <span class="sb-item-icon"><i class="ri-file-upload-line"></i></span>
+                File reports
+            </a>
+
             <a href="{{ route('user.announcements.index') }}"
                class="sb-item {{ request()->is('instructor/announcements') ? 'active' : '' }}">
                 <span class="sb-item-icon"><i class="ri-megaphone-line"></i></span>
                 Announcements
             </a>
 
-            <a href="{{ route('instructor.qr') }}"
-               class="sb-item {{ request()->is('instructor/instructorQr') ? 'active' : '' }}">
+            <a href="{{ route('attendance.scanner') }}"
+               class="sb-item {{ request()->routeIs('attendance.scanner') ? 'active' : '' }}">
                 <span class="sb-item-icon"><i class="ri-qr-scan-2-line"></i></span>
-                QR Code
+                Scan attendance
             </a>
 
             <!-- Chat Link in Sidebar -->

@@ -205,6 +205,11 @@ class NotificationService
             'event_created' => 'New Event Created',
             'event_cancelled' => 'Event Cancelled',
             'document_uploaded' => 'Document Uploaded',
+            'instructor_file_report_submitted' => 'Instructor File Report',
+            'instructor_file_report_handled' => 'File Report Handled',
+            'instructor_file_report_returned' => 'File Received From Secretary',
+            'attendance_recorded' => 'New Attendance Logged',
+            'staff_logged_in' => 'Staff Signed In',
             'announcement_published' => 'New Announcement',
             'faq_published' => 'New FAQ Published',
             'system_notification' => 'System Update',
@@ -240,11 +245,62 @@ class NotificationService
      * @param array $data
      * @return void
      */
-    public static function notifyRole($role, string $type, array $data = []): void
+    public static function notifyRole($role, string $type, array $data = [], ?int $exceptUserId = null): void
     {
         $roles = is_array($role) ? $role : [$role];
-        $users = User::whereIn('role', $roles)->get();
+        $users = User::query()
+            ->whereIn('role', $roles)
+            ->when($exceptUserId, fn ($q) => $q->where('id', '!=', $exceptUserId))
+            ->get();
         self::send($users, $type, $data);
+    }
+
+    public static function notifySecretaries(string $type, array $data = [], ?int $exceptUserId = null): void
+    {
+        self::notifyRole('secretary', $type, $data, $exceptUserId);
+    }
+
+    public static function notifySecretariesAttendanceRecorded(User $staff, $attendance): void
+    {
+        $time = $attendance->time
+            ? \Carbon\Carbon::parse($attendance->time)->format('g:i A')
+            : now()->format('g:i A');
+
+        $roleLabel = User::formatRoleLabel($staff->role);
+
+        self::notifySecretaries('attendance_recorded', [
+            'title' => 'New attendance logged',
+            'message' => "{$staff->name} ({$roleLabel}) checked in at {$time}.",
+            'icon' => 'clipboard-check',
+            'color' => 'success',
+            'attendance_id' => $attendance->id,
+            'staff_id' => $staff->id,
+            'staff_name' => $staff->name,
+            'action_url' => self::namedRouteUrl('secretary.attendance.logs', ['date' => optional($attendance->date)->toDateString() ?? today()->toDateString()]),
+            'action_text' => 'View logs',
+        ], $staff->id);
+    }
+
+    public static function notifySecretariesStaffLoggedIn(User $user): void
+    {
+        if (! in_array($user->role, ['instructor_admin', 'instructor', 'secretary', 'sub_admin'], true)) {
+            return;
+        }
+
+        // Avoid noisy self-alerts when a secretary signs in.
+        $except = $user->role === 'secretary' ? $user->id : null;
+        $roleLabel = User::formatRoleLabel($user->role);
+
+        self::notifySecretaries('staff_logged_in', [
+            'title' => 'Staff signed in',
+            'message' => "{$user->name} ({$roleLabel}) just logged in.",
+            'icon' => 'log-in',
+            'color' => 'info',
+            'staff_id' => $user->id,
+            'staff_name' => $user->name,
+            'action_url' => self::namedRouteUrl('secretary.dashboard'),
+            'action_text' => 'Open dashboard',
+        ], $except);
     }
 
     public static function notifySuperAdmins(string $type, array $data = []): void
@@ -651,7 +707,13 @@ class NotificationService
         ];
 
         // Determine who can view this document
-        $viewableRoles = json_decode($document->viewable_by, true) ?? [];
+        $viewableRoles = $document->viewable_by;
+        if (is_string($viewableRoles)) {
+            $viewableRoles = json_decode($viewableRoles, true) ?? [];
+        }
+        if (!is_array($viewableRoles)) {
+            $viewableRoles = [];
+        }
 
         if (empty($viewableRoles) || in_array('all', $viewableRoles)) {
             $users = User::all();
@@ -660,6 +722,59 @@ class NotificationService
         }
 
         self::send($users, 'document_uploaded', $data);
+    }
+
+    public static function notifyInstructorFileReportSubmitted($report): void
+    {
+        $report->loadMissing(['instructor', 'sender']);
+
+        self::notifyRole('secretary', 'instructor_file_report_submitted', [
+            'title' => 'Instructor file report',
+            'message' => ($report->instructor->name ?? 'An instructor').' submitted "'.Str::limit($report->title, 50).'".',
+            'icon' => 'file-text',
+            'color' => 'info',
+            'report_id' => $report->id,
+            'action_url' => self::namedRouteUrl('secretary.file-reports.show', $report->id),
+            'action_text' => 'Review report',
+        ]);
+    }
+
+    public static function notifyInstructorFileReportHandled($report): void
+    {
+        $report->loadMissing(['instructor', 'handler']);
+
+        if (! $report->instructor) {
+            return;
+        }
+
+        self::send($report->instructor, 'instructor_file_report_handled', [
+            'title' => 'File report handled',
+            'message' => 'Your report "'.Str::limit($report->title, 50).'" was handled by the secretary.',
+            'icon' => 'check-circle',
+            'color' => 'success',
+            'report_id' => $report->id,
+            'action_url' => self::namedRouteUrl('instructor.file-reports.show', $report->id),
+            'action_text' => 'View report',
+        ]);
+    }
+
+    public static function notifyInstructorFileReportReturned($report): void
+    {
+        $report->loadMissing(['instructor', 'sender']);
+
+        if (! $report->instructor) {
+            return;
+        }
+
+        self::send($report->instructor, 'instructor_file_report_returned', [
+            'title' => 'File received from secretary',
+            'message' => ($report->sender->name ?? 'Secretary').' sent you "'.Str::limit($report->title, 50).'".',
+            'icon' => 'download',
+            'color' => 'info',
+            'report_id' => $report->id,
+            'action_url' => self::namedRouteUrl('instructor.file-reports.show', $report->id),
+            'action_text' => 'Open file',
+        ]);
     }
 
     /**

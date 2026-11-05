@@ -90,6 +90,15 @@ class Login extends Component
             $user->recordLogin();
         }
 
+        try {
+            \App\Services\NotificationService::notifySecretariesStaffLoggedIn($user);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed to notify secretaries of login', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         if (!session()->has('success')) {
             session()->flash('success', 'Welcome back, ' . $user->name . '!');
         }

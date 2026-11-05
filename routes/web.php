@@ -20,7 +20,13 @@ use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Instructor\InstructorDashboardController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\Admin\DailyAttendanceQrController;
 use App\Http\Controllers\Secretary\SecretaryDashboardController;
+use App\Http\Controllers\Secretary\SecretaryDocumentController;
+use App\Http\Controllers\Secretary\SecretaryFileReportController;
+use App\Http\Controllers\Secretary\SecretaryNotificationController;
+use App\Http\Controllers\Instructor\InstructorFileReportController;
+use App\Http\Controllers\Admin\DocumentManagementController;
 use App\Http\Controllers\Student\StudentDashboardController;
 use App\Http\Controllers\Student\StudentClassController;
 use App\Http\Controllers\Instructor\ActivityController;
@@ -179,6 +185,16 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->group(function () {
     Route::get('/pending-users', [SuperAdminController::class, 'pendingUsers'])
         ->name('superadmin.pending-users');
+
+    Route::get('/attendance-qr', [DailyAttendanceQrController::class, 'show'])
+        ->name('superadmin.attendance-qr');
+    Route::get('/attendance-qr/groups/{group}', [DailyAttendanceQrController::class, 'showGroup'])
+        ->name('superadmin.attendance-qr.group')
+        ->where('group', 'instructors|students|sub_admins|secretaries');
+    Route::post('/attendance-qr/generate', [DailyAttendanceQrController::class, 'generate'])
+        ->name('superadmin.attendance-qr.generate');
+    Route::post('/attendance-qr/regenerate', [DailyAttendanceQrController::class, 'regenerate'])
+        ->name('superadmin.attendance-qr.regenerate');
 });
 
 Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->group(function () {
@@ -235,6 +251,20 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     Route::post('/android-app', [SuperAdminController::class, 'publishAndroidApp'])->name('superadmin.android-app.publish');
     Route::post('/android-app/from-path', [SuperAdminController::class, 'publishAndroidAppFromPath'])->name('superadmin.android-app.from-path');
     Route::delete('/android-app', [SuperAdminController::class, 'removeAndroidApp'])->name('superadmin.android-app.remove');
+
+    Route::prefix('documents')->name('superadmin.documents.')->group(function () {
+        Route::get('/', [DocumentManagementController::class, 'index'])->name('index');
+        Route::get('/create', [DocumentManagementController::class, 'create'])->name('create');
+        Route::post('/', [DocumentManagementController::class, 'store'])->name('store');
+        Route::get('/{document}', [DocumentManagementController::class, 'show'])->name('show');
+        Route::get('/{document}/edit', [DocumentManagementController::class, 'edit'])->name('edit');
+        Route::put('/{document}', [DocumentManagementController::class, 'update'])->name('update');
+        Route::delete('/{document}', [DocumentManagementController::class, 'destroy'])->name('destroy');
+        Route::get('/{document}/download', [DocumentManagementController::class, 'download'])->name('download');
+        Route::get('/{document}/view', [DocumentManagementController::class, 'view'])->name('view');
+        Route::post('/{document}/toggle-status', [DocumentManagementController::class, 'toggleStatus'])->name('toggle-status');
+        Route::post('/{document}/toggle-featured', [DocumentManagementController::class, 'toggleFeatured'])->name('toggle-featured');
+    });
 });
 
 Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(function () {
@@ -263,6 +293,9 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(fun
     Route::delete('/content/{content}', [SuperAdminController::class, 'deleteContent'])->name('superadmin.content.destroy');
     Route::get('/franchise/requests', [SuperAdminController::class, 'applyRequests'])->name('superadmin.franchise.requests');
     Route::post('/franchise/requests/{applyRequest}', [SuperAdminController::class, 'updateApplyRequest'])->name('superadmin.franchise.requests.update');
+    Route::get('/franchise/applications', [SuperAdminController::class, 'franchiseApplications'])->name('superadmin.franchise.applications');
+    Route::get('/franchise/applications/{application}/provision', [SuperAdminController::class, 'showProvisionBusinessAccount'])->name('superadmin.franchise.provision');
+    Route::post('/franchise/applications/{application}/provision', [SuperAdminController::class, 'provisionBusinessAccount'])->name('superadmin.franchise.provision.store');
 });
 
 
@@ -290,7 +323,7 @@ Route::middleware(['auth', 'role:instructor_admin'])->group(function () {
 
 
 
-Route::middleware(['auth', 'role:super_admin,admin,sub_admin,secretary'])->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin,sub_admin,secretary,instructor_admin,cbma_student'])->group(function () {
     Route::get('attendance/scanner', [AttendanceController::class, 'scannerPage'])
         ->name('attendance.scanner');
 
@@ -311,6 +344,16 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
         ->name('attendance.scan');
     Route::get('/attendance/logs', [AttendanceController::class, 'logs'])
         ->name('attendance.logs');
+
+    Route::get('/attendance-qr', [DailyAttendanceQrController::class, 'show'])
+        ->name('attendance-qr');
+    Route::get('/attendance-qr/groups/{group}', [DailyAttendanceQrController::class, 'showGroup'])
+        ->name('attendance-qr.group')
+        ->where('group', 'instructors|students|sub_admins|secretaries');
+    Route::post('/attendance-qr/generate', [DailyAttendanceQrController::class, 'generate'])
+        ->name('attendance-qr.generate');
+    Route::post('/attendance-qr/regenerate', [DailyAttendanceQrController::class, 'regenerate'])
+        ->name('attendance-qr.regenerate');
 });
 
 Route::middleware(['auth', 'role:secretary'])->prefix('secretary')->name('secretary.')->group(function () {
@@ -328,6 +371,48 @@ Route::middleware(['auth', 'role:secretary'])->prefix('secretary')->name('secret
 
     Route::get('/report', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'report'])->name('report');
     Route::get('/report/export', [\App\Http\Controllers\Secretary\SecretaryInstructorController::class, 'exportReport'])->name('report.export');
+
+    Route::prefix('documents')->name('documents.')->group(function () {
+        Route::get('/', [SecretaryDocumentController::class, 'index'])->name('index');
+        Route::get('/create', [SecretaryDocumentController::class, 'create'])->name('create');
+        Route::post('/', [SecretaryDocumentController::class, 'store'])->name('store');
+        Route::get('/{document}', [SecretaryDocumentController::class, 'show'])->name('show');
+        Route::delete('/{document}', [SecretaryDocumentController::class, 'destroy'])->name('destroy');
+        Route::get('/{document}/download', [SecretaryDocumentController::class, 'download'])->name('download');
+        Route::get('/{document}/view', [SecretaryDocumentController::class, 'view'])->name('view');
+    });
+
+    Route::prefix('file-reports')->name('file-reports.')->group(function () {
+        Route::get('/', [SecretaryFileReportController::class, 'index'])->name('index');
+        Route::get('/create', [SecretaryFileReportController::class, 'create'])->name('create');
+        Route::post('/', [SecretaryFileReportController::class, 'store'])->name('store');
+        Route::get('/{fileReport}', [SecretaryFileReportController::class, 'show'])->name('show');
+        Route::post('/{fileReport}/handle', [SecretaryFileReportController::class, 'handle'])->name('handle');
+        Route::post('/{fileReport}/reply', [SecretaryFileReportController::class, 'reply'])->name('reply');
+        Route::get('/{fileReport}/download', [SecretaryFileReportController::class, 'download'])->name('download');
+        Route::get('/{fileReport}/view', [SecretaryFileReportController::class, 'view'])->name('view');
+    });
+
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [SecretaryNotificationController::class, 'index'])->name('index');
+        Route::get('/recent', [SecretaryNotificationController::class, 'recent'])->name('recent');
+        Route::get('/unread-count', [SecretaryNotificationController::class, 'unreadCount'])->name('unread-count');
+        Route::post('/mark-all-read', [SecretaryNotificationController::class, 'markAllRead'])->name('mark-all-read');
+        Route::delete('/clear-all', [SecretaryNotificationController::class, 'clearAll'])->name('clear-all');
+        Route::get('/{id}/read', [SecretaryNotificationController::class, 'markRead'])->name('read');
+        Route::delete('/{id}', [SecretaryNotificationController::class, 'destroy'])->name('destroy');
+    });
+});
+
+Route::middleware(['auth', 'role:instructor_admin,instructor'])->prefix('instructor')->name('instructor.')->group(function () {
+    Route::prefix('file-reports')->name('file-reports.')->group(function () {
+        Route::get('/', [InstructorFileReportController::class, 'index'])->name('index');
+        Route::get('/create', [InstructorFileReportController::class, 'create'])->name('create');
+        Route::post('/', [InstructorFileReportController::class, 'store'])->name('store');
+        Route::get('/{fileReport}', [InstructorFileReportController::class, 'show'])->name('show');
+        Route::get('/{fileReport}/download', [InstructorFileReportController::class, 'download'])->name('download');
+        Route::get('/{fileReport}/view', [InstructorFileReportController::class, 'view'])->name('view');
+    });
 });
 
 //instructor activity routes

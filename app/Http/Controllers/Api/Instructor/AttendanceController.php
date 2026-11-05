@@ -344,16 +344,6 @@ class AttendanceController extends Controller
             ]);
         }
 
-        // Check if instructor has QR token
-        if (!$instructor->qr_token) {
-            return response()->json([
-                'success' => true,
-                'eligible' => false,
-                'reason' => 'no_qr_token',
-                'message' => 'You do not have a QR token assigned'
-            ]);
-        }
-
         // Check if within working hours (optional)
         $currentTime = now();
         $startTime = Carbon::today()->setHour(7)->setMinute(0); // 7:00 AM
@@ -365,15 +355,15 @@ class AttendanceController extends Controller
             'success' => true,
             'eligible' => true,
             'within_working_hours' => $withinHours,
-            'qr_token' => $instructor->qr_token,
+            'mode' => 'station',
+            'message' => $withinHours
+                ? 'Scan the admin daily attendance QR to check in'
+                : 'You are outside regular check-in hours (7:00 AM - 10:00 AM)',
             'current_time' => $currentTime->format('H:i:s'),
             'check_in_window' => [
                 'start' => $startTime->format('H:i:s'),
                 'end' => $endTime->format('H:i:s'),
             ],
-            'message' => $withinHours
-                ? 'You are eligible to check in'
-                : 'You are outside regular check-in hours (7:00 AM - 10:00 AM)'
         ]);
     }
 

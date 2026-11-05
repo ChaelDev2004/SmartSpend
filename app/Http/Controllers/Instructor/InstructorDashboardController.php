@@ -151,53 +151,12 @@ class InstructorDashboardController extends Controller
         );
     }
 
-    // Show or generate QR code for attendance
+    // Attendance check-in uses the admin daily station QR — send instructors to the scanner.
     public function qrCode(Request $request)
     {
-        $user = Auth::user();
-
-        $qrDirectory = public_path('qr');
-        if (!File::exists($qrDirectory)) {
-            File::makeDirectory($qrDirectory, 0755, true);
-        }
-
-        if (!$user->qr_token || $request->boolean('regenerate')) {
-            $user->qr_token = bin2hex(random_bytes(16));
-            $user->qr_code_path = null;
-            $user->save();
-        }
-
-        $fileName = 'qr/instructor_' . $user->id . '.png';
-        $filePath = public_path($fileName);
-
-        // Always write the PNG so the scanner receives the raw qr_token
-        QrCode::format('png')
-            ->size(400)
-            ->margin(1)
-            ->generate($user->qr_token, $filePath);
-
-        if ($user->qr_code_path !== $fileName) {
-            $user->qr_code_path = $fileName;
-            $user->save();
-        }
-
-        if ($request->boolean('regenerate')) {
-            return redirect()
-                ->route('instructor.qr')
-                ->with('success', 'Your attendance QR code has been regenerated.');
-        }
-
-        $todayScans = \App\Models\Attendance::where('instructor_id', $user->id)
-            ->whereDate('date', today())
-            ->count();
-
-        $totalScans = \App\Models\Attendance::where('instructor_id', $user->id)->count();
-
-        $lastScan = \App\Models\Attendance::where('instructor_id', $user->id)
-            ->latest('created_at')
-            ->first();
-
-        return view('instructor.qr', compact('user', 'todayScans', 'totalScans', 'lastScan'));
+        return redirect()
+            ->route('attendance.scanner')
+            ->with('success', 'Scan the admin daily attendance QR to check in.');
     }
 public function createClass(Request $request)
 {
