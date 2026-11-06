@@ -24,7 +24,9 @@ use App\Services\EventRegistrationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class FranchisingAdminController extends Controller
@@ -1180,17 +1182,44 @@ class FranchisingAdminController extends Controller
         FranchiseApplication $application,
         BusinessAccountProvisionService $provisioner
     ) {
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
+        ], [
+            'email.unique' => 'That email is already a login. Use a different email for the business account.',
         ]);
 
-        $result = $provisioner->provision(
-            $application,
-            $request->user(),
-            $validated['name'],
-            $validated['email']
-        );
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            $result = $provisioner->provision(
+                $application,
+                $request->user(),
+                $validator->validated()['name'],
+                $validator->validated()['email']
+            );
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?: 'This application cannot be provisioned.',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Throwable $e) {
+            Log::error('Business account provision failed: ' . $e->getMessage(), [
+                'application_id' => $application->id,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not create the business account.',
+            ], 500);
+        }
 
         $application->refresh()->load(['user', 'businessUser', 'provisioner']);
 
@@ -1218,6 +1247,7 @@ class FranchisingAdminController extends Controller
             'is_provisioned' => $application->isProvisioned(),
             'suggested_name' => $application->business_name ?: $application->full_name,
             'suggested_email' => $application->email,
+            'suggested_email_taken' => User::where('email', $application->email)->exists(),
             'provisioned_at' => optional($application->provisioned_at)->toIso8601String(),
             'provisioned_by' => $application->provisioner ? [
                 'id' => $application->provisioner->id,

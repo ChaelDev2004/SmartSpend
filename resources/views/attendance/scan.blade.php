@@ -645,6 +645,7 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const root = document.documentElement;
             const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
             const html5QrCode = new Html5Qrcode('qr-reader');
             const successSound = document.getElementById('success-sound');
@@ -828,25 +829,51 @@
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken,
-                        'Accept': 'application/json'
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
                     },
                     body: JSON.stringify({ qr_token: decodedText })
                 })
-                .then(res => {
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    return res.json();
+                .then(async (res) => {
+                    const raw = await res.text();
+                    let data = null;
+                    try {
+                        data = raw ? JSON.parse(raw) : null;
+                    } catch (_) {
+                        data = null;
+                    }
+                    if (!data || typeof data !== 'object') {
+                        throw new Error(res.ok
+                            ? 'Server returned an unexpected response.'
+                            : `Scan failed (HTTP ${res.status}).`);
+                    }
+                    if (!data.status && data.success === true) data.status = 'success';
+                    if (!data.status && data.success === false) data.status = 'error';
+                    if (!res.ok && data.status !== 'success') {
+                        data.status = 'error';
+                        data.message = data.message || `Scan failed (HTTP ${res.status}).`;
+                    }
+                    return data;
                 })
                 .then(data => {
-                    const sound = data.status === 'success' ? successSound : errorSound;
-                    sound.currentTime = 0;
-                    sound.play().catch(() => {});
-                    showNotification(data);
-                    addRecentScan({
-                        status: data.status,
-                        message: data.message,
-                        instructor_name: data.instructor_name || data.student_name,
-                        time: data.time
-                    });
+                    const ok = data.status === 'success';
+                    const sound = ok ? successSound : errorSound;
+                    if (sound) {
+                        sound.currentTime = 0;
+                        sound.play().catch(() => {});
+                    }
+                    try {
+                        showNotification(data);
+                        addRecentScan({
+                            status: data.status,
+                            message: data.message,
+                            instructor_name: data.instructor_name || data.student_name,
+                            time: data.time
+                        });
+                    } catch (uiError) {
+                        console.error(uiError);
+                    }
+                    updateStatus(ok ? 'Attendance recorded' : (data.message || 'Scan failed'), ok ? 'ready' : 'error');
                     setTimeout(() => {
                         if (!isPaused) {
                             html5QrCode.resume();
@@ -856,10 +883,15 @@
                 })
                 .catch(error => {
                     console.error(error);
-                    updateStatus('Network error', 'error');
+                    const offline = !navigator.onLine;
+                    const title = offline ? 'Network error' : 'Scan failed';
+                    const text = offline
+                        ? 'Failed to process scan. Check your connection.'
+                        : (error.message || 'Could not read the scan response.');
+                    updateStatus(title, 'error');
                     Swal.fire({
-                        title: 'Network error',
-                        text: 'Failed to process scan. Check your connection.',
+                        title,
+                        text,
                         icon: 'error',
                         timer: 3000,
                         showConfirmButton: false,
@@ -868,8 +900,8 @@
                     });
                     addRecentScan({
                         status: 'error',
-                        message: error.message,
-                        instructor_name: 'Network Error'
+                        message: text,
+                        instructor_name: title
                     });
                     setTimeout(() => {
                         if (!isPaused) {
