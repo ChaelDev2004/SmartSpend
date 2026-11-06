@@ -25,8 +25,10 @@
     </div>
 
     <article class="ep-card">
-        @if($event->image_url)
+        @if($event->attachmentIsImage())
             <img class="ep-img" src="{{ $event->image_url }}" alt="{{ $event->title }}">
+        @elseif($event->attachmentExtension())
+            <div class="ep-chip" style="margin-bottom:16px;">{{ strtoupper($event->attachmentExtension()) }} file</div>
         @endif
 
         <h1 style="margin:0 0 8px;font-size:1.7rem;letter-spacing:-.02em;">{{ $event->title }}</h1>

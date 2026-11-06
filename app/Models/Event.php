@@ -80,18 +80,31 @@ class Event extends Model
     }
 
     /**
-     * Approved events shown on guest, working, and non-working event pages.
+     * Guest, working, and non-working feeds only include events Super Admin
+     * (or a member publish) has posted.
      */
     public function scopeVisible($query)
     {
-        return $query->where('status', self::STATUS_APPROVED)
-            ->whereNull('cancelled_at');
+        return $query->posted();
     }
 
     public function isVisible(): bool
     {
-        return $this->status === self::STATUS_APPROVED
-            && $this->cancelled_at === null;
+        return $this->isPosted();
+    }
+
+    public function attachmentExtension(): ?string
+    {
+        $ext = strtolower((string) pathinfo((string) $this->image, PATHINFO_EXTENSION));
+
+        return $ext !== '' ? $ext : null;
+    }
+
+    public function attachmentIsImage(): bool
+    {
+        return in_array($this->attachmentExtension(), [
+            'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg',
+        ], true);
     }
 
     /**
@@ -179,7 +192,13 @@ class Event extends Model
             $role = auth()->user()->role;
         }
 
-        return in_array($role, $this->mop_roles ?? [], true);
+        $role = str_replace('-', '_', strtolower((string) $role));
+        $roles = array_map(
+            fn ($item) => str_replace('-', '_', strtolower((string) $item)),
+            $this->mop_roles ?? []
+        );
+
+        return $role !== '' && in_array($role, $roles, true);
     }
 
     /**

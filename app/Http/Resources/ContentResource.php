@@ -38,7 +38,11 @@ class ContentResource extends JsonResource
             'price' => $this->price ?? null,
             'contact_info' => $this->contact_info ?? null,
 
-            'image_url' => $fileUrl,
+            'image_url' => $this->type === 'image' ? $fileUrl : ($this->first_image ?: null),
+            'file_url' => $fileUrl,
+            'file_type' => $this->file_type
+                ?: ($fileUrl ? strtolower((string) pathinfo((string) $this->file_path, PATHINFO_EXTENSION)) : null),
+            'file_name' => $this->file_path ? basename((string) $this->file_path) : null,
             'video_url' => $this->type === 'video'
                 ? ($this->video_url ?: $fileUrl)
                 : null,

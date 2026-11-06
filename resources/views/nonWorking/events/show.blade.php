@@ -37,11 +37,15 @@
             </div>
 
             <!-- Event Image -->
-            @if($event->image)
+            @if($event->attachmentIsImage())
                 <img src="{{ $event->image_url ?? \App\Support\FilePreview::storageUrl($event->image) }}"
                      class="card-img-top"
                      alt="{{ $event->title }}"
                      style="max-height: 400px; object-fit: cover;">
+            @elseif($event->attachmentExtension())
+                <div class="px-3 py-3">
+                    <span class="badge bg-primary">{{ strtoupper($event->attachmentExtension()) }}</span>
+                </div>
             @endif
 
             <div class="card-body">

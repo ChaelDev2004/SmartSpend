@@ -36,7 +36,12 @@ class EventResource extends JsonResource
             'max_attendees' => $this->max_attendees,
             'current_attendees' => $this->when(isset($this->attendees_count), $this->attendees_count, 0),
             'is_full' => $this->max_attendees ? ($this->attendees_count >= $this->max_attendees) : false,
-            'image_url' => $this->image_url,
+            'image_url' => $this->attachmentIsImage() ? $this->image_url : null,
+            'file_url' => $this->image
+                ? \App\Support\FilePreview::storageUrl($this->image)
+                : null,
+            'file_type' => $this->attachmentExtension(),
+            'file_name' => $this->image ? basename((string) $this->image) : null,
             'banner_url' => $this->banner_url ?? null,
             'view_count' => $this->view_count ?? 0,
             'reposts_count' => (int) ($this->reposts_count ?? ($this->relationLoaded('reposts') ? $this->reposts->count() : 0)),

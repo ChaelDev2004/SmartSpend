@@ -257,8 +257,10 @@
     <div>
         <div class="wes-panel">
             <div class="wes-media {{ $isUpcoming ? '' : 'is-past' }}">
-                @if($event->image)
+                @if($event->attachmentIsImage())
                 <img src="{{ $event->image_url ?? \App\Support\FilePreview::storageUrl($event->image) }}" alt="Cover image for {{ $event->title }}">
+                @elseif($event->attachmentExtension())
+                <span style="font-size:.95rem;font-weight:800;letter-spacing:.04em;">{{ strtoupper($event->attachmentExtension()) }}</span>
                 @else
                 <i class="fas fa-calendar-alt" aria-hidden="true"></i>
                 @endif

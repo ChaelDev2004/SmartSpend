@@ -8,6 +8,7 @@ use App\Models\EventRegistration;
 use App\Models\FranchiseApplication;
 use App\Models\FranchiseApplyRequest;
 use App\Models\User;
+use App\Services\BusinessAccountProvisionService;
 use App\Services\EventRegistrationService;
 use App\Services\NotificationService;
 use App\Models\Notification;
@@ -2187,7 +2188,7 @@ private function createMessageNotification($message, $receiver, $sender)
             'description' => 'required|string',
             'event_date' => 'required|date|after_or_equal:today',
             'location' => 'nullable|string|max:255',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'image' => 'nullable|file|mimes:jpeg,png,jpg,gif,webp,pdf,doc,docx|max:10240',
         ], $this->eventPurposeRules()));
 
         $event = Event::create(array_merge([
@@ -2407,7 +2408,7 @@ private function createMessageNotification($message, $receiver, $sender)
             'description' => 'required|string',
             'event_date' => 'required|date',
             'location' => 'nullable|string|max:255',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'image' => 'nullable|file|mimes:jpeg,png,jpg,gif,webp,pdf,doc,docx|max:10240',
             'remove_image' => 'nullable|boolean',
             'remove_payment_qr' => 'nullable|boolean',
         ], $this->eventPurposeRules());
@@ -2779,56 +2780,21 @@ private function createMessageNotification($message, $receiver, $sender)
             'email' => 'required|email|max:255|unique:users,email',
         ]);
 
-        $password = Str::random(10);
+        $result = app(BusinessAccountProvisionService::class)->provision(
+            $application,
+            Auth::user(),
+            $validated['name'],
+            $validated['email']
+        );
 
-        $businessUser = null;
-
-        DB::transaction(function () use ($application, $validated, $password, &$businessUser) {
-            $businessUser = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'role' => 'business',
-                'password' => Hash::make($password),
-                'is_active' => true,
-                'status' => 'active',
-                'franchise_approved_at' => now(),
-            ]);
-
-            $application->update([
-                'business_user_id' => $businessUser->id,
-                'provisioned_at' => now(),
-                'provisioned_by' => Auth::id(),
-            ]);
-        });
-
-        try {
-            Mail::to($businessUser->email)->send(new SendUserCredentials($businessUser, $password));
-            $emailStatus = "Login credentials sent to {$businessUser->email}.";
-        } catch (\Throwable $e) {
-            \Log::error('Business credential email failed: ' . $e->getMessage());
-            $emailStatus = "Email could not be sent. Temporary password: {$password}";
+        $message = $result['message'];
+        if (! $result['email_sent'] && $result['temporary_password']) {
+            $message .= ' Temporary password: ' . $result['temporary_password'];
         }
-
-        if ($application->user) {
-            try {
-                $application->user->notify('franchise_application_approved', [
-                    'title' => 'Business Account Ready',
-                    'message' => 'Your business account was created at ' . $businessUser->email . '. Check that inbox for login credentials. Your member account is unchanged.',
-                    'application_id' => $application->id,
-                    'business_email' => $businessUser->email,
-                    'icon' => 'check-circle',
-                    'color' => 'success',
-                ]);
-            } catch (\Throwable $e) {
-                \Log::warning('Business provision applicant notify failed: ' . $e->getMessage());
-            }
-        }
-
-        $this->notifySuperAdminAboutNewUser($businessUser, Auth::user());
 
         return redirect()
             ->route('superadmin.franchise.applications', ['filter' => 'provisioned'])
-            ->with('success', "Business account created for {$application->business_name}. {$emailStatus}");
+            ->with('success', $message);
     }
 
     public function updateApplyRequest(Request $request, FranchiseApplyRequest $applyRequest)

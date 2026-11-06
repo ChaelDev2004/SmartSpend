@@ -364,7 +364,12 @@ class MemberPostController extends Controller
             'status' => $event->status,
             'status_label' => $this->eventStatusLabel($event),
             'is_posted' => $event->isPosted(),
-            'image_url' => $event->image_url,
+            'image_url' => $event->attachmentIsImage() ? $event->image_url : null,
+            'file_url' => $event->image
+                ? \App\Support\FilePreview::storageUrl($event->image)
+                : null,
+            'file_type' => $event->attachmentExtension(),
+            'file_name' => $event->image ? basename((string) $event->image) : null,
             'posted_at' => optional($event->posted_at)->toISOString(),
             'cancelled_at' => optional($event->cancelled_at)->toISOString(),
             'purpose' => $event->isMop() ? Event::PURPOSE_MOP : $event->purpose,

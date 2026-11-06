@@ -14,7 +14,9 @@ use App\Models\Event;
 use App\Models\EventComment;
 use App\Models\EventLike;
 use App\Models\EventRegistration;
+use App\Models\FranchiseApplication;
 use App\Models\User;
+use App\Services\BusinessAccountProvisionService;
 use App\Services\ContentEngagementService;
 use App\Services\DocumentEngagementService;
 use App\Services\EventEngagementService;
@@ -1117,5 +1119,118 @@ class FranchisingAdminController extends Controller
             'message' => 'Like removed.',
             'data' => $summary,
         ]);
+    }
+
+    /**
+     * GET /api/franchising-admin/franchise/applications?filter=awaiting|provisioned|all
+     */
+    public function franchiseApplications(Request $request)
+    {
+        $filter = $request->query('filter', 'awaiting');
+        if (! in_array($filter, ['awaiting', 'provisioned', 'all'], true)) {
+            $filter = 'awaiting';
+        }
+
+        $base = FranchiseApplication::query()->where('status', 'approved');
+
+        $applications = FranchiseApplication::with(['user', 'businessUser', 'provisioner'])
+            ->where('status', 'approved')
+            ->when($filter === 'awaiting', fn ($q) => $q->whereNull('business_user_id'))
+            ->when($filter === 'provisioned', fn ($q) => $q->whereNotNull('business_user_id'))
+            ->latest('approved_at')
+            ->paginate(min((int) $request->query('per_page', 12), 50));
+
+        return response()->json([
+            'success' => true,
+            'filter' => $filter,
+            'counts' => [
+                'awaiting' => (clone $base)->whereNull('business_user_id')->count(),
+                'provisioned' => (clone $base)->whereNotNull('business_user_id')->count(),
+                'all' => (clone $base)->count(),
+            ],
+            'data' => collect($applications->items())->map(fn ($application) => $this->franchiseProvisionPayload($application))->values(),
+            'meta' => [
+                'current_page' => $applications->currentPage(),
+                'last_page' => $applications->lastPage(),
+                'per_page' => $applications->perPage(),
+                'total' => $applications->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * GET /api/franchising-admin/franchise/applications/{application}
+     */
+    public function showFranchiseApplication(FranchiseApplication $application)
+    {
+        $application->load(['user', 'businessUser', 'provisioner']);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->franchiseProvisionPayload($application),
+        ]);
+    }
+
+    /**
+     * POST /api/franchising-admin/franchise/applications/{application}/provision
+     * Body: { "name": "...", "email": "..." }
+     */
+    public function provisionBusinessAccount(
+        Request $request,
+        FranchiseApplication $application,
+        BusinessAccountProvisionService $provisioner
+    ) {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+        ]);
+
+        $result = $provisioner->provision(
+            $application,
+            $request->user(),
+            $validated['name'],
+            $validated['email']
+        );
+
+        $application->refresh()->load(['user', 'businessUser', 'provisioner']);
+
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+            'email_sent' => $result['email_sent'],
+            'temporary_password' => $result['temporary_password'],
+            'data' => $this->franchiseProvisionPayload($application),
+        ], 201);
+    }
+
+    private function franchiseProvisionPayload(FranchiseApplication $application): array
+    {
+        $business = $application->businessUser;
+
+        return [
+            'id' => $application->id,
+            'status' => $application->status,
+            'business_name' => $application->business_name,
+            'applicant_name' => $application->full_name,
+            'application_email' => $application->email,
+            'member_email' => $application->user?->email,
+            'approved_at' => optional($application->approved_at)->toIso8601String(),
+            'is_provisioned' => $application->isProvisioned(),
+            'suggested_name' => $application->business_name ?: $application->full_name,
+            'suggested_email' => $application->email,
+            'provisioned_at' => optional($application->provisioned_at)->toIso8601String(),
+            'provisioned_by' => $application->provisioner ? [
+                'id' => $application->provisioner->id,
+                'name' => $application->provisioner->name,
+            ] : null,
+            'business_user' => $business ? [
+                'id' => $business->id,
+                'name' => $business->name,
+                'email' => $business->email,
+                'role' => $business->role,
+                'has_approved_franchise' => $business->hasApprovedFranchiseApplication(),
+                'can_post_mop' => $business->hasApprovedFranchiseApplication(),
+            ] : null,
+        ];
     }
 }

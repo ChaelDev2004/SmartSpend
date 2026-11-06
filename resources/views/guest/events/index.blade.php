@@ -28,12 +28,16 @@
         @foreach($events as $event)
             <a href="{{ route('guest.events.show', $event) }}"
                class="group rounded-2xl border border-gray-100 bg-white shadow-sm hover:shadow-md hover:border-emerald-100 transition-all overflow-hidden">
-                @if($event->image)
+                @if($event->attachmentIsImage())
                     <div class="aspect-[16/9] bg-gray-100 overflow-hidden">
                         <img src="{{ $event->image_url }}"
                              alt="{{ $event->title }}"
                              class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform"
                              loading="lazy">
+                    </div>
+                @elseif($event->attachmentExtension())
+                    <div class="aspect-[16/9] bg-emerald-50 flex items-center justify-center">
+                        <span class="rounded-full bg-white px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-100">{{ $event->attachmentExtension() }}</span>
                     </div>
                 @endif
                 <div class="p-5">

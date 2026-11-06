@@ -389,6 +389,13 @@ Route::prefix('franchising-admin')
         Route::prefix('reports')->group(function () {
             Route::get('/', [FranchisingAdminController::class, 'reports']);
         });
+
+        // Approved franchise applications → new business account
+        Route::prefix('franchise')->group(function () {
+            Route::get('/applications', [FranchisingAdminController::class, 'franchiseApplications']);
+            Route::get('/applications/{application}', [FranchisingAdminController::class, 'showFranchiseApplication']);
+            Route::post('/applications/{application}/provision', [FranchisingAdminController::class, 'provisionBusinessAccount']);
+        });
     });
 
 Route::prefix('sub-admin')

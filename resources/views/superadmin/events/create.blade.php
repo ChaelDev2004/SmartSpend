@@ -33,8 +33,9 @@
             </label>
         </fieldset>
         @include('superadmin.events._mop-fields')
-        <label>Image
-            <input type="file" name="image" accept="image/*" style="display:block;margin-top:6px;">
+        <label>File (optional)
+            <input type="file" name="image" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,image/*" style="display:block;margin-top:6px;">
+            <span style="display:block;margin-top:6px;color:#5a736e;font-size:.82rem;">JPG, PNG, WEBP, PDF, DOC, or DOCX. The file type is shown on guest, working, and non-working feeds.</span>
         </label>
         <div style="display:flex;gap:10px;">
             <button type="submit" style="background:#0e7c6b;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:700;">Publish event</button>

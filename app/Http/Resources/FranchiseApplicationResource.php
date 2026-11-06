@@ -66,6 +66,10 @@ class FranchiseApplicationResource extends JsonResource
             'is_pending' => $this->isPending(),
             'is_approved' => $this->isApproved(),
             'is_rejected' => $this->isRejected(),
+            'is_provisioned' => $this->isProvisioned(),
+            'business_user_id' => $this->business_user_id,
+            'provisioned_at' => $this->provisioned_at ? $this->provisioned_at->toISOString() : null,
+            'approved_at' => $this->approved_at ? $this->approved_at->toISOString() : null,
 
             // Admin Feedback
             'admin_notes' => $this->admin_notes,

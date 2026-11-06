@@ -58,17 +58,21 @@
 
         @include('superadmin.events._mop-fields', ['event' => $event])
 
-        <label>Image
-            @if($event->image_url)
+        <label>File (optional)
+            @if($event->image)
                 <div>
-                    <img class="ep-preview" src="{{ $event->image_url }}" alt="Current event image">
+                    @if($event->attachmentIsImage())
+                        <img class="ep-preview" src="{{ $event->image_url }}" alt="Current event file">
+                    @else
+                        <div class="ep-chip">{{ strtoupper($event->attachmentExtension() ?? 'FILE') }}</div>
+                    @endif
                     <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600;">
                         <input type="checkbox" name="remove_image" value="1" @checked(old('remove_image'))>
-                        Remove current image
+                        Remove current file
                     </label>
                 </div>
             @endif
-            <input type="file" name="image" accept="image/*" style="display:block;margin-top:6px;">
+            <input type="file" name="image" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,image/*" style="display:block;margin-top:6px;">
         </label>
 
         <div class="ep-actions">

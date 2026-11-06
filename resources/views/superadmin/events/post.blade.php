@@ -127,12 +127,14 @@
             @foreach($events as $event)
                 @php $isPosted = $event->isPosted(); @endphp
                 <article class="ep-card">
-                    @if($event->image_url)
+                    @if($event->attachmentIsImage())
                         <a href="{{ route('superadmin.events.show', $event) }}">
                             <img class="ep-thumb" src="{{ $event->image_url }}" alt="{{ $event->title }}">
                         </a>
+                    @elseif($event->attachmentExtension())
+                        <div class="ep-thumb-empty">{{ strtoupper($event->attachmentExtension()) }}</div>
                     @else
-                        <div class="ep-thumb-empty">No image</div>
+                        <div class="ep-thumb-empty">No file</div>
                     @endif
                     <div>
                         <h2 class="ep-card-title">
@@ -234,7 +236,7 @@
             </fieldset>
             @include('superadmin.events._mop-fields')
             <label>Image
-                <input type="file" name="image" accept="image/*" style="display:block;margin-top:6px;">
+                <input type="file" name="image" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,image/*" style="display:block;margin-top:6px;">
             </label>
             <div class="ep-form-actions">
                 <button type="submit" class="ep-btn">Publish event</button>

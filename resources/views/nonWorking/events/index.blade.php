@@ -62,11 +62,16 @@
                             <div class="col-md-6 col-lg-4 mb-4">
                                 <div class="card h-100">
                                     <!-- Event Image -->
-                                    @if($event->image)
+                                    @if($event->attachmentIsImage())
                                         <img src="{{ $event->image_url ?? \App\Support\FilePreview::storageUrl($event->image) }}"
                                              class="card-img-top"
                                              alt="{{ $event->title }}"
                                              style="height: 180px; object-fit: cover;">
+                                    @elseif($event->attachmentExtension())
+                                        <div class="card-img-top bg-light d-flex align-items-center justify-content-center"
+                                             style="height: 180px;">
+                                            <span class="badge bg-primary">{{ strtoupper($event->attachmentExtension()) }}</span>
+                                        </div>
                                     @else
                                         <div class="card-img-top bg-light d-flex align-items-center justify-content-center"
                                              style="height: 180px;">
