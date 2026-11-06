@@ -651,8 +651,10 @@
             const successSound = document.getElementById('success-sound');
             const errorSound = document.getElementById('error-sound');
 
+            const scanUrl = @json(auth()->user()->role === 'sub_admin' ? route('subadmin.attendance.scan', [], false) : route('attendance.scan', [], false));
             let isFrontCamera = false;
             let isPaused = false;
+            let scanBusy = false;
             let scanCount = 0;
             let todayCount = 0;
             const sessionStart = Date.now();
@@ -819,81 +821,59 @@
                 }
             }
 
-            function onScanSuccess(decodedText) {
-                if (isPaused) return;
+            async function onScanSuccess(decodedText) {
+                if (isPaused || scanBusy) return;
+                scanBusy = true;
                 updateStatus('Processing...', 'processing');
-                html5QrCode.pause();
+                try { html5QrCode.pause(true); } catch (_) {}
 
-                fetch("{{ auth()->user()->role === 'sub_admin' ? route('subadmin.attendance.scan') : route('attendance.scan') }}", {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
-                        'Accept': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({ qr_token: decodedText })
-                })
-                .then(async (res) => {
-                    const raw = await res.text();
-                    let data = null;
-                    try {
-                        data = raw ? JSON.parse(raw) : null;
-                    } catch (_) {
-                        data = null;
-                    }
+                try {
+                    const res = await fetch(scanUrl, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: JSON.stringify({ qr_token: decodedText })
+                    });
+
+                    const data = await res.json().catch(() => null);
                     if (!data || typeof data !== 'object') {
-                        throw new Error(res.ok
-                            ? 'Server returned an unexpected response.'
-                            : `Scan failed (HTTP ${res.status}).`);
+                        throw new Error(res.status === 419
+                            ? 'Your session expired. Refresh this page and scan again.'
+                            : 'The scanner could not read the server response. Refresh this page and scan again.');
                     }
+
                     if (!data.status && data.success === true) data.status = 'success';
-                    if (!data.status && data.success === false) data.status = 'error';
-                    if (!res.ok && data.status !== 'success') {
-                        data.status = 'error';
-                        data.message = data.message || `Scan failed (HTTP ${res.status}).`;
-                    }
-                    return data;
-                })
-                .then(data => {
+                    if (!data.status) data.status = 'error';
+                    data.message = data.message || 'Could not record this scan.';
+
                     const ok = data.status === 'success';
                     const sound = ok ? successSound : errorSound;
                     if (sound) {
                         sound.currentTime = 0;
                         sound.play().catch(() => {});
                     }
-                    try {
-                        showNotification(data);
-                        addRecentScan({
-                            status: data.status,
-                            message: data.message,
-                            instructor_name: data.instructor_name || data.student_name,
-                            time: data.time
-                        });
-                    } catch (uiError) {
-                        console.error(uiError);
-                    }
-                    updateStatus(ok ? 'Attendance recorded' : (data.message || 'Scan failed'), ok ? 'ready' : 'error');
-                    setTimeout(() => {
-                        if (!isPaused) {
-                            html5QrCode.resume();
-                            updateStatus('Ready to scan');
-                        }
-                    }, 2000);
-                })
-                .catch(error => {
+                    showNotification(data);
+                    addRecentScan({
+                        status: data.status,
+                        message: data.message,
+                        instructor_name: data.instructor_name || data.student_name,
+                        time: data.time
+                    });
+                    updateStatus(ok ? 'Attendance recorded' : data.message, ok ? 'ready' : 'error');
+                } catch (error) {
                     console.error(error);
-                    const offline = !navigator.onLine;
-                    const title = offline ? 'Network error' : 'Scan failed';
-                    const text = offline
-                        ? 'Failed to process scan. Check your connection.'
-                        : (error.message || 'Could not read the scan response.');
-                    updateStatus(title, 'error');
+                    const text = error.message || 'Could not record this scan. Refresh the page and try again.';
+                    updateStatus('Scan failed', 'error');
                     Swal.fire({
-                        title,
+                        title: 'Scan failed',
                         text,
                         icon: 'error',
-                        timer: 3000,
+                        timer: 4000,
                         showConfirmButton: false,
                         toast: true,
                         position: 'top-end'
@@ -901,15 +881,17 @@
                     addRecentScan({
                         status: 'error',
                         message: text,
-                        instructor_name: title
+                        instructor_name: 'Scan failed'
                     });
+                } finally {
                     setTimeout(() => {
+                        scanBusy = false;
                         if (!isPaused) {
-                            html5QrCode.resume();
+                            try { html5QrCode.resume(); } catch (_) {}
                             updateStatus('Ready to scan');
                         }
-                    }, 2000);
-                });
+                    }, 1600);
+                }
             }
 
             function onScanFailure(error) {

@@ -65,11 +65,24 @@ class InstructorAttendanceScanService
             $token = $this->alternativeExtraction($scannedText);
         }
 
+        if (! $this->stationQr->todayCode()) {
+            return [
+                'ok' => false,
+                'code' => 'no_code',
+                'message' => 'No attendance QR has been generated for today. Ask an admin to generate it, then scan that code.',
+                'instructor' => null,
+                'attendance' => null,
+                'time' => null,
+                'time_formatted' => null,
+                'date' => null,
+            ];
+        }
+
         if (! $this->stationQr->isValidToken($token)) {
             return [
                 'ok' => false,
                 'code' => 'invalid_token',
-                'message' => 'Invalid or expired attendance QR. Ask admin for today\'s code.',
+                'message' => 'That QR is not today\'s attendance code. Scan the code on the admin Attendance QR page.',
                 'instructor' => null,
                 'attendance' => null,
                 'time' => null,

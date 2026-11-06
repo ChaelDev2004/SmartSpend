@@ -95,28 +95,39 @@ class AttendanceController extends Controller
 
     public function scanQr(Request $request)
     {
-        $request->validate([
-            'qr_token' => 'required|string',
-        ]);
+        $token = $request->input('qr_token');
 
-        $result = $this->scanService->scan(
-            $request->qr_token,
-            auth()->id()
-        );
-
-        if (!$result['ok']) {
+        if (! is_string($token) || trim($token) === '') {
             return response()->json([
-                'status'  => 'error',
+                'status' => 'error',
+                'message' => 'No QR code was received. Hold the code steady and scan again.',
+            ]);
+        }
+
+        try {
+            $result = $this->scanService->scan($token, (int) auth()->id());
+        } catch (\Throwable $e) {
+            \Log::error('Attendance scan failed: ' . $e->getMessage());
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Could not record this scan. Refresh the page and try again.',
+            ]);
+        }
+
+        if (! $result['ok']) {
+            return response()->json([
+                'status' => 'error',
                 'message' => $result['message'],
             ]);
         }
 
         return response()->json([
-            'status'          => 'success',
-            'message'         => $result['message'],
+            'status' => 'success',
+            'message' => $result['message'],
             'instructor_name' => $result['instructor']->name,
-            'instructor_id'   => $result['instructor']->id,
-            'time'            => $result['time_formatted'],
+            'instructor_id' => $result['instructor']->id,
+            'time' => $result['time_formatted'],
         ]);
     }
 

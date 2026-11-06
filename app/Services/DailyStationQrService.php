@@ -68,7 +68,8 @@ class DailyStationQrService
         }
 
         $code = $this->todayCode();
+        $expected = trim((string) ($code->token ?? ''));
 
-        return $code && hash_equals($code->token, $token);
+        return $expected !== '' && hash_equals($expected, $token);
     }
 }
