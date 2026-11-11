@@ -13,6 +13,12 @@ class EventRegistrationController extends Controller
 {
     public function apply(Request $request, Event $event, EventRegistrationService $service)
     {
+        if (! Auth::check()) {
+            return redirect()
+                ->guest(route('login'))
+                ->with('error', 'Please login first to register for this event.');
+        }
+
         $role = Auth::user()?->role;
         if (in_array($role, ['guest', 'working', 'non_working'], true) && ! $event->isVisible()) {
             abort(404, 'This event is not open for applications.');

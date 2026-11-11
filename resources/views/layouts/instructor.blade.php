@@ -1298,7 +1298,7 @@
                                     <span class="dd-icon emerald"><i class="ri-user-shared-line"></i></span>
                                     <div>
                                         Switch to Guest mode
-                                        <div class="dd-label-sub">Browse content, events &amp; posts</div>
+                                        <div class="dd-label-sub">Browse events &amp; apply for franchise</div>
                                     </div>
                                 </button>
                             </form>

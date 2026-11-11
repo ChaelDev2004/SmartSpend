@@ -58,34 +58,80 @@
 
         @include('partials.event-payment-info', ['event' => $event])
 
-        @php $paidRegistration = $paidRegistration ?? null; @endphp
-        @if($event->showsPaymentTo(auth()->user()))
+        @php
+            $paidRegistration = $paidRegistration ?? null;
+            $applyRequest = $applyRequest ?? null;
+            $franchiseRequestRoute = $franchiseRequestRoute ?? null;
+            $franchiseStatusRoute = $franchiseStatusRoute ?? null;
+            $franchiseApplyRoute = $franchiseApplyRoute ?? null;
+        @endphp
+
+        @guest
             <section>
-                <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Avail this event</h2>
-                @if($paidRegistration && $paidRegistration->isApproved())
-                    @include('partials.event-ticket-card', [
-                        'registration' => $paidRegistration,
-                        'ticketUrl' => route('guest.events.my-ticket', $event),
-                    ])
-                @elseif($paidRegistration && $paidRegistration->isPending())
-                    <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
-                        Your payment proof is pending admin review.
-                    </div>
-                @elseif($event->paidSlotsRemaining() > 0)
-                    @if($paidRegistration && $paidRegistration->status === 'rejected')
-                        <div class="rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm mb-3">
-                            Previous registration was rejected.
-                            @if($paidRegistration->reject_reason) {{ $paidRegistration->reject_reason }} @endif
-                            You may re-submit below.
-                        </div>
-                    @endif
-                    @include('partials.event-apply-form', [
-                        'event' => $event,
-                        'applyRoute' => route('guest.events.apply', $event),
-                    ])
-                @endif
+                <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Registration</h2>
+                <div class="rounded-xl bg-slate-50 border border-slate-200 px-4 py-4 text-sm text-slate-700">
+                    <p class="m-0 mb-3">Please login first to register for this event.</p>
+                    <a href="{{ route('login') }}" class="inline-flex items-center rounded-xl bg-emerald-700 text-white px-4 py-2.5 text-sm font-semibold">
+                        Login to register
+                    </a>
+                </div>
             </section>
-        @endif
+        @else
+            @if($event->isForApplicants() && $franchiseRequestRoute)
+                <section>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Franchise apply</h2>
+                    @if($applyRequest?->status === 'approved')
+                        <div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm mb-3">
+                            Your apply request was approved.
+                        </div>
+                        <a href="{{ route($franchiseApplyRoute) }}" class="inline-flex items-center rounded-xl bg-emerald-700 text-white px-4 py-2.5 text-sm font-semibold">
+                            Submit franchise application
+                        </a>
+                    @elseif($applyRequest?->status === 'pending')
+                        <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm mb-3">
+                            Your request is waiting for Super Admin review.
+                        </div>
+                        <a href="{{ route($franchiseStatusRoute) }}" class="inline-flex items-center rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700">
+                            View franchise status
+                        </a>
+                    @else
+                        <form method="POST" action="{{ route($franchiseRequestRoute, $event) }}">
+                            @csrf
+                            <button type="submit" class="inline-flex items-center rounded-xl bg-emerald-700 text-white px-4 py-2.5 text-sm font-semibold">
+                                Request to apply
+                            </button>
+                        </form>
+                        <p class="mt-2 text-sm text-gray-500">Super Admin must approve this before you can submit the franchise application.</p>
+                    @endif
+                </section>
+            @elseif($event->showsPaymentTo(auth()->user()))
+                <section>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Avail this event</h2>
+                    @if($paidRegistration && $paidRegistration->isApproved())
+                        @include('partials.event-ticket-card', [
+                            'registration' => $paidRegistration,
+                            'ticketUrl' => route('guest.events.my-ticket', $event),
+                        ])
+                    @elseif($paidRegistration && $paidRegistration->isPending())
+                        <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
+                            Your payment proof is pending admin review.
+                        </div>
+                    @elseif($event->paidSlotsRemaining() > 0)
+                        @if($paidRegistration && $paidRegistration->status === 'rejected')
+                            <div class="rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm mb-3">
+                                Previous registration was rejected.
+                                @if($paidRegistration->reject_reason) {{ $paidRegistration->reject_reason }} @endif
+                                You may re-submit below.
+                            </div>
+                        @endif
+                        @include('partials.event-apply-form', [
+                            'event' => $event,
+                            'applyRoute' => route('guest.events.apply', $event),
+                        ])
+                    @endif
+                </section>
+            @endif
+        @endguest
     </div>
 </article>
 @endsection

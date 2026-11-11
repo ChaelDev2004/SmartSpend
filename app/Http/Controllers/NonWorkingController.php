@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Content;
 use App\Models\Event;
 use App\Models\Document;
+use App\Models\FranchiseApplyRequest;
 
 
 
@@ -357,18 +358,40 @@ public function feed()
             ->take(3)
             ->get();
 
+        $user = Auth::user();
         $paidRegistration = null;
-        if (Auth::check()) {
+        if ($user) {
             $paidRegistration = \App\Models\EventRegistration::where('event_id', $event->id)
-                ->where(function ($q) {
-                    $q->where('user_id', Auth::id())
-                        ->orWhere('email', strtolower((string) Auth::user()->email));
+                ->where(function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                        ->orWhere('email', strtolower((string) $user->email));
                 })
                 ->latest()
                 ->first();
         }
 
-        return view('nonWorking.events.show', compact('event', 'relatedEvents', 'paidRegistration'));
+        $applyRequest = null;
+        $franchiseRequestRoute = null;
+        $franchiseStatusRoute = null;
+        $franchiseApplyRoute = null;
+        if ($user && $event->isForApplicants()) {
+            $applyRequest = FranchiseApplyRequest::where('user_id', $user->id)
+                ->where('event_id', $event->id)
+                ->first();
+            $franchiseRequestRoute = 'nonWorking.franchise.request';
+            $franchiseStatusRoute = 'nonWorking.franchise.status';
+            $franchiseApplyRoute = 'nonWorking.franchise.apply';
+        }
+
+        return view('nonWorking.events.show', compact(
+            'event',
+            'relatedEvents',
+            'paidRegistration',
+            'applyRequest',
+            'franchiseRequestRoute',
+            'franchiseStatusRoute',
+            'franchiseApplyRoute'
+        ));
     }
 
     /**

@@ -250,6 +250,9 @@
     $isUpcoming = $event->event_date >= now();
     $isApproved = $event->status == 'approved';
     $paidRegistration = $paidRegistration ?? null;
+    $isApplicantsEvent = $event->isForApplicants();
+    $applyRequest = $applyRequest ?? null;
+    $franchiseRoutes = $franchiseRoutes ?? null;
 @endphp
 
 <div class="wes-layout">
@@ -373,7 +376,22 @@
                     <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Events
                 </a>
 
-                @if($isUpcoming && !$isRegistered && $isApproved && !$event->isPaid())
+                @if($isApplicantsEvent && $isUpcoming && $isApproved && $franchiseRoutes)
+                    @if($applyRequest?->status === 'approved')
+                        <a href="{{ route($franchiseRoutes['apply']) }}" class="btn btn-primary">
+                            <i class="fas fa-file-signature" aria-hidden="true"></i> Open application
+                        </a>
+                    @elseif($applyRequest?->status === 'pending')
+                        <span class="btn btn-outline" style="pointer-events:none;">Waiting for Super Admin</span>
+                    @else
+                        <form action="{{ route($franchiseRoutes['request'], $event) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-store" aria-hidden="true"></i> Request to apply
+                            </button>
+                        </form>
+                    @endif
+                @elseif($isUpcoming && !$isRegistered && $isApproved && !$event->isPaid())
                 <form action="{{ route('working.events.register', $event->id) }}" method="POST">
                     @csrf
                     <button type="submit" class="btn btn-primary">
@@ -390,9 +408,46 @@
         <!-- Registration Section -->
         @if($isUpcoming && $isApproved)
         <div class="wes-panel" id="register">
-            <div class="wes-panel-head"><h6>Registration</h6></div>
+            <div class="wes-panel-head"><h6>{{ $isApplicantsEvent ? 'Franchise apply' : 'Registration' }}</h6></div>
             <div class="wes-panel-body">
-                @if($event->showsPaymentTo(auth()->user()))
+                @if($isApplicantsEvent && $franchiseRoutes)
+                    @if($applyRequest?->status === 'approved')
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle" aria-hidden="true"></i>
+                            <span>Your apply request was approved.</span>
+                        </div>
+                        <a href="{{ route($franchiseRoutes['apply']) }}" class="btn btn-primary wes-block-btn">
+                            <i class="fas fa-file-signature" aria-hidden="true"></i> Submit franchise application
+                        </a>
+                    @elseif($applyRequest?->status === 'pending')
+                        <div class="alert alert-warning">
+                            Your request is waiting for Super Admin review.
+                        </div>
+                        <a href="{{ route($franchiseRoutes['status']) }}" class="btn btn-outline wes-block-btn">
+                            View franchise status
+                        </a>
+                    @elseif($applyRequest?->status === 'rejected')
+                        <div class="alert alert-danger">
+                            Your previous request was rejected. You can request again.
+                        </div>
+                        <form action="{{ route($franchiseRoutes['request'], $event) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="btn btn-primary wes-block-btn">
+                                <i class="fas fa-store" aria-hidden="true"></i> Request to apply again
+                            </button>
+                        </form>
+                    @else
+                        <form action="{{ route($franchiseRoutes['request'], $event) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="btn btn-primary wes-block-btn">
+                                <i class="fas fa-store" aria-hidden="true"></i> Request to apply
+                            </button>
+                        </form>
+                        <p class="wes-register-note">
+                            Super Admin must approve this request before you can submit the franchise application.
+                        </p>
+                    @endif
+                @elseif($event->showsPaymentTo(auth()->user()))
                     @if(!empty($paidRegistration) && $paidRegistration->isApproved())
                         @include('partials.event-ticket-card', [
                             'registration' => $paidRegistration,

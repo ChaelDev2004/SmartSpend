@@ -641,9 +641,8 @@ class ChatController extends Controller
         }
 
         $memberIds = collect($request->members)->unique()->values();
-        $creatorRole = ChatService::canonicalRole($user->role);
 
-        if ($creatorRole === 'instructor_admin') {
+        if (ChatService::isInstructorRole($user)) {
             $memberIds = $memberIds
                 ->intersect(ChatService::instructorStudentIds($user))
                 ->values();

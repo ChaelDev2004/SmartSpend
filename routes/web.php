@@ -1516,7 +1516,7 @@ Route::get('/chat', fn () => redirect()->route('nonWorking.chat'))->name('chat')
 
 
 
-    Route::middleware(['auth', 'role:instructor_admin'])->prefix('instructor')->name('instructor.')->group(function () {
+    Route::middleware(['auth', 'role:instructor_admin,instructor'])->prefix('instructor')->name('instructor.')->group(function () {
         Route::get('/chat', [ChatController::class, 'InstructorIndex'])->name('chat');
 
         Route::prefix('chat')->name('chat.')->group(function () {
@@ -1524,6 +1524,7 @@ Route::get('/chat', fn () => redirect()->route('nonWorking.chat'))->name('chat')
             Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
             Route::get('/messages/{userId}', [ChatController::class, 'getMessages'])->name('messages');
             Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages'])->name('group.messages');
+            Route::get('/group/eligible-members', [\App\Http\Controllers\Api\ChatController::class, 'eligibleGroupMembers'])->name('group.eligible-members');
 
             Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
             Route::post('/group/create', [ChatController::class, 'createGroup'])->name('group.create');

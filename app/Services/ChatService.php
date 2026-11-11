@@ -15,6 +15,7 @@ class ChatService
         'admin',
         'dean',
         'cbma_student',
+        'instructor',
         'instructor_admin',
         'super_admin',
         'guest',
@@ -33,6 +34,19 @@ class ChatService
         $role = trim((string) $role);
 
         return self::ROLE_ALIASES[$role] ?? $role;
+    }
+
+    public static function isInstructorRole(User|string|null $userOrRole): bool
+    {
+        if ($userOrRole instanceof User) {
+            return $userOrRole->isInstructorAccount()
+                || self::canonicalRole($userOrRole->role) === 'instructor_admin';
+        }
+
+        $role = trim((string) $userOrRole);
+
+        return in_array($role, User::instructorRoles(), true)
+            || self::canonicalRole($role) === 'instructor_admin';
     }
 
     public static function normalizeRoles(array $roles): array
@@ -208,7 +222,7 @@ class ChatService
             })
             ->get(['id', 'name', 'email', 'role', 'profile_image', 'last_login_at', 'is_active']);
 
-        if ($user->role === 'instructor_admin') {
+        if (self::isInstructorRole($user)) {
             $studentIds = self::instructorStudentIds($user);
             $contacts = $contacts->filter(function ($contact) use ($studentIds, $threadIds) {
                 if (!in_array($contact->role, ['cbma_student', 'student'], true)) {
@@ -469,6 +483,10 @@ class ChatService
      */
     public static function canCreateGroup(User $user): bool
     {
+        if (self::isInstructorRole($user)) {
+            return true;
+        }
+
         $allowedRoles = User::expandRoles(['super_admin', 'sub_admin', 'admin', 'instructor_admin']);
 
         return in_array(self::canonicalRole($user->role), $allowedRoles, true);
@@ -483,13 +501,11 @@ class ChatService
             return [];
         }
 
-        $role = self::canonicalRole($user->role);
-
-        if ($role === 'instructor_admin') {
+        if (self::isInstructorRole($user)) {
             return ['cbma_student', 'instructor_admin'];
         }
 
-        return self::getAllowedReceivers($role);
+        return self::getAllowedReceivers(self::canonicalRole($user->role));
     }
 
     /**
@@ -528,10 +544,9 @@ class ChatService
             return collect();
         }
 
-        $creatorRole = self::canonicalRole($creator->role);
         $allowedRoles = self::normalizeRoles($allowedRoles);
 
-        if ($creatorRole === 'instructor_admin') {
+        if (self::isInstructorRole($creator)) {
             $users = self::instructorStudents($creator);
         } else {
             $users = self::contactsFor($creator);
@@ -618,12 +633,12 @@ class ChatService
             }
         }
 
-        if (self::canonicalRole($creator->role) === 'instructor_admin') {
+        if (self::isInstructorRole($creator)) {
             $roles = array_values(array_intersect(
                 self::normalizeRoles($roles),
-                ['cbma_student', 'student', 'instructor_admin']
+                ['cbma_student', 'student', 'instructor', 'instructor_admin']
             ));
-            // Keep canonical student role for messaging checks
+            // Keep canonical student + instructor roles for messaging checks
             $roles = self::normalizeRoles(array_merge($roles, ['cbma_student', 'instructor_admin']));
         }
 
@@ -635,7 +650,7 @@ class ChatService
      */
     public static function instructorStudentIds(User $instructor): \Illuminate\Support\Collection
     {
-        if ($instructor->role !== 'instructor_admin') {
+        if (! self::isInstructorRole($instructor)) {
             return collect();
         }
 
@@ -682,9 +697,11 @@ class ChatService
         }
 
         // Instructors may only create student class groups
-        if ($creator->role === 'instructor_admin') {
+        if (self::isInstructorRole($creator)) {
             foreach ($selectedRoles as $role) {
-                if (!in_array($role, ['cbma_student', 'student', 'instructor_admin'], true)) {
+                if (! in_array(self::canonicalRole($role), ['cbma_student', 'instructor_admin'], true)
+                    && ! in_array($role, ['cbma_student', 'student', 'instructor', 'instructor_admin'], true)
+                ) {
                     return false;
                 }
             }

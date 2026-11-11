@@ -5,6 +5,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Instructor\InstructorDashboardController;
+use App\Http\Controllers\Api\Instructor\InstructorGuestModeController;
 use App\Http\Controllers\Api\Instructor\ActivityController;
 use App\Http\Controllers\Api\Instructor\ProfileController;
 use App\Http\Controllers\Api\Student\DashboardController;
@@ -30,6 +31,11 @@ use App\Http\Controllers\Api\MemberPublicProfileController;
 use App\Http\Controllers\Api\MemberRepostController;
 use App\Http\Controllers\Api\PostReportController;
 use App\Http\Controllers\Api\AdminPostModerationController;
+use App\Http\Controllers\Api\Secretary\SecretaryDashboardController as ApiSecretaryDashboardController;
+use App\Http\Controllers\Api\Secretary\SecretaryDocumentController as ApiSecretaryDocumentController;
+use App\Http\Controllers\Api\Secretary\SecretaryFileReportController as ApiSecretaryFileReportController;
+use App\Http\Controllers\Api\Secretary\SecretaryInstructorController as ApiSecretaryInstructorController;
+use App\Http\Controllers\Api\Secretary\SecretaryNotificationController as ApiSecretaryNotificationController;
 
 use App\Http\Controllers\StudentProfileController;
 
@@ -48,6 +54,42 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('instructor')->name('api.instructor.')->group(function () {
         // Dashboard
         Route::get('dashboard', [InstructorDashboardController::class, 'index'])->name('dashboard');
+
+        // Guest mode: browse events + franchise apply (earn via MOP after approval/provision)
+        Route::get('guest-mode', [InstructorGuestModeController::class, 'status'])->name('guest-mode.status');
+        Route::post('guest-mode/enter', [InstructorGuestModeController::class, 'enter'])->name('guest-mode.enter');
+        Route::post('guest-mode/exit', [InstructorGuestModeController::class, 'exit'])->name('guest-mode.exit');
+        Route::prefix('guest')->name('guest.')->group(function () {
+            Route::get('events', [InstructorGuestModeController::class, 'events'])->name('events.index');
+            Route::get('events/{event}', [InstructorGuestModeController::class, 'showEvent'])->name('events.show');
+            Route::post('events/{event}/apply', [InstructorGuestModeController::class, 'applyPaidEvent'])->name('events.apply');
+            Route::get('franchise/status', [InstructorGuestModeController::class, 'franchiseStatus'])->name('franchise.status');
+            Route::post('franchise/events/{event}/request', [InstructorGuestModeController::class, 'requestFranchise'])->name('franchise.request');
+            Route::post('franchise/apply', [InstructorGuestModeController::class, 'applyFranchise'])->name('franchise.apply');
+            Route::delete('franchise/{id}', [InstructorGuestModeController::class, 'cancelFranchise'])->name('franchise.cancel');
+        });
+
+        // Instructor group chat (create groups with class students)
+        Route::prefix('chat')->name('chat.')->group(function () {
+            Route::get('/', [ChatController::class, 'index'])->name('index');
+            Route::get('/permissions', [ChatController::class, 'permissions'])->name('permissions');
+            Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
+            Route::get('/groups', [ChatController::class, 'getGroups'])->name('groups');
+            Route::get('/groups/{groupId}', [ChatController::class, 'showGroup'])->name('groups.show');
+            Route::get('/eligible-members', [ChatController::class, 'eligibleGroupMembers'])->name('eligible-members');
+            Route::post('/groups', [ChatController::class, 'createGroup'])->name('groups.create');
+            Route::post('/groups/{groupId}/members', [ChatController::class, 'addGroupMembers'])->name('groups.members.add');
+            Route::get('/groups/{groupId}/eligible-members', [ChatController::class, 'eligibleGroupMembers'])->name('groups.eligible');
+            Route::delete('/groups/{groupId}/members/{memberId}', [ChatController::class, 'removeGroupMember'])->name('groups.members.remove');
+            Route::post('/groups/{groupId}/leave', [ChatController::class, 'leaveGroup'])->name('groups.leave');
+            Route::get('/messages/user/{userId}', [ChatController::class, 'getMessages'])->name('messages.user');
+            Route::get('/messages/group/{groupId}', [ChatController::class, 'getGroupMessages'])->name('messages.group');
+            Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
+            Route::post('/send-image', [ChatController::class, 'sendImage'])->name('send-image');
+            Route::post('/mark-read', [ChatController::class, 'markAsRead'])->name('mark-read');
+            Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread-count');
+            Route::delete('/messages/{messageId}', [ChatController::class, 'deleteMessage'])->name('messages.delete');
+        });
 
         // QR Code (legacy path — now points instructors to station check-in)
         Route::get('qr-code', [InstructorDashboardController::class, 'qrCode'])->name('qr.code');
@@ -474,10 +516,64 @@ Route::prefix('sub-admin')
 Route::prefix('secretary')
     ->middleware(['auth:sanctum', 'role:secretary'])
     ->group(function () {
-        Route::get('/attendance/roster', [AttendanceScanController::class, 'roster']);
-        Route::post('/attendance/scan', [AttendanceScanController::class, 'scan']);
-        Route::get('/attendance/logs', [AttendanceScanController::class, 'logs']);
-        Route::get('/attendance/today', [AttendanceScanController::class, 'today']);
+        // Dashboard
+        Route::get('/dashboard', [ApiSecretaryDashboardController::class, 'index']);
+
+        // Attendance (self check-in + logs/roster)
+        Route::prefix('attendance')->group(function () {
+            Route::get('/roster', [AttendanceScanController::class, 'roster']);
+            Route::post('/scan', [AttendanceScanController::class, 'scan']);
+            Route::get('/logs', [ApiSecretaryDashboardController::class, 'logs']);
+            Route::get('/today', [AttendanceScanController::class, 'today']);
+        });
+
+        // Instructors + classes + activities
+        Route::get('/instructors', [ApiSecretaryInstructorController::class, 'index']);
+        Route::post('/instructors', [ApiSecretaryInstructorController::class, 'store']);
+        Route::get('/instructors/{instructor}', [ApiSecretaryInstructorController::class, 'show']);
+        Route::put('/instructors/{instructor}', [ApiSecretaryInstructorController::class, 'update']);
+        Route::post('/instructors/{instructor}/classes', [ApiSecretaryInstructorController::class, 'storeClass']);
+        Route::post('/instructors/{instructor}/activities', [ApiSecretaryInstructorController::class, 'storeActivity']);
+        Route::put('/instructors/{instructor}/activities/{activity}', [ApiSecretaryInstructorController::class, 'updateActivity']);
+        Route::get('/instructors/{instructor}/activities/{activity}', [ApiSecretaryInstructorController::class, 'showActivity']);
+
+        // Instructor performance report
+        Route::get('/report', [ApiSecretaryInstructorController::class, 'report']);
+        Route::get('/report/export', [ApiSecretaryInstructorController::class, 'exportReport']);
+
+        // Documents
+        Route::prefix('documents')->group(function () {
+            Route::get('/', [ApiSecretaryDocumentController::class, 'index']);
+            Route::get('/meta', [ApiSecretaryDocumentController::class, 'meta']);
+            Route::post('/', [ApiSecretaryDocumentController::class, 'store']);
+            Route::get('/{document}', [ApiSecretaryDocumentController::class, 'show']);
+            Route::delete('/{document}', [ApiSecretaryDocumentController::class, 'destroy']);
+            Route::get('/{document}/download', [ApiSecretaryDocumentController::class, 'download']);
+            Route::get('/{document}/view', [ApiSecretaryDocumentController::class, 'view']);
+        });
+
+        // Instructor file reports (inbox / send / handle / reply)
+        Route::prefix('file-reports')->group(function () {
+            Route::get('/', [ApiSecretaryFileReportController::class, 'index']);
+            Route::get('/instructors', [ApiSecretaryFileReportController::class, 'instructors']);
+            Route::post('/', [ApiSecretaryFileReportController::class, 'store']);
+            Route::get('/{fileReport}', [ApiSecretaryFileReportController::class, 'show']);
+            Route::post('/{fileReport}/handle', [ApiSecretaryFileReportController::class, 'handle']);
+            Route::post('/{fileReport}/reply', [ApiSecretaryFileReportController::class, 'reply']);
+            Route::get('/{fileReport}/download', [ApiSecretaryFileReportController::class, 'download']);
+            Route::get('/{fileReport}/view', [ApiSecretaryFileReportController::class, 'view']);
+        });
+
+        // Notifications
+        Route::prefix('notifications')->group(function () {
+            Route::get('/', [ApiSecretaryNotificationController::class, 'index']);
+            Route::get('/recent', [ApiSecretaryNotificationController::class, 'recent']);
+            Route::get('/unread-count', [ApiSecretaryNotificationController::class, 'unreadCount']);
+            Route::post('/mark-all-read', [ApiSecretaryNotificationController::class, 'markAllRead']);
+            Route::delete('/', [ApiSecretaryNotificationController::class, 'clearAll']);
+            Route::post('/{id}/read', [ApiSecretaryNotificationController::class, 'markRead']);
+            Route::delete('/{id}', [ApiSecretaryNotificationController::class, 'destroy']);
+        });
     });
 
 // Admin / Super Admin notifications (mobile AppBar bell)

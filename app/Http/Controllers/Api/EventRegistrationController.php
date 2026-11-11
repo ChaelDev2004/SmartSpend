@@ -24,7 +24,8 @@ class EventRegistrationController extends Controller
      */
     public function eventsIndex(Request $request)
     {
-        $role = Auth::user()?->role;
+        $user = Auth::user();
+        $role = $user?->effectiveMemberRole() ?? $user?->role;
 
         $query = Event::visibleToRole($role, Auth::id())
             ->with(['creator.profile'])
@@ -97,6 +98,13 @@ class EventRegistrationController extends Controller
      */
     public function apply(Request $request, $event)
     {
+        if (! Auth::check()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please login first to register for this event.',
+            ], 401);
+        }
+
         $event = $event instanceof Event ? $event : Event::findOrFail($event);
 
         $validated = $request->validate([

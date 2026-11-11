@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\FranchiseApplication;
 use App\Models\FranchiseApplyRequest;
 use Illuminate\Support\Facades\Storage;
+use App\Services\FranchiseApplyRequestService;
 use App\Services\NotificationService; // Add this
 
 class WorkingController extends Controller
@@ -277,27 +278,47 @@ class WorkingController extends Controller
 
         $event->load(['creator.profile', 'attendees']);
 
-        $canAttend = $this->canUserAttendEvent(Auth::user(), $event);
+        $user = Auth::user();
+        $canAttend = $this->canUserAttendEvent($user, $event);
 
         $paidRegistration = null;
-        if (Auth::check()) {
+        if ($user) {
             $paidRegistration = \App\Models\EventRegistration::where('event_id', $event->id)
-                ->where(function ($q) {
-                    $q->where('user_id', Auth::id())
-                        ->orWhere('email', strtolower((string) Auth::user()->email));
+                ->where(function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                        ->orWhere('email', strtolower((string) $user->email));
                 })
                 ->latest()
                 ->first();
         }
 
-        return view('working.events.show', compact('event', 'canAttend', 'paidRegistration'));
+        $applyRequest = null;
+        $franchiseRoutes = null;
+        if ($user && $event->isForApplicants()) {
+            $applyRequest = FranchiseApplyRequest::where('user_id', $user->id)
+                ->where('event_id', $event->id)
+                ->first();
+            $franchiseRoutes = $this->franchiseRoutes($user);
+        }
+
+        return view('working.events.show', compact('event', 'canAttend', 'paidRegistration', 'applyRequest', 'franchiseRoutes'));
     }
 
     /**
      * Register for event
      */
-    public function registerEvent(Request $request, Event $event)
+    public function registerEvent(Request $request, Event $event, FranchiseApplyRequestService $applyRequests)
     {
+        if (! Auth::check()) {
+            return redirect()
+                ->guest(route('login'))
+                ->with('error', 'Please login first to register for this event.');
+        }
+
+        if ($event->isForApplicants()) {
+            return $this->requestFranchiseApply($event, $applyRequests);
+        }
+
         if ($event->isMop() && ! $event->showsPaymentTo(Auth::user())) {
             return back()->with('error', 'Payment details for this event are not available for your account.');
         }
@@ -987,44 +1008,27 @@ public function submitFranchiseApplication(Request $request)
         ]);
     }
 
-    public function requestFranchiseApply(Event $event)
+    public function requestFranchiseApply(Event $event, FranchiseApplyRequestService $applyRequests)
     {
         $user = Auth::user();
         $routes = $this->franchiseRoutes($user);
 
-        if (! $event->isForApplicants()) {
+        try {
+            $result = $applyRequests->request($event, $user);
+        } catch (\Illuminate\Validation\ValidationException $e) {
             return redirect()->route($routes['status'])
-                ->with('error', 'That event is not open for apply requests.');
+                ->with('error', collect($e->errors())->flatten()->first() ?? 'Unable to submit apply request.');
         }
 
-        $existing = FranchiseApplyRequest::where('user_id', $user->id)
-            ->where('event_id', $event->id)
-            ->first();
-
-        if ($existing?->isApproved()) {
+        if ($result['already_approved']) {
             return redirect()->route($routes['apply'])
                 ->with('success', 'Your apply request is approved. You can submit the application.');
         }
 
-        if ($existing && $existing->status === 'pending') {
+        if ($result['already_pending']) {
             return redirect()->route($routes['status'])
                 ->with('info', 'Your apply request is already waiting for Super Admin.');
         }
-
-        $applyRequest = FranchiseApplyRequest::updateOrCreate(
-            ['user_id' => $user->id, 'event_id' => $event->id],
-            ['status' => 'pending', 'reviewed_by' => null, 'reviewed_at' => null, 'admin_notes' => null]
-        );
-
-        NotificationService::notifySuperAdmins('apply_request_pending', [
-            'title' => 'New apply request',
-            'message' => $user->name . ' requested to apply for "' . $event->title . '".',
-            'icon' => 'store',
-            'color' => 'info',
-            'link' => route('superadmin.franchise.requests'),
-            'action_url' => route('superadmin.franchise.requests'),
-            'action_text' => 'Set status',
-        ]);
 
         return redirect()->route($routes['status'])
             ->with('success', 'Apply request sent. You can submit the application after Super Admin approves it.');
@@ -1071,16 +1075,19 @@ public function submitFranchiseApplication(Request $request)
      */
     private function franchiseRoutes(User $user): array
     {
-        return match ($user->role) {
-            'guest' => [
+        if ($user->isInGuestMode() || $user->role === 'guest') {
+            return [
                 'status' => 'guest.franchise.status',
                 'apply' => 'guest.franchise.apply',
                 'submit' => 'guest.franchise.submit',
                 'request' => 'guest.franchise.request',
                 'cancel' => 'guest.franchise.cancel',
-                'home' => 'nonWorking.dashboard',
-                'layout' => 'layouts.nonworking',
-            ],
+                'home' => 'guest.dashboard',
+                'layout' => 'layouts.guest',
+            ];
+        }
+
+        return match ($user->role) {
             'working' => [
                 'status' => 'working.franchise.status',
                 'apply' => 'working.franchise.apply',

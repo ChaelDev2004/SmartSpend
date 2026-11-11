@@ -196,13 +196,18 @@ class Event extends Model
             return false;
         }
 
-        if (! $this->isMop()) {
-            return true;
+        if ($viewer instanceof User) {
+            $role = $viewer->effectiveMemberRole();
+        } elseif (is_string($viewer)) {
+            $role = $viewer;
+        } elseif (auth()->check()) {
+            $role = auth()->user()->effectiveMemberRole();
+        } else {
+            return false;
         }
 
-        $role = $viewer instanceof User ? $viewer->role : (is_string($viewer) ? $viewer : null);
-        if ($role === null && auth()->check()) {
-            $role = auth()->user()->role;
+        if (! $this->isMop()) {
+            return true;
         }
 
         $role = str_replace('-', '_', strtolower((string) $role));

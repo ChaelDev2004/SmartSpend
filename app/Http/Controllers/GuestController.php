@@ -6,6 +6,7 @@ use App\Models\Content;
 use App\Models\Document;
 use App\Models\DocumentView;
 use App\Models\Event;
+use App\Models\FranchiseApplyRequest;
 use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -543,18 +544,39 @@ class GuestController extends Controller
 
         $event->load(['creator.profile']);
 
+        $user = Auth::user();
         $paidRegistration = null;
-        if (Auth::check()) {
+        if ($user) {
             $paidRegistration = \App\Models\EventRegistration::where('event_id', $event->id)
-                ->where(function ($q) {
-                    $q->where('user_id', Auth::id())
-                        ->orWhere('email', strtolower((string) Auth::user()->email));
+                ->where(function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                        ->orWhere('email', strtolower((string) $user->email));
                 })
                 ->latest()
                 ->first();
         }
 
-        return view('guest.events.show', compact('event', 'paidRegistration'));
+        $applyRequest = null;
+        $franchiseRequestRoute = null;
+        $franchiseStatusRoute = null;
+        $franchiseApplyRoute = null;
+        if ($user && $event->isForApplicants()) {
+            $applyRequest = FranchiseApplyRequest::where('user_id', $user->id)
+                ->where('event_id', $event->id)
+                ->first();
+            $franchiseRequestRoute = 'guest.franchise.request';
+            $franchiseStatusRoute = 'guest.franchise.status';
+            $franchiseApplyRoute = 'guest.franchise.apply';
+        }
+
+        return view('guest.events.show', compact(
+            'event',
+            'paidRegistration',
+            'applyRequest',
+            'franchiseRequestRoute',
+            'franchiseStatusRoute',
+            'franchiseApplyRoute'
+        ));
     }
 
     /**

@@ -18,6 +18,12 @@ class EventRegistrationService
      */
     public function apply(Event $event, array $details, UploadedFile $proof, ?User $user = null): EventRegistration
     {
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'event' => 'Please login first to register for this event.',
+            ]);
+        }
+
         if ($event->isMop() && ! $event->showsPaymentTo($user)) {
             throw ValidationException::withMessages([
                 'event' => 'Payment details for this event are not available for your account.',

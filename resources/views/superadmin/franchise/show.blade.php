@@ -1,6 +1,8 @@
 <x-layouts.app>
 <style>
-    .sa-biz {
+    /* Theme tokens must live on .sa-biz-modal too — modals are outside .sa-biz. */
+    .sa-biz,
+    .sa-biz-modal {
         --surface: #ffffff;
         --surface-2: #f4faf8;
         --border: #d7e4e1;
@@ -15,13 +17,12 @@
         --danger: #b42318;
         --danger-soft: #fdecea;
         --shadow: 0 10px 30px rgba(16, 32, 24, .06);
-        max-width: 1100px;
-        margin: 0 auto;
-        padding: 28px 20px 64px;
         color: var(--text);
     }
     html.dark-mode .sa-biz,
-    [data-theme="dark"] .sa-biz {
+    html.dark-mode .sa-biz-modal,
+    [data-theme="dark"] .sa-biz,
+    [data-theme="dark"] .sa-biz-modal {
         --surface: #14201c;
         --surface-2: #1a2924;
         --border: #2a3d36;
@@ -37,7 +38,13 @@
         --danger-soft: rgba(240, 113, 103, .14);
         --shadow: 0 12px 32px rgba(0, 0, 0, .28);
     }
-    .sa-biz * { box-sizing: border-box; }
+    .sa-biz {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 28px 20px 64px;
+    }
+    .sa-biz *,
+    .sa-biz-modal * { box-sizing: border-box; }
     .sa-biz-top { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
     .sa-biz-top h1 { margin: 0 0 6px; font-size: clamp(1.35rem, 2.4vw, 1.8rem); letter-spacing: -.02em; }
     .sa-biz-top p { margin: 0; color: var(--muted); }
@@ -71,26 +78,33 @@
         background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; font-size: .9rem; cursor: pointer;
     }
     .sa-biz-btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    .sa-biz-btn.danger { background: var(--danger); }
-    .sa-biz-btn.warn { background: var(--warn); }
+    .sa-biz-btn.danger { background: var(--danger); color: #fff; }
+    .sa-biz-btn.warn { background: var(--warn); color: #fff; }
     .sa-biz-link { color: var(--accent); font-weight: 700; text-decoration: none; }
     .sa-biz-modal {
-        display: none; position: fixed; inset: 0; z-index: 80; background: rgba(8, 16, 14, .45);
+        display: none; position: fixed; inset: 0; z-index: 1200; background: rgba(8, 16, 14, .45);
         align-items: center; justify-content: center; padding: 20px;
     }
     .sa-biz-modal.open { display: flex; }
     .sa-biz-modal-card {
         width: min(480px, 100%); background: var(--surface); border-radius: 18px;
         border: 1px solid var(--border); padding: 18px; box-shadow: var(--shadow);
+        color: var(--text);
     }
-    .sa-biz-modal-card h3 { margin: 0 0 8px; }
+    .sa-biz-modal-card h3 { margin: 0 0 8px; color: var(--text); }
+    .sa-biz-modal-card label { display: block; font-size: .8rem; font-weight: 600; color: var(--text); margin-bottom: 6px; }
     .sa-biz-modal-card p { margin: 0 0 12px; color: var(--muted); font-size: .92rem; }
     .sa-biz-modal-card textarea {
         width: 100%; min-height: 110px; border: 1px solid var(--border); border-radius: 12px;
         padding: 10px 12px; background: var(--surface-2); color: var(--text); margin-bottom: 12px;
+        resize: vertical;
     }
-    .sa-biz-modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
-    .sa-biz-modal-actions button { width: auto; margin: 0; }
+    .sa-biz-modal-actions {
+        display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center;
+    }
+    .sa-biz-modal-actions .sa-biz-btn {
+        width: auto; min-width: 96px; margin: 0; flex: 0 0 auto;
+    }
 </style>
 
 @php

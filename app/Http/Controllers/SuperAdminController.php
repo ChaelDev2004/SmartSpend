@@ -2350,7 +2350,15 @@ private function createMessageNotification($message, $receiver, $sender)
     {
         $event->load(['creator', 'poster']);
 
-        return view('superadmin.events.show', compact('event'));
+        $applyRequests = collect();
+        if ($event->purpose === Event::PURPOSE_APPLICANTS) {
+            $applyRequests = FranchiseApplyRequest::with(['user', 'reviewer'])
+                ->where('event_id', $event->id)
+                ->latest()
+                ->get();
+        }
+
+        return view('superadmin.events.show', compact('event', 'applyRequests'));
     }
 
     public function editEvent(Event $event)

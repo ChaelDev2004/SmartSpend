@@ -128,12 +128,30 @@ class User extends Authenticatable
         return 'instructor_guest_mode';
     }
 
+    public static function guestModeTokenAbility(): string
+    {
+        return 'guest_mode';
+    }
+
     /**
-     * Instructor explicitly switched into guest browse mode (web session).
+     * Instructor explicitly switched into guest browse mode (web session or API token).
      */
     public function isInGuestMode(): bool
     {
-        return $this->isInstructorAccount() && (bool) session(self::guestModeSessionKey());
+        if (! $this->isInstructorAccount()) {
+            return false;
+        }
+
+        if ((bool) session(self::guestModeSessionKey())) {
+            return true;
+        }
+
+        $token = $this->currentAccessToken();
+        if ($token && is_object($token) && isset($token->abilities) && is_array($token->abilities)) {
+            return in_array(self::guestModeTokenAbility(), $token->abilities, true);
+        }
+
+        return false;
     }
 
     /**
@@ -142,6 +160,50 @@ class User extends Authenticatable
     public function browsesAsGuest(): bool
     {
         return $this->role === 'guest' || $this->isInGuestMode();
+    }
+
+    /**
+     * Role used for member feeds / MOP visibility while browsing.
+     */
+    public function effectiveMemberRole(): string
+    {
+        if ($this->isInGuestMode()) {
+            return 'guest';
+        }
+
+        return (string) $this->role;
+    }
+
+    public function enterGuestMode(): void
+    {
+        if (! $this->isInstructorAccount()) {
+            return;
+        }
+
+        session([self::guestModeSessionKey() => true]);
+
+        $token = $this->currentAccessToken();
+        if ($token && is_object($token) && method_exists($token, 'forceFill')) {
+            $abilities = is_array($token->abilities ?? null) ? $token->abilities : ['*'];
+            if (! in_array(self::guestModeTokenAbility(), $abilities, true)) {
+                $abilities[] = self::guestModeTokenAbility();
+                $token->forceFill(['abilities' => array_values($abilities)])->save();
+            }
+        }
+    }
+
+    public function exitGuestMode(): void
+    {
+        session()->forget(self::guestModeSessionKey());
+
+        $token = $this->currentAccessToken();
+        if ($token && is_object($token) && method_exists($token, 'forceFill') && is_array($token->abilities ?? null)) {
+            $abilities = array_values(array_filter(
+                $token->abilities,
+                fn ($ability) => $ability !== self::guestModeTokenAbility()
+            ));
+            $token->forceFill(['abilities' => $abilities === [] ? ['*'] : $abilities])->save();
+        }
     }
 
     /**

@@ -88,32 +88,64 @@
 
                 @include('partials.event-payment-info', ['event' => $event])
 
-                @php $paidRegistration = $paidRegistration ?? null; @endphp
-                @if($event->showsPaymentTo(auth()->user()))
+                @php
+                    $paidRegistration = $paidRegistration ?? null;
+                    $applyRequest = $applyRequest ?? null;
+                    $franchiseRequestRoute = $franchiseRequestRoute ?? null;
+                    $franchiseStatusRoute = $franchiseStatusRoute ?? null;
+                    $franchiseApplyRoute = $franchiseApplyRoute ?? null;
+                @endphp
+
+                @guest
                     <div class="mb-4">
-                        <h5 class="text-muted mb-3">Avail this event</h5>
-                        @if($paidRegistration && $paidRegistration->isApproved())
-                            @include('partials.event-ticket-card', [
-                                'registration' => $paidRegistration,
-                                'ticketUrl' => route('nonWorking.events.my-ticket', $event),
-                            ])
-                        @elseif($paidRegistration && $paidRegistration->isPending())
-                            <div class="alert alert-warning">Your payment proof is pending admin review.</div>
-                        @elseif($event->paidSlotsRemaining() > 0)
-                            @if($paidRegistration && $paidRegistration->status === 'rejected')
-                                <div class="alert alert-danger mb-3">
-                                    Previous registration was rejected.
-                                    @if($paidRegistration->reject_reason) {{ $paidRegistration->reject_reason }} @endif
-                                    You may re-submit below.
-                                </div>
-                            @endif
-                            @include('partials.event-apply-form', [
-                                'event' => $event,
-                                'applyRoute' => route('nonWorking.events.apply', $event),
-                            ])
-                        @endif
+                        <h5 class="text-muted mb-3">Registration</h5>
+                        <div class="alert alert-info mb-3">Please login first to register for this event.</div>
+                        <a href="{{ route('login') }}" class="btn btn-primary">Login to register</a>
                     </div>
-                @endif
+                @else
+                    @if($event->isForApplicants() && $franchiseRequestRoute)
+                        <div class="mb-4">
+                            <h5 class="text-muted mb-3">Franchise apply</h5>
+                            @if($applyRequest?->status === 'approved')
+                                <div class="alert alert-success">Your apply request was approved.</div>
+                                <a href="{{ route($franchiseApplyRoute) }}" class="btn btn-primary">Submit franchise application</a>
+                            @elseif($applyRequest?->status === 'pending')
+                                <div class="alert alert-warning">Your request is waiting for Super Admin review.</div>
+                                <a href="{{ route($franchiseStatusRoute) }}" class="btn btn-outline-secondary">View franchise status</a>
+                            @else
+                                <form method="POST" action="{{ route($franchiseRequestRoute, $event) }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary">Request to apply</button>
+                                </form>
+                                <p class="text-muted small mt-2 mb-0">Super Admin must approve this before you can submit the franchise application.</p>
+                            @endif
+                        </div>
+                    @elseif($event->showsPaymentTo(auth()->user()))
+                        <div class="mb-4">
+                            <h5 class="text-muted mb-3">Avail this event</h5>
+                            @if($paidRegistration && $paidRegistration->isApproved())
+                                @include('partials.event-ticket-card', [
+                                    'registration' => $paidRegistration,
+                                    'ticketUrl' => route('nonWorking.events.my-ticket', $event),
+                                ])
+                            @elseif($paidRegistration && $paidRegistration->isPending())
+                                <div class="alert alert-warning">Your payment proof is pending admin review.</div>
+                            @elseif($event->paidSlotsRemaining() > 0)
+                                @if($paidRegistration && $paidRegistration->status === 'rejected')
+                                    <div class="alert alert-danger mb-3">
+                                        Previous registration was rejected.
+                                        @if($paidRegistration->reject_reason) {{ $paidRegistration->reject_reason }} @endif
+                                        You may re-submit below.
+                                    </div>
+                                @endif
+                                @include('partials.event-apply-form', [
+                                    'event' => $event,
+                                    'applyRoute' => route('nonWorking.events.apply', $event),
+                                ])
+                            @endif
+                        </div>
+                    @endif
+                @endguest
 
                 <hr>
 

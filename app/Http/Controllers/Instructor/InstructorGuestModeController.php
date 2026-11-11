@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Instructor;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 
@@ -22,16 +21,16 @@ class InstructorGuestModeController extends Controller
             abort(403, 'Only instructors can switch into guest mode.');
         }
 
-        session([User::guestModeSessionKey() => true]);
+        $user->enterGuestMode();
 
         return redirect()
-            ->route('guest.contents.index')
-            ->with('success', 'Guest mode on. Browse content, events, and posts like a guest. Exit anytime to return to instructor tools.');
+            ->route('guest.events.index')
+            ->with('success', 'Guest mode on. Browse events and apply for franchise to earn. Exit anytime to return to instructor tools.');
     }
 
     public function exit(): RedirectResponse
     {
-        session()->forget(User::guestModeSessionKey());
+        Auth::user()?->exitGuestMode();
 
         return redirect()
             ->route('instructor.dashboard')

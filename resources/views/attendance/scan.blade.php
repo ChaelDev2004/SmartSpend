@@ -640,6 +640,11 @@
     <audio id="success-sound" src="{{ asset('sounds/success.mp3') }}" preload="auto"></audio>
     <audio id="error-sound" src="{{ asset('sounds/error.mp3') }}" preload="auto"></audio>
 
+    @php
+        $attendanceScanUrl = auth()->user()->role === 'sub_admin'
+            ? route('subadmin.attendance.scan', [], false)
+            : route('attendance.scan', [], false);
+    @endphp
     <script src="{{ asset('js/theme-switch.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://unpkg.com/html5-qrcode"></script>
@@ -651,7 +656,7 @@
             const successSound = document.getElementById('success-sound');
             const errorSound = document.getElementById('error-sound');
 
-            const scanUrl = @json(auth()->user()->role === 'sub_admin' ? route('subadmin.attendance.scan', [], false) : route('attendance.scan', [], false));
+            const scanUrl = @json($attendanceScanUrl);
             let isFrontCamera = false;
             let isPaused = false;
             let scanBusy = false;

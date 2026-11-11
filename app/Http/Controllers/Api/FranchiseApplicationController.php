@@ -8,7 +8,9 @@ use App\Models\Event;
 use App\Models\FranchiseApplication;
 use App\Models\FranchiseApplyRequest;
 use App\Models\User;
+use App\Services\FranchiseApplyRequestService;
 use App\Services\NotificationService;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -58,60 +60,46 @@ class FranchiseApplicationController extends Controller
      * POST /api/franchise/events/{event}/request
      * Ask Super Admin for permission to submit the franchise application.
      */
-    public function requestApply(Event $event): JsonResponse
+    public function requestApply(Event $event, FranchiseApplyRequestService $applyRequests): JsonResponse
     {
         $user = Auth::user();
 
-        if (! $event->isForApplicants()) {
+        try {
+            $result = $applyRequests->request($event, $user);
+        } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'That event is not open for apply requests.',
+                'message' => collect($e->errors())->flatten()->first() ?? 'That event is not open for apply requests.',
             ], 404);
+        } catch (\Throwable $e) {
+            Log::error('Failed to create apply request: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to submit apply request right now.',
+            ], 500);
         }
 
-        $existing = FranchiseApplyRequest::where('user_id', $user->id)
-            ->where('event_id', $event->id)
-            ->first();
-
-        if ($existing?->isApproved()) {
+        if ($result['already_approved']) {
             return response()->json([
                 'success' => true,
                 'message' => 'Your apply request is already approved. You can submit the application.',
-                'data' => $this->applyRequestPayload($existing),
+                'data' => $this->applyRequestPayload($result['request']),
             ]);
         }
 
-        if ($existing && $existing->status === 'pending') {
+        if ($result['already_pending']) {
             return response()->json([
                 'success' => true,
                 'message' => 'Your apply request is already waiting for Super Admin.',
-                'data' => $this->applyRequestPayload($existing),
+                'data' => $this->applyRequestPayload($result['request']),
             ]);
-        }
-
-        $applyRequest = FranchiseApplyRequest::updateOrCreate(
-            ['user_id' => $user->id, 'event_id' => $event->id],
-            ['status' => 'pending', 'reviewed_by' => null, 'reviewed_at' => null, 'admin_notes' => null]
-        );
-
-        try {
-            NotificationService::notifySuperAdmins('apply_request_pending', [
-                'title' => 'New apply request',
-                'message' => $user->name . ' requested to apply for "' . $event->title . '".',
-                'icon' => 'store',
-                'color' => 'info',
-                'link' => route('superadmin.franchise.requests'),
-                'action_url' => route('superadmin.franchise.requests'),
-                'action_text' => 'Set status',
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('Failed to notify super admins of apply request: ' . $e->getMessage());
         }
 
         return response()->json([
             'success' => true,
             'message' => 'Apply request sent. You can submit the application after Super Admin approves it.',
-            'data' => $this->applyRequestPayload($applyRequest),
+            'data' => $this->applyRequestPayload($result['request']),
         ], 201);
     }
 

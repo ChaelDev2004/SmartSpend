@@ -67,10 +67,39 @@
             </div>
         @endif
 
+        @if($event->purpose === \App\Models\Event::PURPOSE_APPLICANTS)
+            <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e5eeeb;">
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                    <h2 style="margin:0;font-size:1.05rem;">Apply requests</h2>
+                    <a class="ep-btn ep-btn-ghost" href="{{ route('superadmin.franchise.requests', ['filter' => 'pending']) }}">Open all requests</a>
+                </div>
+                @forelse(($applyRequests ?? collect()) as $applyRequest)
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #eef4f2;">
+                        <div>
+                            <strong>{{ $applyRequest->user->name ?? 'Unknown user' }}</strong>
+                            <div class="ep-meta">
+                                {{ $applyRequest->user->email ?? 'No email' }}
+                                @if($applyRequest->user?->role)
+                                    · {{ str_replace('_', ' ', $applyRequest->user->role) }}
+                                @endif
+                                · {{ optional($applyRequest->created_at)->diffForHumans() }}
+                            </div>
+                        </div>
+                        <span class="ep-chip">{{ ucfirst($applyRequest->status ?: 'pending') }}</span>
+                    </div>
+                @empty
+                    <p class="ep-meta" style="margin:0;">No members have requested to apply for this event yet.</p>
+                @endforelse
+            </div>
+        @endif
+
         <div class="ep-actions">
             <a class="ep-btn" href="{{ route('superadmin.events.edit', $event) }}">Edit</a>
             @if($event->isMop() && Route::has('superadmin.events.members.show'))
                 <a class="ep-btn ep-btn-ghost" href="{{ route('superadmin.events.members.show', $event) }}">Members</a>
+            @endif
+            @if($event->purpose === \App\Models\Event::PURPOSE_APPLICANTS)
+                <a class="ep-btn ep-btn-ghost" href="{{ route('superadmin.franchise.requests', ['filter' => 'all']) }}">Apply Requests</a>
             @endif
             <form method="POST" action="{{ route('superadmin.events.destroy', $event) }}" onsubmit="return confirm('Delete this event permanently?');">
                 @csrf

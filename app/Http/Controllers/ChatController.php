@@ -396,7 +396,7 @@ class ChatController extends Controller
         $memberIds = collect($request->members)->unique()->values();
 
         // Instructors may only add students enrolled in their classes
-        if ($user->role === 'instructor_admin') {
+        if (ChatService::isInstructorRole($user)) {
             $allowedStudentIds = ChatService::instructorStudentIds($user);
             $memberIds = $memberIds->intersect($allowedStudentIds)->values();
 

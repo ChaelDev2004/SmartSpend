@@ -33,7 +33,7 @@
     @if($instructorGuestMode)
         <div class="bg-emerald-800 text-white text-sm font-semibold">
             <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
-                <span>Instructor guest mode — browsing content, events, and posts.</span>
+                <span>Instructor guest mode — browse events and apply for franchise to earn.</span>
                 <form method="POST" action="{{ route('instructor.guest-mode.exit') }}" class="m-0">
                     @csrf
                     <button type="submit" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-bold">Exit to instructor</button>
@@ -54,7 +54,7 @@
                 @auth
                     <a href="{{ route('guest.posts.index') }}"
                        class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.posts.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">My Posts</a>
-                    @if(! $instructorGuestMode && \App\Models\Event::forApplicants()->exists())
+                    @if(\App\Models\Event::forApplicants()->exists())
                     <a href="{{ route('guest.franchise.status') }}"
                        class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.franchise.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Franchise</a>
                     @endif

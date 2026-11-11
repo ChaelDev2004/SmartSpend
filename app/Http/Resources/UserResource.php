@@ -92,6 +92,8 @@ class UserResource extends JsonResource
             'has_pending_franchise' => $this->hasPendingFranchiseApplication(),
             'has_approved_franchise' => $this->hasApprovedFranchiseApplication(),
             'can_post_mop' => $this->hasApprovedFranchiseApplication(),
+            'guest_mode' => $this->isInstructorAccount() ? $this->isInGuestMode() : false,
+            'can_use_guest_mode' => $this->isInstructorAccount(),
 
             // Timestamps
             'created_at' => $this->created_at ? $this->created_at->toISOString() : null,
@@ -164,6 +166,17 @@ class UserResource extends JsonResource
                 'view_attendance' => true,
                 'manage_attendance' => true,
                 'view_students' => true,
+                'use_guest_mode' => true,
+                'apply_franchise' => $this->isInGuestMode(),
+                'register_events' => $this->isInGuestMode(),
+            ],
+            'instructor' => [
+                'view_attendance' => true,
+                'manage_attendance' => true,
+                'view_students' => true,
+                'use_guest_mode' => true,
+                'apply_franchise' => $this->isInGuestMode(),
+                'register_events' => $this->isInGuestMode(),
             ],
             'secretary' => [
                 'scan_instructor_attendance' => true,

@@ -369,9 +369,13 @@
                         <i class="fas fa-info-circle" aria-hidden="true"></i> Details
                     </a>
 
-                    @if($isUpcoming && $event->status == 'published' && (!$event->max_attendees || $registered < $event->max_attendees))
+                    @if($isUpcoming && in_array($event->status, ['published', 'approved'], true) && (!$event->max_attendees || $registered < $event->max_attendees))
                     <a href="{{ route('working.events.show', $event->id) }}#register" class="btn btn-primary we-btn-sm">
-                        <i class="fas fa-ticket-alt" aria-hidden="true"></i> Register
+                        @if($event->isForApplicants())
+                            <i class="fas fa-store" aria-hidden="true"></i> Request to apply
+                        @else
+                            <i class="fas fa-ticket-alt" aria-hidden="true"></i> Register
+                        @endif
                     </a>
                     @endif
                 </div>

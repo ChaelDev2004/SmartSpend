@@ -449,20 +449,32 @@
                                 </div>
                                 <p>{{ \Illuminate\Support\Str::limit($event->description, 140) }}</p>
                                 <div class="ss-event-actions">
-                                    @if(\Illuminate\Support\Facades\Route::has('working.events.show'))
-                                        <a href="{{ route('working.events.show', $event->id) }}" class="ss-chip">View details</a>
-                                    @endif
-                                    @if($isRegistered)
-                                        <span class="ss-chip ss-chip-muted">Registered</span>
-                                    @elseif($isFull)
-                                        <span class="ss-chip ss-chip-muted">Event full</span>
-                                    @elseif(\Illuminate\Support\Facades\Route::has('working.events.register'))
-                                        <a href="{{ route('working.events.register', $event->id) }}"
-                                           class="ss-chip ss-chip-solid"
-                                           onclick="return confirm('Register for {{ addslashes($event->title) }}?')">
-                                            Register
+                                    @auth
+                                        @php
+                                            $eventShowRoute = match ($user->role ?? null) {
+                                                'guest' => 'guest.events.show',
+                                                'non_working' => 'nonWorking.events.show',
+                                                'working' => 'working.events.show',
+                                                default => null,
+                                            };
+                                        @endphp
+                                        @if($eventShowRoute && \Illuminate\Support\Facades\Route::has($eventShowRoute))
+                                            <a href="{{ route($eventShowRoute, $event->id) }}" class="ss-chip">View details</a>
+                                        @endif
+                                        @if($isRegistered)
+                                            <span class="ss-chip ss-chip-muted">Registered</span>
+                                        @elseif($isFull)
+                                            <span class="ss-chip ss-chip-muted">Event full</span>
+                                        @elseif($eventShowRoute && \Illuminate\Support\Facades\Route::has($eventShowRoute))
+                                            <a href="{{ route($eventShowRoute, $event->id) }}#register" class="ss-chip ss-chip-solid">
+                                                Register
+                                            </a>
+                                        @endif
+                                    @else
+                                        <a href="{{ route('login') }}" class="ss-chip ss-chip-solid">
+                                            Login to register
                                         </a>
-                                    @endif
+                                    @endauth
                                 </div>
                             </div>
                         </article>

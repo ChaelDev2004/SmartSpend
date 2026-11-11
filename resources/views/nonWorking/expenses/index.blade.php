@@ -46,10 +46,9 @@
 @section('content')
 <div class="spend">
     <section class="spend-hero">
-        <div>
+        <div class="spend-hero-card">
             <p class="spend-kicker">{{ $periodLabel }}</p>
-            <p class="spend-hero-label">Balance</p>
-            <p class="spend-hero-balance {{ $balance < 0 ? 'is-down' : '' }}">{{ $money($balance) }}</p>
+            @include('nonWorking.expenses.partials.balance-card')
         </div>
         <div class="spend-hero-side">
             <div class="spend-hero-metric">
@@ -328,11 +327,9 @@
         gap: .85rem 1.5rem;
         align-items: end;
     }
-    .spend-kicker { margin: 0; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8ee0cc; }
-    .spend-hero-label { margin: .45rem 0 0; color: #d7efe7; font-size: .85rem; font-weight: 700; }
-    .spend-hero-balance { margin: .1rem 0 0; font-size: 2.15rem; font-weight: 750; letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; }
-    .spend-hero-balance.is-down { color: #ffd0c2; }
-    .spend-hero-side { display: flex; gap: 1.1rem; }
+    .spend-kicker { margin: 0 0 .75rem; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8ee0cc; }
+    .spend-hero-card { min-width: 0; }
+    .spend-hero-side { display: flex; gap: 1.1rem; align-self: center; }
     .spend-hero-metric { display: flex; align-items: center; gap: .65rem; }
     .spend-hero-metric p { margin: 0; color: #d7efe7; font-size: .78rem; font-weight: 700; }
     .spend-hero-metric strong { display: block; color: #fff; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
@@ -341,6 +338,175 @@
     .spend-periods { grid-column: 1 / -1; display: flex; gap: .35rem; flex-wrap: wrap; }
     .spend-periods a { color: #d7efe7; text-decoration: none; font-weight: 700; font-size: .82rem; padding: .38rem .75rem; border-radius: 999px; background: rgba(255,255,255,.08); }
     .spend-periods a.is-active { background: #e7f5f1; color: #0b1714; }
+
+    /* From Uiverse.io by Praashoo7 */
+    .flip-card {
+        background-color: transparent;
+        width: 280px;
+        height: 180px;
+        perspective: 1000px;
+        color: white;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .heading_8264 {
+        position: absolute;
+        letter-spacing: .2em;
+        font-size: .55em;
+        top: 1.6em;
+        right: 1.4em;
+        margin: 0;
+        font-weight: 700;
+    }
+    .logo { position: absolute; top: 6.2em; right: 1.15em; }
+    .chip { position: absolute; top: 2.1em; left: 1.4em; }
+    .contactless { position: absolute; top: 2.7em; left: 4.4em; opacity: .9; }
+    .number {
+        position: absolute;
+        font-weight: 800;
+        font-size: .95em;
+        top: 7.2em;
+        left: 1.35em;
+        margin: 0;
+        letter-spacing: .04em;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .number.is-down { color: #ffd0c2; }
+    .valid_thru {
+        position: absolute;
+        font-weight: 700;
+        font-size: .42em;
+        top: 12.4em;
+        left: 3.1em;
+        margin: 0;
+        letter-spacing: .08em;
+        opacity: .8;
+    }
+    .date_8264 {
+        position: absolute;
+        font-weight: 700;
+        font-size: .58em;
+        top: 13.5em;
+        left: 3.1em;
+        margin: 0;
+    }
+    .name {
+        position: absolute;
+        font-weight: 700;
+        font-size: .55em;
+        top: 16.1em;
+        left: 1.8em;
+        margin: 0;
+        max-width: 70%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: left;
+    }
+    .sr-card-meta {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        border: 0;
+    }
+    .strip {
+        position: absolute;
+        width: 100%;
+        height: 1.5em;
+        top: 2.1em;
+        left: 0;
+        background: repeating-linear-gradient(
+            45deg,
+            #303030,
+            #303030 10px,
+            #202020 10px,
+            #202020 20px
+        );
+    }
+    .mstrip {
+        position: absolute;
+        background-color: rgb(255, 255, 255);
+        width: 9em;
+        height: .85em;
+        top: 5em;
+        left: .9em;
+        border-radius: 2.5px;
+    }
+    .sstrip {
+        position: absolute;
+        background-color: rgb(255, 255, 255);
+        width: 4.1em;
+        height: .85em;
+        top: 5em;
+        left: 10.3em;
+        border-radius: 2.5px;
+    }
+    .code {
+        font-weight: 700;
+        text-align: center;
+        margin: .15em 0 0;
+        color: black;
+        font-size: .75em;
+    }
+    .flip-back-stats {
+        position: absolute;
+        left: 1em;
+        right: 1em;
+        bottom: 1em;
+        display: grid;
+        gap: .35rem;
+        text-align: left;
+    }
+    .flip-back-stats p {
+        margin: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: .75rem;
+        font-size: .68em;
+    }
+    .flip-back-stats span { opacity: .75; font-weight: 600; }
+    .flip-back-stats strong { font-variant-numeric: tabular-nums; }
+    .flip-card-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        text-align: center;
+        transition: transform .8s;
+        transform-style: preserve-3d;
+    }
+    .flip-card:hover .flip-card-inner,
+    .flip-card:focus-within .flip-card-inner {
+        transform: rotateY(180deg);
+    }
+    .flip-card-front,
+    .flip-card-back {
+        box-shadow: 0 8px 14px 0 rgba(0, 0, 0, .2);
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        -webkit-backface-visibility: hidden;
+        backface-visibility: hidden;
+        border-radius: 1rem;
+    }
+    .flip-card-front {
+        box-shadow: rgba(0, 0, 0, .4) 0 2px 2px, rgba(0, 0, 0, .3) 0 7px 13px -3px, rgba(0, 0, 0, .2) 0 -1px 0 inset;
+        background-color: #171717;
+    }
+    .flip-card-back {
+        box-shadow: rgba(0, 0, 0, .4) 0 2px 2px, rgba(0, 0, 0, .3) 0 7px 13px -3px, rgba(0, 0, 0, .2) 0 -1px 0 inset;
+        background-color: #171717;
+        transform: rotateY(180deg);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .flip-card-inner { transition: none; }
+    }
     .spend-grid { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 1rem; align-items: start; }
     .spend-side { display: grid; gap: 1rem; position: sticky; top: 84px; }
     .spend-card { background: #fff; border: 1px solid rgba(14,124,107,.14); border-radius: 18px; padding: 1rem 1.05rem 1.05rem; }
@@ -420,6 +586,7 @@
         .spend-tabs { flex-direction: column; }
         .spend-side { position: static; }
         .spend-hero-side { justify-content: space-between; }
+        .flip-card { width: min(280px, 100%); }
         .spend-filters { width: 100%; }
         .spend-filters input { min-width: 0; flex: 1; }
     }

@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Services\FranchiseApplyRequestService;
 use App\Services\NotificationService;
+use Illuminate\Validation\ValidationException;
 use App\Http\Resources\ContentResource;
 use App\Http\Resources\EventResource;
 use App\Http\Resources\EventRegistrationResource;
@@ -315,10 +317,47 @@ class WorkingApiController extends Controller
      * POST /api/working/events/{id}/register
      * Register for an event
      */
-    public function registerEvent(Request $request, $id)
+    public function registerEvent(Request $request, $id, FranchiseApplyRequestService $applyRequests)
     {
-        $event = Event::findOrFail($id);
         $user = Auth::user();
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please login first to register for this event.',
+            ], 401);
+        }
+
+        $event = Event::findOrFail($id);
+
+        if ($event->isForApplicants()) {
+            try {
+                $result = $applyRequests->request($event, $user);
+            } catch (ValidationException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => collect($e->errors())->flatten()->first() ?? 'Unable to submit apply request.',
+                ], 422);
+            }
+
+            $message = $result['already_approved']
+                ? 'Your apply request is already approved. You can submit the franchise application.'
+                : ($result['already_pending']
+                    ? 'Your apply request is already waiting for Super Admin.'
+                    : 'Apply request sent. Super Admin will review it.');
+
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'data' => [
+                    'type' => 'apply_request',
+                    'apply_request' => [
+                        'id' => $result['request']->id,
+                        'event_id' => $result['request']->event_id,
+                        'status' => $result['request']->status,
+                    ],
+                ],
+            ], $result['created'] ? 201 : 200);
+        }
 
         if ($event->isMop() && ! $event->showsPaymentTo($user)) {
             return response()->json([
