@@ -103,16 +103,18 @@ class NotificationService
             'working' => ['working.events.show'],
             'non_working' => ['nonWorking.events.show'],
             'dean' => ['franchisingAdmin.events.show'],
-            'super_admin' => ['subadmin.events.show'],
-            'admin' => ['subadmin.events.show'],
+            'super_admin' => ['superadmin.events.show'],
+            'admin' => ['superadmin.events.show'],
             'guest' => ['guest.events.show'],
         ];
 
         $fallbacks = [
+            'superadmin.events.show',
             'subadmin.events.show',
             'franchisingAdmin.events.show',
             'working.events.show',
             'nonWorking.events.show',
+            'guest.events.show',
         ];
 
         return self::firstNamedRouteUrl($byRole[$user?->role] ?? [], $fallbacks, $id);
@@ -127,16 +129,19 @@ class NotificationService
             'non_working' => ['nonWorking.content.show'],
             'sub_admin' => ['subadmin.content.show'],
             'dean' => ['franchisingAdmin.contents.show', 'franchising.content.show'],
-            'super_admin' => ['subadmin.content.show'],
+            'super_admin' => ['superadmin.content.show'],
+            'admin' => ['superadmin.content.show'],
             'guest' => ['guest.contents.show'],
         ];
 
         $fallbacks = [
+            'superadmin.content.show',
             'working.ads.show',
             'franchisingAdmin.contents.show',
             'franchising.content.show',
             'subadmin.content.show',
             'nonWorking.content.show',
+            'guest.contents.show',
         ];
 
         return self::firstNamedRouteUrl($byRole[$user?->role] ?? [], $fallbacks, $id);
@@ -506,10 +511,11 @@ class NotificationService
     }
 
     $statusMessages = [
-        'approved' => 'has been approved',
+        'approved' => 'has been approved. Your account is now business and can post MOP events',
         'rejected' => 'has been rejected',
         'pending' => 'is now pending review',
-        'under_review' => 'is under review'
+        'under_review' => 'is under review',
+        'more_info_required' => 'needs more information',
     ];
 
     $message = $statusMessages[$status] ?? 'status has been updated to ' . $status;
@@ -517,11 +523,12 @@ class NotificationService
     $actionUrl = fn (User $recipient) => self::firstNamedRouteUrl(
         match ($recipient->role) {
             'working' => ['working.franchise.status'],
+            'business' => ['working.franchise.status'],
             'sub_admin' => ['subadmin.franchise.show'],
-            'super_admin' => ['subadmin.franchise.show'],
+            'super_admin' => ['superadmin.franchise.show'],
             default => ['working.franchise.status'],
         },
-        ['working.franchise.status', 'subadmin.franchise.show'],
+        ['working.franchise.status', 'subadmin.franchise.show', 'superadmin.franchise.show'],
         $application->id
     ) ?? url('/working/franchise/status');
 

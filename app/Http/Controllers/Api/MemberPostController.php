@@ -22,11 +22,15 @@ class MemberPostController extends Controller
         $contents = Content::query()->where('created_by', Auth::id())->latest()->get();
         $events = Event::query()->where('created_by', Auth::id())->latest()->get();
 
+        $canPost = Auth::user()->canCreateMemberPosts();
         $canPostMop = Auth::user()->hasApprovedFranchiseApplication();
 
         return response()->json([
             'success' => true,
             'data' => [
+                'can_post' => $canPost,
+                'can_post_content' => $canPost,
+                'can_post_events' => $canPost,
                 'can_post_mop' => $canPostMop,
                 'has_approved_franchise' => $canPostMop,
                 'contents' => $contents->map(fn (Content $content) => $this->contentPayload($content))->values(),
@@ -64,10 +68,14 @@ class MemberPostController extends Controller
 
     /**
      * POST /api/posts/contents
-     * Guest / working / non-working posts go live immediately (no admin approval).
+     * Approved business accounts only.
      */
     public function storeContent(Request $request): JsonResponse
     {
+        if ($denied = $this->postingDeniedResponse()) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'body' => 'required|string',
@@ -124,6 +132,10 @@ class MemberPostController extends Controller
     public function updateContent(Request $request, Content $content): JsonResponse
     {
         $this->assertOwner($content->created_by);
+
+        if ($denied = $this->postingDeniedResponse()) {
+            return $denied;
+        }
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -202,11 +214,14 @@ class MemberPostController extends Controller
 
     /**
      * POST /api/posts/events
-     * Member events go live immediately (no admin approval).
-     * Approved franchise members may set purpose=MOP with payment details to earn.
+     * Approved business accounts only. MOP requires the same unlock.
      */
     public function storeEvent(Request $request, MemberEventMopService $mop): JsonResponse
     {
+        if ($denied = $this->postingDeniedResponse()) {
+            return $denied;
+        }
+
         $payload = $mop->resolve($request, Auth::user());
 
         $event = Event::create(array_merge($payload, [
@@ -245,6 +260,10 @@ class MemberPostController extends Controller
     public function updateEvent(Request $request, Event $event, MemberEventMopService $mop): JsonResponse
     {
         $this->assertOwner($event->created_by);
+
+        if ($denied = $this->postingDeniedResponse()) {
+            return $denied;
+        }
 
         $payload = $mop->resolve($request, Auth::user(), $event, false);
         $event->update($payload);
@@ -383,6 +402,7 @@ class MemberPostController extends Controller
             'payment_account_number' => $event->payment_account_number,
             'payment_qr_url' => $event->payment_qr_url,
             'mop_roles' => $event->mop_roles ?? [],
+            'can_post' => Auth::user()?->canCreateMemberPosts() ?? false,
             'can_post_mop' => Auth::user()?->hasApprovedFranchiseApplication() ?? false,
             'created_at' => optional($event->created_at)->toISOString(),
             'updated_at' => optional($event->updated_at)->toISOString(),
@@ -404,6 +424,21 @@ class MemberPostController extends Controller
             'rejected' => 'Rejected',
             default => 'Pending',
         };
+    }
+
+    private function postingDeniedResponse(): ?JsonResponse
+    {
+        if (Auth::user()?->canCreateMemberPosts()) {
+            return null;
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Posting unlocks after Super Admin approves your franchise application.',
+            'can_post' => false,
+            'can_post_mop' => false,
+            'has_approved_franchise' => false,
+        ], 403);
     }
 
     private function assertOwner($createdBy): void

@@ -36,7 +36,7 @@ class EventRegistrationService
             ]);
         }
 
-        if ($event->event_date && $event->event_date->isPast()) {
+        if ($event->event_date && ! $event->hasNotEnded()) {
             throw ValidationException::withMessages([
                 'event' => 'This event has already passed.',
             ]);

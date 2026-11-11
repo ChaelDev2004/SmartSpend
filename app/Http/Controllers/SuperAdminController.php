@@ -27,7 +27,6 @@ use App\Models\ChatGroup;
 use App\Models\ChatGroupMember;
 use App\Events\MessageSent;
 use Illuminate\Support\Facades\Validator;
-use App\Models\Attendance;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
@@ -1921,7 +1920,6 @@ private function createMessageNotification($message, $receiver, $sender)
         $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $query) . '%';
         $results = collect()
             ->concat($this->searchUsersForGlobal($like))
-            ->concat($this->searchAttendanceForGlobal($like))
             ->concat($this->searchChatGroupsForGlobal($like))
             ->concat($this->searchPagesForGlobal($query))
             ->take(20)
@@ -1963,47 +1961,6 @@ private function createMessageNotification($message, $receiver, $sender)
                     'title' => $user->name,
                     'description' => trim($user->email . ' · ' . $user->role_label, ' ·'),
                     'url' => $url,
-                ];
-            })
-            ->all();
-    }
-
-    private function searchAttendanceForGlobal(string $like): array
-    {
-        if (! Schema::hasTable('attendances')) {
-            return [];
-        }
-
-        return Attendance::query()
-            ->with(['instructor:id,name', 'scannedBy:id,name'])
-            ->where(function ($q) use ($like) {
-                if (Schema::hasColumn('attendances', 'date')) {
-                    $q->orWhere('date', 'like', $like);
-                }
-                if (Schema::hasColumn('attendances', 'time')) {
-                    $q->orWhere('time', 'like', $like);
-                }
-                $q->orWhereHas('instructor', function ($user) use ($like) {
-                    $user->where('name', 'like', $like)->orWhere('email', 'like', $like);
-                })->orWhereHas('scannedBy', function ($user) use ($like) {
-                    $user->where('name', 'like', $like)->orWhere('email', 'like', $like);
-                });
-            })
-            ->latest('id')
-            ->limit(5)
-            ->get()
-            ->map(function (Attendance $row) {
-                $instructor = $row->instructor->name ?? 'Unknown instructor';
-                $scanner = $row->scannedBy->name ?? 'Unknown scanner';
-                $when = $row->date
-                    ? $row->date->format('M j, Y') . ($row->time ? ' · ' . $row->time : '')
-                    : optional($row->created_at)->diffForHumans();
-
-                return [
-                    'type' => 'attendance',
-                    'title' => 'Attendance · ' . $instructor,
-                    'description' => trim($when . ' · scanned by ' . $scanner, ' ·'),
-                    'url' => Route::has('attendance.logs') ? route('attendance.logs') : url('/attendance/logs'),
                 ];
             })
             ->all();
@@ -2718,83 +2675,242 @@ private function createMessageNotification($message, $receiver, $sender)
     }
 
     /**
-     * Approved franchise applications awaiting (or already given) a business account.
+     * Franchise applications for Super Admin review and business activation.
      */
     public function franchiseApplications(Request $request)
     {
-        $filter = $request->query('filter', 'awaiting');
-        if (! in_array($filter, ['awaiting', 'provisioned', 'all'], true)) {
-            $filter = 'awaiting';
+        $filter = $request->query('filter', 'pending');
+        $allowed = ['pending', 'under_review', 'more_info_required', 'approved', 'rejected', 'awaiting_activation', 'all'];
+        if (! in_array($filter, $allowed, true)) {
+            $filter = 'pending';
         }
 
-        $base = FranchiseApplication::query()->where('status', 'approved');
+        $roleFilter = $request->query('role', 'all');
+        $allowedRoles = ['all', 'guest', 'working', 'non_working', 'business'];
+        if (! in_array($roleFilter, $allowedRoles, true)) {
+            $roleFilter = 'all';
+        }
+
+        $base = FranchiseApplication::query()
+            ->when($roleFilter !== 'all', fn ($q) => $q->whereHas('user', fn ($u) => $u->where('role', $roleFilter)));
 
         $counts = [
-            'awaiting' => (clone $base)->whereNull('business_user_id')->count(),
-            'provisioned' => (clone $base)->whereNotNull('business_user_id')->count(),
             'all' => (clone $base)->count(),
+            'pending' => (clone $base)->where('status', 'pending')->count(),
+            'under_review' => (clone $base)->where('status', 'under_review')->count(),
+            'more_info_required' => (clone $base)->where('status', 'more_info_required')->count(),
+            'approved' => (clone $base)->where('status', 'approved')->count(),
+            'rejected' => (clone $base)->where('status', 'rejected')->count(),
+            'awaiting_activation' => (clone $base)->where('status', 'approved')->whereNull('business_user_id')->count(),
         ];
 
-        $applications = FranchiseApplication::with(['user', 'businessUser', 'provisioner'])
-            ->where('status', 'approved')
-            ->when($filter === 'awaiting', fn ($q) => $q->whereNull('business_user_id'))
-            ->when($filter === 'provisioned', fn ($q) => $q->whereNotNull('business_user_id'))
-            ->latest('approved_at')
+        $roleCounts = [
+            'all' => FranchiseApplication::count(),
+            'guest' => FranchiseApplication::whereHas('user', fn ($u) => $u->where('role', 'guest'))->count(),
+            'working' => FranchiseApplication::whereHas('user', fn ($u) => $u->where('role', 'working'))->count(),
+            'non_working' => FranchiseApplication::whereHas('user', fn ($u) => $u->where('role', 'non_working'))->count(),
+            'business' => FranchiseApplication::whereHas('user', fn ($u) => $u->where('role', 'business'))->count(),
+        ];
+
+        $applications = FranchiseApplication::with(['user', 'businessUser', 'reviewer', 'provisioner'])
+            ->when($roleFilter !== 'all', fn ($q) => $q->whereHas('user', fn ($u) => $u->where('role', $roleFilter)))
+            ->when($filter === 'awaiting_activation', fn ($q) => $q->where('status', 'approved')->whereNull('business_user_id'))
+            ->when(in_array($filter, ['pending', 'under_review', 'more_info_required', 'approved', 'rejected'], true), fn ($q) => $q->where('status', $filter))
+            ->latest()
             ->paginate(12)
             ->withQueryString();
 
-        return view('superadmin.franchise.applications', compact('applications', 'filter', 'counts'));
+        return view('superadmin.franchise.applications', compact('applications', 'filter', 'counts', 'roleFilter', 'roleCounts'));
     }
 
-    public function showProvisionBusinessAccount(FranchiseApplication $application)
+    public function showFranchiseApplication(FranchiseApplication $application)
     {
-        if ($application->status !== 'approved') {
-            return redirect()
-                ->route('superadmin.franchise.applications')
-                ->with('error', 'Only approved applications can be provisioned.');
-        }
+        $application->load(['user.profile', 'reviewer', 'businessUser', 'provisioner']);
 
-        if ($application->isProvisioned()) {
-            return redirect()
-                ->route('superadmin.franchise.applications', ['filter' => 'provisioned'])
-                ->with('info', 'This application already has a business account.');
-        }
+        $userApplications = FranchiseApplication::where('user_id', $application->user_id)
+            ->where('id', '!=', $application->id)
+            ->latest()
+            ->get();
 
-        return view('superadmin.franchise.provision', compact('application'));
+        $documents = $application->documents ?? [];
+        $documentTypes = ['id_proof', 'resume', 'business_plan', 'financial_statement'];
+
+        return view('superadmin.franchise.show', compact(
+            'application',
+            'userApplications',
+            'documents',
+            'documentTypes'
+        ));
     }
 
-    public function provisionBusinessAccount(Request $request, FranchiseApplication $application)
+    public function startFranchiseReview(FranchiseApplication $application)
     {
-        if ($application->status !== 'approved') {
-            return back()->with('error', 'Only approved applications can be provisioned.');
+        if (! $application->isPending()) {
+            return back()->with('error', 'This application cannot be reviewed at this time.');
         }
 
-        if ($application->isProvisioned()) {
-            return redirect()
-                ->route('superadmin.franchise.applications', ['filter' => 'provisioned'])
-                ->with('info', 'This application already has a business account.');
-        }
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email',
+        $application->update([
+            'status' => 'under_review',
+            'reviewed_by' => Auth::id(),
+            'reviewed_at' => now(),
         ]);
 
-        $result = app(BusinessAccountProvisionService::class)->provision(
-            $application,
-            Auth::user(),
-            $validated['name'],
-            $validated['email']
-        );
+        return back()->with('success', 'Application marked as under review.');
+    }
 
-        $message = $result['message'];
-        if (! $result['email_sent'] && $result['temporary_password']) {
-            $message .= ' Temporary password: ' . $result['temporary_password'];
+    public function approveFranchiseApplication(Request $request, FranchiseApplication $application)
+    {
+        $validated = $request->validate([
+            'admin_notes' => 'nullable|string|max:1000',
+        ]);
+
+        try {
+            $result = app(BusinessAccountProvisionService::class)->approveAndConvert(
+                $application,
+                Auth::user(),
+                $validated['admin_notes'] ?? null
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->with('error', collect($e->errors())->flatten()->first() ?: 'Could not approve this application.');
         }
 
         return redirect()
-            ->route('superadmin.franchise.applications', ['filter' => 'provisioned'])
-            ->with('success', $message);
+            ->route('superadmin.franchise.show', $application)
+            ->with('success', $result['message']);
+    }
+
+    public function activateBusinessAccount(FranchiseApplication $application)
+    {
+        try {
+            $result = app(BusinessAccountProvisionService::class)->activateBusiness(
+                $application,
+                Auth::user()
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->with('error', collect($e->errors())->flatten()->first() ?: 'Could not activate business account.');
+        }
+
+        return redirect()
+            ->route('superadmin.franchise.show', $application)
+            ->with('success', $result['message']);
+    }
+
+    public function rejectFranchiseApplication(Request $request, FranchiseApplication $application)
+    {
+        $validated = $request->validate([
+            'admin_notes' => 'required|string|max:1000',
+        ]);
+
+        if (! in_array($application->status, ['pending', 'under_review', 'more_info_required'], true)) {
+            return back()->with('error', 'This application cannot be rejected at this time.');
+        }
+
+        $application->update([
+            'status' => 'rejected',
+            'admin_notes' => $validated['admin_notes'],
+            'rejected_at' => now(),
+            'reviewed_by' => Auth::id(),
+            'reviewed_at' => now(),
+        ]);
+
+        try {
+            NotificationService::notifyFranchiseApplicationStatus($application, 'rejected', $validated['admin_notes']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Franchise rejection notification failed: ' . $e->getMessage());
+        }
+
+        $this->sendFranchiseApplicationStatusEmail($application, 'rejected');
+
+        return back()->with('success', 'Franchise application rejected.');
+    }
+
+    public function requestFranchiseMoreInfo(Request $request, FranchiseApplication $application)
+    {
+        $validated = $request->validate([
+            'admin_notes' => 'required|string|max:1000',
+        ]);
+
+        $application->update([
+            'status' => 'more_info_required',
+            'admin_notes' => $validated['admin_notes'],
+            'reviewed_by' => Auth::id(),
+            'reviewed_at' => now(),
+        ]);
+
+        try {
+            NotificationService::notifyFranchiseApplicationStatus($application, 'more_info_required', $validated['admin_notes']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Franchise more-info notification failed: ' . $e->getMessage());
+        }
+
+        $this->sendFranchiseApplicationStatusEmail($application, 'more_info_required');
+
+        return back()->with('success', 'Request for more information sent to applicant.');
+    }
+
+    public function viewFranchiseDocument(FranchiseApplication $application, string $documentType)
+    {
+        return $this->serveFranchiseDocument($application, $documentType, false);
+    }
+
+    public function downloadFranchiseDocument(FranchiseApplication $application, string $documentType)
+    {
+        return $this->serveFranchiseDocument($application, $documentType, true);
+    }
+
+    private function serveFranchiseDocument(FranchiseApplication $application, string $documentType, bool $forceDownload)
+    {
+        $documents = $application->documents ?? [];
+
+        if (! isset($documents[$documentType]) || blank($documents[$documentType])) {
+            abort(404, 'Document not found.');
+        }
+
+        $path = $documents[$documentType];
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $filename = basename($path);
+
+        if (! Storage::disk('public')->exists($path)) {
+            abort(404, 'File not found.');
+        }
+
+        if ($forceDownload) {
+            return Storage::disk('public')->download($path, $filename);
+        }
+
+        if (in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+            $file = Storage::disk('public')->get($path);
+            $mime = $extension === 'jpg' ? 'jpeg' : $extension;
+
+            return response($file, 200)->header('Content-Type', 'image/' . $mime);
+        }
+
+        if ($extension === 'pdf') {
+            $file = Storage::disk('public')->get($path);
+
+            return response($file, 200)->header('Content-Type', 'application/pdf');
+        }
+
+        return Storage::disk('public')->download($path, $filename);
+    }
+
+    private function sendFranchiseApplicationStatusEmail(FranchiseApplication $application, string $status): void
+    {
+        try {
+            $user = $application->user;
+            if (! $user?->email) {
+                return;
+            }
+
+            Mail::to($user->email)->send(new \App\Mail\FranchiseApplicationStatus([
+                'application' => $application,
+                'status' => $status,
+                'admin_notes' => $application->admin_notes,
+                'user' => $user,
+            ]));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Franchise status email failed: ' . $e->getMessage());
+        }
     }
 
     public function updateApplyRequest(Request $request, FranchiseApplyRequest $applyRequest)

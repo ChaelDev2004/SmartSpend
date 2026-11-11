@@ -15,7 +15,7 @@ class MemberRepostService
 
     public function canRepostContent(?User $user, Content $content): bool
     {
-        if (! $user || ! in_array($user->role, self::MEMBER_ROLES, true)) {
+        if (! $user || (! in_array($user->role, self::MEMBER_ROLES, true) && ! $user->isInGuestMode())) {
             return false;
         }
 
@@ -24,7 +24,7 @@ class MemberRepostService
 
     public function canRepostEvent(?User $user, Event $event): bool
     {
-        if (! $user || ! in_array($user->role, self::MEMBER_ROLES, true)) {
+        if (! $user || (! in_array($user->role, self::MEMBER_ROLES, true) && ! $user->isInGuestMode())) {
             return false;
         }
 

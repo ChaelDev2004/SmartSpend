@@ -19,7 +19,7 @@ class ContentEngagementService
             return false;
         }
 
-        return in_array($user->role, self::VIEWER_ROLES, true);
+        return in_array($user->role, self::VIEWER_ROLES, true) || $user->isInGuestMode();
     }
 
     public function canEngage(?User $user, Content $content): bool

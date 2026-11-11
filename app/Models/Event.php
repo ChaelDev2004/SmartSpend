@@ -163,6 +163,19 @@ class Event extends Model
         return $this->isPosted() && $this->purpose === self::PURPOSE_APPLICANTS;
     }
 
+    /**
+     * event_date is a DATE column, cast to midnight. Registration and
+     * "upcoming" stay open through the end of that calendar day.
+     */
+    public function hasNotEnded(): bool
+    {
+        if (! $this->event_date) {
+            return false;
+        }
+
+        return now()->lte($this->event_date->copy()->endOfDay());
+    }
+
     public function isMop(): bool
     {
         return in_array($this->purpose, [self::PURPOSE_MOP, 'mop'], true);
@@ -197,6 +210,11 @@ class Event extends Model
             fn ($item) => str_replace('-', '_', strtolower((string) $item)),
             $this->mop_roles ?? []
         );
+
+        // Empty mop_roles matches scopeVisibleToRole: payment is open to every role.
+        if ($roles === []) {
+            return true;
+        }
 
         return $role !== '' && in_array($role, $roles, true);
     }

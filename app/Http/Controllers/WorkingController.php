@@ -311,7 +311,7 @@ class WorkingController extends Controller
             return back()->with('error', 'This event is not available for registration.');
         }
 
-        if ($event->event_date < now()) {
+        if ($event->event_date && ! $event->hasNotEnded()) {
             return back()->with('error', 'This event has already passed.');
         }
 
@@ -364,7 +364,7 @@ class WorkingController extends Controller
                     'registrant_email' => $user->email,
                     'registered_at' => now()->toDateTimeString(),
                     'total_registrations' => $event->attendees()->count(),
-                    'link' => route('subadmin.events.show', $event->id),
+                    'link' => NotificationService::eventShowUrl($event, $creator),
                     'icon' => 'user-plus',
                     'color' => 'info',
                     'title' => 'New Event Registration'
@@ -379,7 +379,7 @@ class WorkingController extends Controller
             'event_title' => $event->title,
             'user_name' => $user->name,
             'registered_at' => now()->toDateTimeString(),
-            'link' => NotificationService::eventShowUrl($event) ?? route('subadmin.events.show', $event->id),
+            'link' => fn (User $recipient) => NotificationService::eventShowUrl($event, $recipient),
         ]);
 
         return back()->with('success', 'Successfully registered for the event!');
@@ -682,7 +682,7 @@ class WorkingController extends Controller
     private function canUserAttendEvent(User $user, Event $event)
     {
         return $event->status === 'approved'
-            && $event->event_date >= now()
+            && $event->hasNotEnded()
             && (!$event->max_attendees || $event->attendees()->count() < $event->max_attendees);
     }
 

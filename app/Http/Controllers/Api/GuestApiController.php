@@ -16,7 +16,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Http\JsonResponse;
 use App\Http\Resources\DocumentResource;
 use App\Http\Resources\ContentResource;
+use App\Http\Resources\FranchiseApplicationResource;
 use App\Http\Resources\NotificationResource;
+use App\Http\Resources\UserResource;
 
 class GuestApiController extends Controller
 {
@@ -796,6 +798,19 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
                 ->count(),
         ];
 
+        $user = Auth::user();
+        $franchiseApplication = null;
+        if ($user && $user->role === 'business') {
+            $franchiseApplication = $user->provisionedFranchiseApplication()
+                ->with(['reviewer', 'provisioner'])
+                ->first()
+                ?? $user->franchiseApplications()
+                    ->where('status', 'approved')
+                    ->with(['reviewer', 'provisioner'])
+                    ->latest('approved_at')
+                    ->first();
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -803,6 +818,13 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
                 'featured_documents' => DocumentResource::collection($featuredDocuments),
                 'recent_contents' => ContentResource::collection($recentContents),
                 'stats' => $stats,
+                'user' => $user ? new UserResource($user) : null,
+                'can_post' => $user?->canCreateMemberPosts() ?? false,
+                'can_post_mop' => $user?->hasApprovedFranchiseApplication() ?? false,
+                'has_approved_franchise' => $user?->hasApprovedFranchiseApplication() ?? false,
+                'franchise_application' => $franchiseApplication
+                    ? new FranchiseApplicationResource($franchiseApplication)
+                    : null,
             ],
         ]);
     }

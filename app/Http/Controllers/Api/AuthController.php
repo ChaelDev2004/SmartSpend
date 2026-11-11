@@ -109,6 +109,7 @@ public function login(Request $request)
                 'status' => $user->status,
                 'profile_image' => $user->profile_image,
                 'has_approved_franchise' => $user->hasApprovedFranchiseApplication(),
+                'can_post' => $user->canCreateMemberPosts(),
                 'can_post_mop' => $user->hasApprovedFranchiseApplication(),
                 'created_at' => $user->created_at,
                 'last_login_at' => $user->last_login_at,
@@ -147,6 +148,7 @@ public function login(Request $request)
                 'status' => $user->status,
                 'profile_image' => $user->profile_image,
                 'has_approved_franchise' => $user->hasApprovedFranchiseApplication(),
+                'can_post' => $user->canCreateMemberPosts(),
                 'can_post_mop' => $user->hasApprovedFranchiseApplication(),
                 'created_at' => $user->created_at,
             ]

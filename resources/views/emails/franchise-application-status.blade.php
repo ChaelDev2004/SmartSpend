@@ -102,7 +102,7 @@
             @if($status == 'approved')
                 <span class="status-badge status-approved">Approved</span>
                 <p><strong>Congratulations!</strong> Your franchise application has been approved.</p>
-                <p>A Super Admin will create your business account next. You will receive separate login credentials when that account is ready. Your current member login is unchanged.</p>
+                <p>Your account is now a business account. You can post MOP and regular events using the same login. Open the mobile app dashboard to see your full application details.</p>
             @elseif($status == 'rejected')
                 <span class="status-badge status-rejected">Rejected</span>
                 <p>We regret to inform you that your franchise application has been rejected.</p>

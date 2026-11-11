@@ -390,11 +390,17 @@ Route::prefix('franchising-admin')
             Route::get('/', [FranchisingAdminController::class, 'reports']);
         });
 
-        // Approved franchise applications → new business account
+        // Franchise applications → approve converts applicant to business
         Route::prefix('franchise')->group(function () {
             Route::get('/applications', [FranchisingAdminController::class, 'franchiseApplications']);
             Route::get('/applications/{application}', [FranchisingAdminController::class, 'showFranchiseApplication']);
-            Route::post('/applications/{application}/provision', [FranchisingAdminController::class, 'provisionBusinessAccount']);
+            Route::get('/applications/{application}/documents/{documentType}', [FranchisingAdminController::class, 'viewFranchiseDocument']);
+            Route::get('/applications/{application}/documents/{documentType}/download', [FranchisingAdminController::class, 'downloadFranchiseDocument']);
+            Route::post('/applications/{application}/start-review', [FranchisingAdminController::class, 'startFranchiseReview']);
+            Route::post('/applications/{application}/approve', [FranchisingAdminController::class, 'approveFranchiseApplication']);
+            Route::post('/applications/{application}/activate', [FranchisingAdminController::class, 'activateBusinessAccount']);
+            Route::post('/applications/{application}/reject', [FranchisingAdminController::class, 'rejectFranchiseApplication']);
+            Route::post('/applications/{application}/request-info', [FranchisingAdminController::class, 'requestFranchiseMoreInfo']);
         });
     });
 
@@ -447,10 +453,6 @@ Route::prefix('sub-admin')
         Route::prefix('franchise')->group(function () {
             Route::get('/applications', [SubAdminController::class, 'franchiseIndex']);
             Route::get('/applications/{application}', [SubAdminController::class, 'showFranchiseApplication']);
-            Route::post('/applications/{application}/start-review', [SubAdminController::class, 'startFranchiseReview']);
-            Route::post('/applications/{application}/approve', [SubAdminController::class, 'approveFranchiseApplication']);
-            Route::post('/applications/{application}/reject', [SubAdminController::class, 'rejectFranchiseApplication']);
-            Route::post('/applications/{application}/request-info', [SubAdminController::class, 'requestFranchiseMoreInfo']);
         });
 
         Route::get('/notifications', [SubAdminController::class, 'notifications']);

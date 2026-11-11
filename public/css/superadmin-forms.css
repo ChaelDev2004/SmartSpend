@@ -1,0 +1,467 @@
+/**
+ * Shared Super Admin form controls
+ * Loaded only on /superadmin* routes.
+ */
+
+:root {
+  --sa-form-surface: #ffffff;
+  --sa-form-surface-2: #f4faf8;
+  --sa-form-border: #d7e4e1;
+  --sa-form-border-strong: #b8cdc7;
+  --sa-form-text: #102018;
+  --sa-form-muted: #5a736e;
+  --sa-form-accent: #0e7c6b;
+  --sa-form-accent-soft: rgba(14, 124, 107, 0.12);
+  --sa-form-danger: #b42318;
+  --sa-form-danger-soft: rgba(180, 35, 24, 0.1);
+  --sa-form-radius: 12px;
+  --sa-form-shadow: 0 1px 2px rgba(16, 32, 24, 0.04);
+  --sa-form-focus: 0 0 0 3px rgba(14, 124, 107, 0.16);
+}
+
+html.dark-mode,
+html[data-theme="dark"] {
+  --sa-form-surface: #14201c;
+  --sa-form-surface-2: #1a2924;
+  --sa-form-border: #2a3d36;
+  --sa-form-border-strong: #3a5249;
+  --sa-form-text: #e8f2ee;
+  --sa-form-muted: #9bb0a8;
+  --sa-form-accent: #3db89f;
+  --sa-form-accent-soft: rgba(61, 184, 159, 0.16);
+  --sa-form-danger: #f07167;
+  --sa-form-danger-soft: rgba(240, 113, 103, 0.14);
+  --sa-form-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --sa-form-focus: 0 0 0 3px rgba(61, 184, 159, 0.22);
+}
+
+/* ----- Text / select / textarea / file ----- */
+.sa-main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="range"]):not([type="color"]),
+.sa-main select,
+.sa-main textarea,
+.sa-main .form-control,
+.sa-main .sa-input,
+.sa-main .sa-textarea,
+.sa-main .sa-file,
+.sa-main .au-input,
+.sa-main .au-select,
+.sa-main .dm-field,
+.sa-main .ar-select,
+.sa-main .ar-upload-input,
+.sa-main .aa-file,
+.sa-main .cp-form input,
+.sa-main .cp-form select,
+.sa-main .cp-form textarea,
+.sa-main .ep-form input:not([type="checkbox"]):not([type="radio"]),
+.sa-main .ep-form select,
+.sa-main .ep-form textarea,
+.sa-main .ep-field input:not([type="checkbox"]):not([type="radio"]),
+.sa-main .ep-field select,
+.sa-main .ep-field textarea,
+.sa-main .cpw-field input,
+.sa-main .sn-field input,
+.sa-main .sn-field select,
+.sa-main .sa-fr-field input,
+.sa-main .sa-fr-field select,
+.sa-main .sa-biz-modal-card textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 0;
+  padding: 0.72rem 0.9rem;
+  border: 1px solid var(--sa-form-border);
+  border-radius: var(--sa-form-radius);
+  background: var(--sa-form-surface);
+  color: var(--sa-form-text);
+  font: inherit;
+  font-size: 0.925rem;
+  line-height: 1.4;
+  box-shadow: var(--sa-form-shadow);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.sa-main select,
+.sa-main .au-select,
+.sa-main .ar-select,
+.sa-main .sn-field select,
+.sa-main .sa-fr-field select,
+.sa-main .cp-form select,
+.sa-main .ep-form select,
+.sa-main .ep-field select {
+  padding-right: 2.4rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath fill='%235a736e' d='M3.5 5.25L7 8.75l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 14px;
+  cursor: pointer;
+}
+
+html.dark-mode .sa-main select,
+html[data-theme="dark"] .sa-main select,
+html.dark-mode .sa-main .au-select,
+html[data-theme="dark"] .sa-main .au-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath fill='%239bb0a8' d='M3.5 5.25L7 8.75l3.5-3.5'/%3E%3C/svg%3E");
+}
+
+.sa-main textarea,
+.sa-main .sa-textarea,
+.sa-main .cp-form textarea,
+.sa-main .ep-form textarea,
+.sa-main .ep-field textarea,
+.sa-main .sa-biz-modal-card textarea {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.sa-main input[type="file"],
+.sa-main .sa-file,
+.sa-main .aa-file,
+.sa-main .ar-upload-input {
+  padding: 0.65rem 0.85rem;
+  background: var(--sa-form-surface-2);
+  border-style: dashed;
+  border-color: var(--sa-form-border-strong);
+  cursor: pointer;
+}
+
+.sa-main input[type="file"]::file-selector-button,
+.sa-main .sa-file::file-selector-button,
+.sa-main .aa-file::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sa-form-accent);
+  color: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sa-main input:hover:not([type="checkbox"]):not([type="radio"]):not([disabled]),
+.sa-main select:hover:not([disabled]),
+.sa-main textarea:hover:not([disabled]),
+.sa-main .form-control:hover:not([disabled]) {
+  border-color: var(--sa-form-border-strong);
+}
+
+.sa-main input:focus:not([type="checkbox"]):not([type="radio"]),
+.sa-main select:focus,
+.sa-main textarea:focus,
+.sa-main .form-control:focus,
+.sa-main .sa-input:focus,
+.sa-main .sa-textarea:focus,
+.sa-main .sa-file:focus,
+.sa-main .au-input:focus,
+.sa-main .au-select:focus,
+.sa-main .dm-field:focus,
+.sa-main .cp-form input:focus,
+.sa-main .cp-form select:focus,
+.sa-main .cp-form textarea:focus,
+.sa-main .ep-form input:focus,
+.sa-main .ep-form select:focus,
+.sa-main .ep-form textarea:focus,
+.sa-main .sn-field input:focus,
+.sa-main .sn-field select:focus,
+.sa-main .sa-biz-modal-card textarea:focus {
+  outline: 0;
+  border-color: var(--sa-form-accent);
+  box-shadow: var(--sa-form-focus);
+  background: var(--sa-form-surface);
+}
+
+.sa-main input:disabled,
+.sa-main select:disabled,
+.sa-main textarea:disabled,
+.sa-main .form-control:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background: var(--sa-form-surface-2);
+}
+
+.sa-main input.is-invalid,
+.sa-main select.is-invalid,
+.sa-main textarea.is-invalid,
+.sa-main .form-control.is-invalid,
+.sa-main .au-input.error,
+.sa-main input[aria-invalid="true"],
+.sa-main select[aria-invalid="true"],
+.sa-main textarea[aria-invalid="true"] {
+  border-color: var(--sa-form-danger);
+  box-shadow: 0 0 0 3px var(--sa-form-danger-soft);
+}
+
+/* ----- Labels ----- */
+.sa-main label:not(.dm-check):not(.sa-biz-btn):not([class*="btn"]),
+.sa-main .sa-label,
+.sa-main .au-label,
+.sa-main .form-label {
+  display: inline-block;
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--sa-form-text);
+}
+
+.sa-main .form-text,
+.sa-main .sa-help,
+.sa-main .au-field-hint,
+.sa-main small.text-muted {
+  color: var(--sa-form-muted) !important;
+  font-size: 0.78rem;
+}
+
+.sa-main .invalid-feedback,
+.sa-main .sa-error,
+.sa-main .text-danger {
+  color: var(--sa-form-danger) !important;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* ----- Checkbox / radio ----- */
+.sa-main input[type="checkbox"],
+.sa-main input[type="radio"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--sa-form-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sa-main label:has(> input[type="checkbox"]),
+.sa-main label:has(> input[type="radio"]),
+.sa-main .dm-check,
+.sa-main .form-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+  color: var(--sa-form-text);
+  cursor: pointer;
+}
+
+/* ----- Field spacing helpers ----- */
+.sa-main form .mb-3,
+.sa-main form .form-group,
+.sa-main .sa-field,
+.sa-main .au-field,
+.sa-main .ep-field,
+.sa-main .cpw-field,
+.sa-main .sn-field,
+.sa-main .sa-fr-field {
+  margin-bottom: 1rem;
+}
+
+.sa-main form .mb-3 > input,
+.sa-main form .mb-3 > select,
+.sa-main form .mb-3 > textarea,
+.sa-main form .form-group > input,
+.sa-main form .form-group > select,
+.sa-main form .form-group > textarea {
+  margin-top: 0.15rem;
+}
+
+/* ----- Date / time / number polish ----- */
+.sa-main input[type="date"],
+.sa-main input[type="datetime-local"],
+.sa-main input[type="time"],
+.sa-main input[type="month"],
+.sa-main input[type="week"],
+.sa-main input[type="number"] {
+  min-height: 2.7rem;
+}
+
+.sa-main input[type="date"]::-webkit-calendar-picker-indicator,
+.sa-main input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+/* ----- Search fields in filters ----- */
+.sa-main input[type="search"],
+.sa-main input[name="search"],
+.sa-main #sn-search {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235a736e' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.5 10.5L13.5 13.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 0.85rem center;
+  padding-left: 2.35rem;
+}
+
+/* ----- Placeholder ----- */
+.sa-main input::placeholder,
+.sa-main textarea::placeholder {
+  color: var(--sa-form-muted);
+  opacity: 0.85;
+}
+
+/* ----- Modal / card form surfaces ----- */
+.sa-main .sa-biz-modal-card,
+.sa-main .modal-content {
+  background: var(--sa-form-surface);
+  color: var(--sa-form-text);
+}
+
+.sa-main .sa-biz-modal-card label {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+/* Override leftover inline form styles on SA create pages */
+.sa-main form input[style],
+.sa-main form select[style],
+.sa-main form textarea[style] {
+  border-color: var(--sa-form-border) !important;
+  border-radius: var(--sa-form-radius) !important;
+  background: var(--sa-form-surface) !important;
+  color: var(--sa-form-text) !important;
+}
+
+/* ----- Shared create/edit page chrome ----- */
+.sa-main .sa-form-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+  color: var(--sa-form-text);
+}
+
+.sa-main .sa-form-page h1 {
+  margin: 0 0 8px;
+  font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+  letter-spacing: -0.02em;
+}
+
+.sa-main .sa-form-lead {
+  margin: 0 0 18px;
+  color: var(--sa-form-muted);
+  line-height: 1.5;
+}
+
+.sa-main .sa-form-card {
+  display: grid;
+  gap: 14px;
+  background: var(--sa-form-surface);
+  border: 1px solid var(--sa-form-border);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 10px 30px rgba(16, 32, 24, 0.05);
+}
+
+.sa-main .sa-form-card > label {
+  display: grid;
+  gap: 6px;
+}
+
+.sa-main .sa-form-panel {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--sa-form-border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--sa-form-surface-2);
+}
+
+.sa-main .sa-form-panel-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.sa-main .sa-form-panel > label {
+  display: grid;
+  gap: 6px;
+}
+
+.sa-main .sa-form-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.sa-main .sa-form-fieldset legend {
+  margin-bottom: 6px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--sa-form-text);
+}
+
+.sa-main .sa-form-preview {
+  margin: 8px 0;
+}
+
+.sa-main .sa-form-preview img {
+  max-width: 160px;
+  border-radius: 10px;
+  border: 1px solid var(--sa-form-border);
+  display: block;
+}
+
+.sa-main .sa-form-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--sa-form-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.sa-main .sa-form-alert {
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+.sa-main .sa-form-alert-error {
+  background: #fcecea;
+  border: 1px solid #e8aaaa;
+  color: #7a1f18;
+}
+
+html.dark-mode .sa-main .sa-form-alert-error,
+html[data-theme="dark"] .sa-main .sa-form-alert-error {
+  background: var(--sa-form-danger-soft);
+  border-color: var(--sa-form-danger);
+  color: var(--sa-form-danger);
+}
+
+.sa-main .sa-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.sa-main .sa-form-btn {
+  background: var(--sa-form-accent);
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sa-main .sa-form-btn:hover {
+  filter: brightness(1.05);
+}
+
+.sa-main .sa-form-link {
+  padding: 10px 14px;
+  color: var(--sa-form-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.sa-main .sa-form-link:hover {
+  color: var(--sa-form-accent);
+}

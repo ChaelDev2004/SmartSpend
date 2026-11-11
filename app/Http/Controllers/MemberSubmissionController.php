@@ -24,6 +24,7 @@ class MemberSubmissionController extends Controller
         return view('member.posts.index', [
             'contents' => Content::where('created_by', $user->id)->latest()->get(),
             'events' => Event::where('created_by', $user->id)->latest()->get(),
+            'canPost' => $user->canCreateMemberPosts(),
             'canPostMop' => $user->hasApprovedFranchiseApplication(),
             'postsPrefix' => $this->postsPrefix(),
         ]);
@@ -31,6 +32,12 @@ class MemberSubmissionController extends Controller
 
     public function createContent()
     {
+        if (! Auth::user()->canCreateMemberPosts()) {
+            return redirect()
+                ->route($this->postsPrefix() . '.index')
+                ->with('error', 'Posting unlocks after Super Admin approves your franchise application.');
+        }
+
         return view('member.posts.content', [
             'postsPrefix' => $this->postsPrefix(),
         ]);
@@ -38,6 +45,8 @@ class MemberSubmissionController extends Controller
 
     public function storeContent(Request $request)
     {
+        $this->assertCanPost();
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'body' => 'required|string',
@@ -65,6 +74,7 @@ class MemberSubmissionController extends Controller
     public function editContent(Content $content)
     {
         $this->assertOwner($content->created_by);
+        $this->assertCanPost();
 
         return view('member.posts.content', [
             'content' => $content,
@@ -75,6 +85,7 @@ class MemberSubmissionController extends Controller
     public function updateContent(Request $request, Content $content)
     {
         $this->assertOwner($content->created_by);
+        $this->assertCanPost();
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -112,6 +123,12 @@ class MemberSubmissionController extends Controller
 
     public function createEvent()
     {
+        if (! Auth::user()->canCreateMemberPosts()) {
+            return redirect()
+                ->route($this->postsPrefix() . '.index')
+                ->with('error', 'Posting unlocks after Super Admin approves your franchise application.');
+        }
+
         return view('member.posts.event', [
             'canPostMop' => Auth::user()->hasApprovedFranchiseApplication(),
             'postsPrefix' => $this->postsPrefix(),
@@ -120,6 +137,7 @@ class MemberSubmissionController extends Controller
 
     public function storeEvent(Request $request, MemberEventMopService $mop)
     {
+        $this->assertCanPost();
         $payload = $mop->resolve($request, Auth::user());
 
         $event = Event::create(array_merge($payload, [
@@ -139,6 +157,7 @@ class MemberSubmissionController extends Controller
     public function editEvent(Event $event)
     {
         $this->assertOwner($event->created_by);
+        $this->assertCanPost();
 
         return view('member.posts.event', [
             'event' => $event,
@@ -150,6 +169,7 @@ class MemberSubmissionController extends Controller
     public function updateEvent(Request $request, Event $event, MemberEventMopService $mop)
     {
         $this->assertOwner($event->created_by);
+        $this->assertCanPost();
 
         $payload = $mop->resolve($request, Auth::user(), $event, false);
         $event->update($payload);
@@ -224,9 +244,14 @@ class MemberSubmissionController extends Controller
 
     private function postsPrefix(): string
     {
-        return match (Auth::user()->role) {
+        $user = Auth::user();
+
+        if ($user?->isInGuestMode() || $user?->role === 'guest') {
+            return 'guest.posts';
+        }
+
+        return match ($user->role ?? '') {
             'working' => 'working.posts',
-            'guest' => 'guest.posts',
             default => 'nonWorking.posts',
         };
     }
@@ -235,6 +260,13 @@ class MemberSubmissionController extends Controller
     {
         if ((int) $createdBy !== (int) Auth::id()) {
             abort(403, 'You can only manage your own posts.');
+        }
+    }
+
+    private function assertCanPost(): void
+    {
+        if (! Auth::user()->canCreateMemberPosts()) {
+            abort(403, 'Posting unlocks after Super Admin approves your franchise application.');
         }
     }
 }

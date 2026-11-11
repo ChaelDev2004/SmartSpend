@@ -165,9 +165,7 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Applications List</h5>
             <div>
-                <button type="button" class="btn btn-outline-primary btn-sm me-2" data-bs-toggle="modal" data-bs-target="#bulkActionsModal">
-                    <i class="fas fa-tasks me-1"></i> Bulk Actions
-                </button>
+                <span class="badge bg-secondary me-2">View only — Super Admin approves</span>
                 <a href="{{ route('subadmin.franchise.export') }}?{{ http_build_query(request()->query()) }}"
                    class="btn btn-outline-success btn-sm me-2">
                     <i class="fas fa-file-export me-1"></i> Export CSV
@@ -265,73 +263,10 @@
                                 <small class="text-muted">{{ $application->created_at->format('h:i A') }}</small>
                             </td>
                             <td>
-                                <div class="btn-group" role="group">
-                                    <a href="{{ route('subadmin.franchise.show', $application->id) }}"
-                                       class="btn btn-sm btn-outline-primary">
-                                        <i class="fas fa-eye"></i>
-                                    </a>
-                                    @if($application->status == 'pending')
-                                    <form action="{{ route('subadmin.franchise.start-review', $application->id) }}"
-                                          method="POST" class="d-inline">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-info" title="Start Review">
-                                            <i class="fas fa-search"></i>
-                                        </button>
-                                    </form>
-                                    @endif
-                                    <div class="btn-group">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle"
-                                                data-bs-toggle="dropdown">
-                                            <i class="fas fa-ellipsis-v"></i>
-                                        </button>
-                                        <ul class="dropdown-menu">
-                                            <li>
-                                                <a class="dropdown-item" href="{{ route('subadmin.franchise.show', $application->id) }}">
-                                                    <i class="fas fa-eye me-2"></i> View Details
-                                                </a>
-                                            </li>
-                                            @if($application->user)
-                                            <li>
-                                                <a class="dropdown-item" href="">
-                                                    <i class="fas fa-user me-2"></i> View User
-                                                </a>
-                                            </li>
-                                            @endif
-                                            <li><hr class="dropdown-divider"></li>
-                                            @if($application->status == 'pending' || $application->status == 'under_review')
-                                            <li>
-                                                <a class="dropdown-item text-success" href="#"
-                                                   onclick="showApproveModal({{ $application->id }})">
-                                                    <i class="fas fa-check me-2"></i> Approve
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="dropdown-item text-danger" href="#"
-                                                   onclick="showRejectModal({{ $application->id }})">
-                                                    <i class="fas fa-times me-2"></i> Reject
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="dropdown-item text-primary" href="#"
-                                                   onclick="showMoreInfoModal({{ $application->id }})">
-                                                    <i class="fas fa-question me-2"></i> Request Info
-                                                </a>
-                                            </li>
-                                            @endif
-                                            <li>
-                                                <form action="{{ route('subadmin.franchise.delete', $application->id) }}"
-                                                      method="POST" class="d-inline"
-                                                      onsubmit="return confirm('Are you sure?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="dropdown-item text-danger">
-                                                        <i class="fas fa-trash me-2"></i> Delete
-                                                    </button>
-                                                </form>
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </div>
+                                <a href="{{ route('subadmin.franchise.show', $application->id) }}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i> View
+                                </a>
                             </td>
                         </tr>
                         @endforeach
@@ -367,51 +302,6 @@
     </div>
 </div>
 
-<!-- Bulk Actions Modal -->
-<div class="modal fade" id="bulkActionsModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Bulk Actions</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form id="bulkActionsForm" method="POST">
-                @csrf
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="bulkAction" class="form-label">Select Action</label>
-                        <select class="form-select" id="bulkAction" name="action" required>
-                            <option value="">Choose action...</option>
-                            <option value="approve">Approve Selected</option>
-                            <option value="reject">Reject Selected</option>
-                            <option value="start_review">Start Review</option>
-                            <option value="delete">Delete Selected</option>
-                        </select>
-                    </div>
-                    <div class="mb-3" id="adminNotesSection" style="display: none;">
-                        <label for="bulkAdminNotes" class="form-label">Admin Notes</label>
-                        <textarea class="form-control" id="bulkAdminNotes" name="admin_notes" rows="3"
-                                  placeholder="Add notes for the selected applications..."></textarea>
-                        <small class="text-muted">Required for Reject action</small>
-                    </div>
-                    <div id="selectedCount" class="alert alert-info mb-0">
-                        <i class="fas fa-info-circle me-2"></i>
-                        <span id="selectedCountText">0 applications selected</span>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Apply Action</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- Quick Action Modals (Approve/Reject/Request Info) -->
-@include('subadmin.franchise.modals.approve')
-@include('subadmin.franchise.modals.reject')
-@include('subadmin.franchise.modals.request-info')
 @endsection
 
 @section('styles')
@@ -456,101 +346,6 @@
 @section('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Select all checkboxes
-    const selectAll = document.getElementById('selectAll');
-    const applicationCheckboxes = document.querySelectorAll('.application-checkbox');
-
-    if (selectAll) {
-        selectAll.addEventListener('change', function() {
-            const isChecked = this.checked;
-            applicationCheckboxes.forEach(checkbox => {
-                checkbox.checked = isChecked;
-            });
-            updateSelectedCount();
-        });
-    }
-
-    // Update selected count
-    applicationCheckboxes.forEach(checkbox => {
-        checkbox.addEventListener('change', updateSelectedCount);
-    });
-
-    function updateSelectedCount() {
-        const selected = document.querySelectorAll('.application-checkbox:checked');
-        const count = selected.length;
-        document.getElementById('selectedCountText').textContent =
-            `${count} application${count !== 1 ? 's' : ''} selected`;
-    }
-
-    // Bulk action form handling
-    const bulkActionSelect = document.getElementById('bulkAction');
-    const adminNotesSection = document.getElementById('adminNotesSection');
-    const bulkAdminNotes = document.getElementById('bulkAdminNotes');
-    const bulkActionsForm = document.getElementById('bulkActionsForm');
-
-    if (bulkActionSelect) {
-        bulkActionSelect.addEventListener('change', function() {
-            const action = this.value;
-
-            // Show/hide notes section
-            if (action === 'reject' || action === 'approve') {
-                adminNotesSection.style.display = 'block';
-                if (action === 'reject') {
-                    bulkAdminNotes.setAttribute('required', 'required');
-                } else {
-                    bulkAdminNotes.removeAttribute('required');
-                }
-            } else {
-                adminNotesSection.style.display = 'none';
-                bulkAdminNotes.removeAttribute('required');
-            }
-        });
-    }
-
-    if (bulkActionsForm) {
-        bulkActionsForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-
-            const selected = Array.from(document.querySelectorAll('.application-checkbox:checked'))
-                .map(cb => cb.value);
-
-            if (selected.length === 0) {
-                alert('Please select at least one application.');
-                return;
-            }
-
-            // Add selected IDs to form
-            const formData = new FormData(this);
-            selected.forEach(id => {
-                formData.append('application_ids[]', id);
-            });
-
-            // Submit via AJAX
-            fetch('{{ route("subadmin.franchise.bulk-actions") }}', {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                },
-                body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert(data.message);
-                    location.reload();
-                } else {
-                    alert(data.message || 'An error occurred.');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('An error occurred. Please try again.');
-            });
-        });
-    }
-
-    // Filter date range validation
     const dateFrom = document.getElementById('date_from');
     const dateTo = document.getElementById('date_to');
 
@@ -568,29 +363,5 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
-
-function showApproveModal(id) {
-    // Implementation for quick approve modal
-    const modal = new bootstrap.Modal(document.getElementById('quickApproveModal'));
-    const form = document.getElementById('quickApproveForm');
-    form.action = form.action.replace(':id', id);
-    modal.show();
-}
-
-function showRejectModal(id) {
-    // Implementation for quick reject modal
-    const modal = new bootstrap.Modal(document.getElementById('quickRejectModal'));
-    const form = document.getElementById('quickRejectForm');
-    form.action = form.action.replace(':id', id);
-    modal.show();
-}
-
-function showMoreInfoModal(id) {
-    // Implementation for quick request info modal
-    const modal = new bootstrap.Modal(document.getElementById('quickRequestInfoModal'));
-    const form = document.getElementById('quickRequestInfoForm');
-    form.action = form.action.replace(':id', id);
-    modal.show();
-}
 </script>
 @endsection

@@ -25,7 +25,7 @@
           </span>
           <input type="text"
             class="search-input"
-            placeholder="Search users, attendance, analytics..."
+            placeholder="Search users, analytics..."
             id="globalSearch" />
         </div>
       </div>

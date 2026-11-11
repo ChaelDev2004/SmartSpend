@@ -71,8 +71,8 @@ class EventResource extends JsonResource
             'payment_qr_url' => $showPayment ? $this->payment_qr_url : null,
 
             // Event timing
-            'is_upcoming' => $this->event_date ? $this->event_date->isFuture() : false,
-            'is_past' => $this->event_date ? $this->event_date->isPast() : false,
+            'is_upcoming' => $this->hasNotEnded(),
+            'is_past' => $this->event_date ? ! $this->hasNotEnded() : false,
             'is_today' => $this->event_date ? $this->event_date->isToday() : false,
             'days_until' => $this->event_date ? $this->event_date->diffInDays(now()) : null,
 
@@ -110,13 +110,18 @@ class EventResource extends JsonResource
             ),
 
             'can_register' => $this->when($request->user(), function () use ($request) {
-                if ($this->status !== 'approved' || ! $this->event_date || ! $this->event_date->isFuture()) {
+                if ($this->status !== 'approved' || $this->cancelled_at || ! $this->hasNotEnded()) {
                     return false;
                 }
                 if ($this->isMop() && ! $this->showsPaymentTo($request->user())) {
                     return false;
                 }
                 if ($this->isPaid()) {
+                    // Null slot cap means unlimited. Zero remaining only applies when a cap is set.
+                    if ($this->paid_slots === null) {
+                        return true;
+                    }
+
                     return $this->paidSlotsRemaining() > 0;
                 }
                 return ! $this->max_attendees || $this->attendees_count < $this->max_attendees;

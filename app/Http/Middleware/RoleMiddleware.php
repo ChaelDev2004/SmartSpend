@@ -43,7 +43,29 @@ class RoleMiddleware
             $exactRoles
         )));
 
-        if (!in_array($user->role, $allowedRoles, true)) {
+        $allowed = in_array($user->role, $allowedRoles, true);
+
+        // Instructors may enter guest browse mode (session) for guest-gated routes.
+        if (
+            ! $allowed
+            && in_array('guest', $allowedRoles, true)
+            && $user->isInGuestMode()
+        ) {
+            if ($request->routeIs('*.franchise.*') || $request->routeIs('guest.franchise.*')) {
+                if ($request->expectsJson() || $request->is('api/*')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Franchise is not available in instructor guest mode.',
+                    ], 403);
+                }
+
+                abort(403, 'Franchise is not available in instructor guest mode.');
+            }
+
+            $allowed = true;
+        }
+
+        if (! $allowed) {
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,

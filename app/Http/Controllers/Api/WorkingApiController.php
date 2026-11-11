@@ -17,6 +17,7 @@ use App\Services\NotificationService;
 use App\Http\Resources\ContentResource;
 use App\Http\Resources\EventResource;
 use App\Http\Resources\EventRegistrationResource;
+use App\Http\Resources\FranchiseApplicationResource;
 use App\Http\Resources\UserResource;
 use App\Http\Resources\NotificationResource;
 use App\Models\EventRegistration;
@@ -76,6 +77,18 @@ class WorkingApiController extends Controller
 
         $unreadCount = $user->unreadNotifications()->count();
 
+        $franchiseApplication = null;
+        if ($user->role === 'business') {
+            $franchiseApplication = $user->provisionedFranchiseApplication()
+                ->with(['reviewer', 'provisioner'])
+                ->first()
+                ?? $user->franchiseApplications()
+                    ->where('status', 'approved')
+                    ->with(['reviewer', 'provisioner'])
+                    ->latest('approved_at')
+                    ->first();
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -85,7 +98,13 @@ class WorkingApiController extends Controller
                 'stats' => $stats,
                 'notifications' => NotificationResource::collection($notifications),
                 'unread_count' => $unreadCount,
-                'user' => new UserResource($user)
+                'user' => new UserResource($user),
+                'can_post' => $user->canCreateMemberPosts(),
+                'can_post_mop' => $user->hasApprovedFranchiseApplication(),
+                'has_approved_franchise' => $user->hasApprovedFranchiseApplication(),
+                'franchise_application' => $franchiseApplication
+                    ? new FranchiseApplicationResource($franchiseApplication)
+                    : null,
             ]
         ]);
     }
@@ -324,7 +343,7 @@ class WorkingApiController extends Controller
             ], 422);
         }
 
-        if ($event->event_date < now()) {
+        if ($event->event_date && ! $event->hasNotEnded()) {
             return response()->json([
                 'success' => false,
                 'message' => 'This event has already passed.'
@@ -756,7 +775,7 @@ class WorkingApiController extends Controller
     private function canUserAttendEvent(User $user, Event $event)
     {
         return $event->status === 'approved'
-            && $event->event_date >= now()
+            && $event->hasNotEnded()
             && (!$event->max_attendees || $event->attendees()->count() < $event->max_attendees);
     }
 
@@ -789,7 +808,7 @@ class WorkingApiController extends Controller
                     'registrant_email' => $user->email,
                     'registered_at' => now()->toDateTimeString(),
                     'total_registrations' => $event->attendees()->count(),
-                    'link' => route('subadmin.events.show', $event->id),
+                    'link' => NotificationService::eventShowUrl($event, $creator),
                     'icon' => 'user-plus',
                     'color' => 'info',
                     'title' => 'New Event Registration'
@@ -804,7 +823,7 @@ class WorkingApiController extends Controller
             'event_title' => $event->title,
             'user_name' => $user->name,
             'registered_at' => now()->toDateTimeString(),
-            'link' => NotificationService::eventShowUrl($event) ?? route('subadmin.events.show', $event->id),
+            'link' => fn (User $recipient) => NotificationService::eventShowUrl($event, $recipient),
         ]);
     }
 

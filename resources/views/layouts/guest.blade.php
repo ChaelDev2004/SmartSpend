@@ -29,6 +29,18 @@
     @stack('styles')
 </head>
 <body class="bg-[#f6faf8] text-gray-900 min-h-screen">
+    @php $instructorGuestMode = auth()->check() && auth()->user()->isInGuestMode(); @endphp
+    @if($instructorGuestMode)
+        <div class="bg-emerald-800 text-white text-sm font-semibold">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+                <span>Instructor guest mode — browsing content, events, and posts.</span>
+                <form method="POST" action="{{ route('instructor.guest-mode.exit') }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-bold">Exit to instructor</button>
+                </form>
+            </div>
+        </div>
+    @endif
     <header class="sticky top-0 z-20 border-b border-emerald-100/80 bg-white/90 backdrop-blur">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
             <a href="{{ route('guest.dashboard') }}" class="font-extrabold tracking-tight text-emerald-800 shrink-0">SmartSpend Guest</a>
@@ -42,7 +54,7 @@
                 @auth
                     <a href="{{ route('guest.posts.index') }}"
                        class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.posts.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">My Posts</a>
-                    @if(\App\Models\Event::forApplicants()->exists())
+                    @if(! $instructorGuestMode && \App\Models\Event::forApplicants()->exists())
                     <a href="{{ route('guest.franchise.status') }}"
                        class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.franchise.*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-emerald-50 hover:text-emerald-700' }}">Franchise</a>
                     @endif
@@ -54,6 +66,12 @@
                 <x-theme-switch id="themeToggleGuest" />
                 @auth
                     <span class="hidden sm:inline text-xs font-semibold text-gray-400 max-w-[120px] truncate">{{ auth()->user()->name }}</span>
+                    @if($instructorGuestMode)
+                        <form method="POST" action="{{ route('instructor.guest-mode.exit') }}">
+                            @csrf
+                            <button type="submit" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 px-2 py-1.5 rounded-lg hover:bg-emerald-50">Exit guest</button>
+                        </form>
+                    @endif
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="text-xs font-bold text-rose-600 hover:text-rose-700 px-2 py-1.5 rounded-lg hover:bg-rose-50">Logout</button>

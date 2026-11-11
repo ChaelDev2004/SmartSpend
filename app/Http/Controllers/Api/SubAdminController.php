@@ -993,129 +993,34 @@ class SubAdminController extends Controller
 
     public function startFranchiseReview(FranchiseApplication $application)
     {
-        if (!$application->isPending()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This application cannot be reviewed at this time.',
-            ], 422);
-        }
-
-        $application->update([
-            'status' => 'under_review',
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-        ]);
-
         return response()->json([
-            'success' => true,
-            'message' => 'Application marked as under review.',
-            'data' => $application->fresh(['user', 'reviewer']),
-        ]);
+            'success' => false,
+            'message' => 'Franchise review actions are handled by Super Admin only.',
+        ], 403);
     }
 
     public function approveFranchiseApplication(Request $request, FranchiseApplication $application)
     {
-        $validated = $request->validate([
-            'admin_notes' => 'nullable|string|max:1000',
-        ]);
-
-        if (!in_array($application->status, ['pending', 'under_review'], true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This application cannot be approved at this time.',
-            ], 422);
-        }
-
-        DB::transaction(function () use ($application, $validated) {
-            $application->update([
-                'status' => 'approved',
-                'admin_notes' => $validated['admin_notes'] ?? null,
-                'approved_at' => now(),
-                'reviewed_by' => Auth::id(),
-                'reviewed_at' => now(),
-            ]);
-
-            try {
-                NotificationService::notifyFranchiseApplicationStatus(
-                    $application,
-                    'approved',
-                    $validated['admin_notes'] ?? null
-                );
-            } catch (\Throwable $e) {
-                Log::warning('Franchise approval notification failed: ' . $e->getMessage());
-            }
-
-            // MOP unlock waits for Super Admin to provision a business account.
-            $this->sendFranchiseStatusEmail($application, 'approved');
-        });
-
         return response()->json([
-            'success' => true,
-            'message' => 'Franchise application approved. Super Admin can provision a business account.',
-            'data' => $application->fresh(['user', 'reviewer']),
-        ]);
+            'success' => false,
+            'message' => 'Franchise approvals are handled by Super Admin only.',
+        ], 403);
     }
 
     public function rejectFranchiseApplication(Request $request, FranchiseApplication $application)
     {
-        $validated = $request->validate([
-            'admin_notes' => 'required|string|max:1000',
-        ]);
-
-        if (!in_array($application->status, ['pending', 'under_review'], true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This application cannot be rejected at this time.',
-            ], 422);
-        }
-
-        $application->update([
-            'status' => 'rejected',
-            'admin_notes' => $validated['admin_notes'],
-            'rejected_at' => now(),
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-        ]);
-
-        try {
-            NotificationService::notifyFranchiseApplicationStatus(
-                $application,
-                'rejected',
-                $validated['admin_notes']
-            );
-        } catch (\Throwable $e) {
-            Log::warning('Franchise rejection notification failed: ' . $e->getMessage());
-        }
-
-        $this->sendFranchiseStatusEmail($application, 'rejected');
-
         return response()->json([
-            'success' => true,
-            'message' => 'Franchise application rejected.',
-            'data' => $application->fresh(['user', 'reviewer']),
-        ]);
+            'success' => false,
+            'message' => 'Franchise rejections are handled by Super Admin only.',
+        ], 403);
     }
 
     public function requestFranchiseMoreInfo(Request $request, FranchiseApplication $application)
     {
-        $validated = $request->validate([
-            'admin_notes' => 'required|string|max:1000',
-        ]);
-
-        $application->update([
-            'status' => 'more_info_required',
-            'admin_notes' => $validated['admin_notes'],
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-        ]);
-
-        $this->sendFranchiseStatusEmail($application, 'more_info_required');
-
         return response()->json([
-            'success' => true,
-            'message' => 'Request for more information sent to applicant.',
-            'data' => $application->fresh(['user', 'reviewer']),
-        ]);
+            'success' => false,
+            'message' => 'Franchise follow-ups are handled by Super Admin only.',
+        ], 403);
     }
 
     // ─── Notifications ─────────────────────────────────────────────────────────

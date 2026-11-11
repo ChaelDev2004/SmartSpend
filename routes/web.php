@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Instructor\InstructorDashboardController;
+use App\Http\Controllers\Instructor\InstructorGuestModeController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Admin\DailyAttendanceQrController;
 use App\Http\Controllers\Secretary\SecretaryDashboardController;
@@ -185,16 +186,6 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->group(function () {
     Route::get('/pending-users', [SuperAdminController::class, 'pendingUsers'])
         ->name('superadmin.pending-users');
-
-    Route::get('/attendance-qr', [DailyAttendanceQrController::class, 'show'])
-        ->name('superadmin.attendance-qr');
-    Route::get('/attendance-qr/groups/{group}', [DailyAttendanceQrController::class, 'showGroup'])
-        ->name('superadmin.attendance-qr.group')
-        ->where('group', 'instructors|students|sub_admins|secretaries');
-    Route::post('/attendance-qr/generate', [DailyAttendanceQrController::class, 'generate'])
-        ->name('superadmin.attendance-qr.generate');
-    Route::post('/attendance-qr/regenerate', [DailyAttendanceQrController::class, 'regenerate'])
-        ->name('superadmin.attendance-qr.regenerate');
 });
 
 Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->group(function () {
@@ -267,7 +258,7 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     });
 });
 
-Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(function () {
+Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->group(function () {
     Route::get('/events/create', [SuperAdminController::class, 'createEvent'])->name('superadmin.events.create');
     Route::post('/events', [SuperAdminController::class, 'storeEvent'])->name('superadmin.events.store');
     Route::get('/events/post', [SuperAdminController::class, 'eventsToPost'])->name('superadmin.events.post');
@@ -294,8 +285,14 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->group(fun
     Route::get('/franchise/requests', [SuperAdminController::class, 'applyRequests'])->name('superadmin.franchise.requests');
     Route::post('/franchise/requests/{applyRequest}', [SuperAdminController::class, 'updateApplyRequest'])->name('superadmin.franchise.requests.update');
     Route::get('/franchise/applications', [SuperAdminController::class, 'franchiseApplications'])->name('superadmin.franchise.applications');
-    Route::get('/franchise/applications/{application}/provision', [SuperAdminController::class, 'showProvisionBusinessAccount'])->name('superadmin.franchise.provision');
-    Route::post('/franchise/applications/{application}/provision', [SuperAdminController::class, 'provisionBusinessAccount'])->name('superadmin.franchise.provision.store');
+    Route::get('/franchise/applications/{application}', [SuperAdminController::class, 'showFranchiseApplication'])->name('superadmin.franchise.show');
+    Route::post('/franchise/applications/{application}/start-review', [SuperAdminController::class, 'startFranchiseReview'])->name('superadmin.franchise.start-review');
+    Route::post('/franchise/applications/{application}/approve', [SuperAdminController::class, 'approveFranchiseApplication'])->name('superadmin.franchise.approve');
+    Route::post('/franchise/applications/{application}/activate', [SuperAdminController::class, 'activateBusinessAccount'])->name('superadmin.franchise.activate');
+    Route::post('/franchise/applications/{application}/reject', [SuperAdminController::class, 'rejectFranchiseApplication'])->name('superadmin.franchise.reject');
+    Route::post('/franchise/applications/{application}/request-more-info', [SuperAdminController::class, 'requestFranchiseMoreInfo'])->name('superadmin.franchise.request-more-info');
+    Route::get('/franchise/applications/{application}/document/{documentType}', [SuperAdminController::class, 'viewFranchiseDocument'])->name('superadmin.franchise.view-document');
+    Route::get('/franchise/applications/{application}/document/{documentType}/download', [SuperAdminController::class, 'downloadFranchiseDocument'])->name('superadmin.franchise.download-document');
 });
 
 
@@ -332,7 +329,7 @@ Route::middleware(['auth', 'role:super_admin,admin,sub_admin,secretary,instructo
         ->name('attendance.scan');
 });
 
-Route::middleware(['auth', 'role:super_admin,admin,sub_admin,instructor_admin'])
+Route::middleware(['auth', 'role:admin,sub_admin,instructor_admin'])
     ->get('/attendance/logs', [AttendanceController::class, 'logs'])
     ->name('attendance.logs');
 
@@ -405,6 +402,9 @@ Route::middleware(['auth', 'role:secretary'])->prefix('secretary')->name('secret
 });
 
 Route::middleware(['auth', 'role:instructor_admin,instructor'])->prefix('instructor')->name('instructor.')->group(function () {
+    Route::post('/guest-mode/enter', [InstructorGuestModeController::class, 'enter'])->name('guest-mode.enter');
+    Route::post('/guest-mode/exit', [InstructorGuestModeController::class, 'exit'])->name('guest-mode.exit');
+
     Route::prefix('file-reports')->name('file-reports.')->group(function () {
         Route::get('/', [InstructorFileReportController::class, 'index'])->name('index');
         Route::get('/create', [InstructorFileReportController::class, 'create'])->name('create');
@@ -794,7 +794,7 @@ Route::get('/search', function (Request $request) {
 
 
 
-Route::middleware(['auth', 'role:sub_admin'])
+Route::middleware(['auth', 'role:sub_admin,super_admin,admin'])
     ->prefix('subadmin')
     ->name('subadmin.')
     ->group(function () {
@@ -1262,26 +1262,8 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
     Route::get('/franchise/applications/{application}', [SubAdminController::class, 'showFranchiseApplication'])
         ->name('franchise.show');
 
-    Route::post('/franchise/{application}/start-review', [SubAdminController::class, 'startReview'])
-        ->name('franchise.start-review');
-
-    Route::post('/franchise/{application}/approve', [SubAdminController::class, 'approveApplication'])
-        ->name('franchise.approve');
-
-    Route::post('/franchise/{application}/reject', [SubAdminController::class, 'rejectApplication'])
-        ->name('franchise.reject');
-
-    Route::post('/franchise/{application}/request-more-info', [SubAdminController::class, 'requestMoreInfo'])
-        ->name('franchise.request-more-info');
-
-    Route::get('/franchise/{application}/document/{documentType}', [SubAdminController::class, 'downloadDocument'])
-        ->name('franchise.download-document');
-
     Route::get('/franchise/{application}/view/{documentType}', [SubAdminController::class, 'viewDocument'])
         ->name('franchise.view-document');
-
-    Route::post('/franchise/bulk-actions', [SubAdminController::class, 'bulkFranchiseActions'])
-        ->name('franchise.bulk-actions');
 
     Route::get('/franchise/export', [SubAdminController::class, 'exportFranchiseApplications'])
         ->name('franchise.export');

@@ -1032,6 +1032,14 @@
 
             <div class="sb-section-label" style="margin-top:8px;">Tools</div>
 
+            <form method="POST" action="{{ route('instructor.guest-mode.enter') }}" style="margin:0;">
+                @csrf
+                <button type="submit" class="sb-item" style="width:100%;border:0;background:transparent;cursor:pointer;text-align:left;font:inherit;color:inherit;">
+                    <span class="sb-item-icon"><i class="ri-user-shared-line"></i></span>
+                    Guest mode
+                </button>
+            </form>
+
             <a href="{{ route('instructor.attendance.mine') }}"
                class="sb-item {{ request()->is('instructor.attendance.mine') ? 'active' : '' }}">
                 <span class="sb-item-icon"><i class="ri-clipboard-line"></i></span>
@@ -1283,6 +1291,17 @@
                         </div>
 
                         <div class="dd-body">
+
+                            <form method="POST" action="{{ route('instructor.guest-mode.enter') }}" style="margin:0;">
+                                @csrf
+                                <button type="submit" class="dd-item" role="menuitem" style="width:100%;border:0;background:transparent;cursor:pointer;text-align:left;">
+                                    <span class="dd-icon emerald"><i class="ri-user-shared-line"></i></span>
+                                    <div>
+                                        Switch to Guest mode
+                                        <div class="dd-label-sub">Browse content, events &amp; posts</div>
+                                    </div>
+                                </button>
+                            </form>
 
                             <a href="{{ route('instructor.profile') }}" class="dd-item" role="menuitem">
                                 <span class="dd-icon indigo"><x-icon-profile /></span>

@@ -187,10 +187,6 @@
                                                class="btn btn-sm btn-outline-primary">
                                                 <i class="fas fa-eye"></i> View
                                             </a>
-                                            <a href="{{ route('subadmin.franchise.download-document', [$application->id, $type]) }}"
-                                               class="btn btn-sm btn-outline-success">
-                                                <i class="fas fa-download"></i> Download
-                                            </a>
                                         </div>
                                     </div>
                                 </div>
@@ -212,36 +208,9 @@
                     <h5 class="mb-0"><i class="fas fa-cogs me-2"></i> Application Actions</h5>
                 </div>
                 <div class="card-body">
-                    @if($application->status == 'pending')
-                    <form action="{{ route('subadmin.franchise.start-review', $application->id) }}" method="POST" class="mb-3">
-                        @csrf
-                        <button type="submit" class="btn btn-info w-100 mb-2">
-                            <i class="fas fa-search me-1"></i> Start Review
-                        </button>
-                    </form>
-                    @endif
-
-                    @if($application->status == 'pending' || $application->status == 'under_review')
-                    <!-- Approve Form -->
-                    <button type="button" class="btn btn-success w-100 mb-2" data-bs-toggle="modal" data-bs-target="#approveModal">
-                        <i class="fas fa-check-circle me-1"></i> Approve Application
-                    </button>
-
-                    <!-- Reject Form -->
-                    <button type="button" class="btn btn-danger w-100 mb-2" data-bs-toggle="modal" data-bs-target="#rejectModal">
-                        <i class="fas fa-times-circle me-1"></i> Reject Application
-                    </button>
-
-                    <!-- Request More Info Form -->
-                    <button type="button" class="btn btn-primary w-100 mb-2" data-bs-toggle="modal" data-bs-target="#moreInfoModal">
-                        <i class="fas fa-question-circle me-1"></i> Request More Info
-                    </button>
-                    @endif
-
-                    <!-- View User Profile -->
-                    <a href="" class="btn btn-outline-secondary w-100 mb-2">
-                        <i class="fas fa-user me-1"></i> View User Profile
-                    </a>
+                    <div class="alert alert-info mb-0">
+                        Franchise approvals and status changes are handled by Super Admin only. This page is view-only.
+                    </div>
                 </div>
             </div>
 
@@ -358,87 +327,6 @@
     </div>
 </div>
 
-<!-- Approve Modal -->
-<div class="modal fade" id="approveModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form action="{{ route('subadmin.franchise.approve', $application->id) }}" method="POST">
-            @csrf
-            <div class="modal-content">
-                <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title"><i class="fas fa-check-circle me-2"></i> Approve Application</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <p>Are you sure you want to approve this franchise application?</p>
-                    <p><strong>Note:</strong> The applicant stays on their member account. A Super Admin must provision a separate business account before MOP posting unlocks.</p>
-                    <div class="mb-3">
-                        <label for="approveNotes" class="form-label">Admin Notes (Optional)</label>
-                        <textarea class="form-control" id="approveNotes" name="admin_notes" rows="3"
-                                  placeholder="Add any notes for the applicant..."></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-success">Approve Application</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Reject Modal -->
-<div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form action="{{ route('subadmin.franchise.reject', $application->id) }}" method="POST">
-            @csrf
-            <div class="modal-content">
-                <div class="modal-header bg-danger text-white">
-                    <h5 class="modal-title"><i class="fas fa-times-circle me-2"></i> Reject Application</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <p>Are you sure you want to reject this franchise application?</p>
-                    <div class="mb-3">
-                        <label for="rejectNotes" class="form-label">Reason for Rejection <span class="text-danger">*</span></label>
-                        <textarea class="form-control" id="rejectNotes" name="admin_notes" rows="3" required
-                                  placeholder="Please provide the reason for rejection..."></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger">Reject Application</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Request More Info Modal -->
-<div class="modal fade" id="moreInfoModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form action="{{ route('subadmin.franchise.request-more-info', $application->id) }}" method="POST">
-            @csrf
-            <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title"><i class="fas fa-question-circle me-2"></i> Request More Information</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <p>What additional information do you need from the applicant?</p>
-                    <div class="mb-3">
-                        <label for="moreInfoNotes" class="form-label">Information Request <span class="text-danger">*</span></label>
-                        <textarea class="form-control" id="moreInfoNotes" name="admin_notes" rows="4" required
-                                  placeholder="Specify what additional information or documents you need..."></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Request Information</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
 @endsection
 
 @section('styles')

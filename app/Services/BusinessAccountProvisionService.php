@@ -2,121 +2,194 @@
 
 namespace App\Services;
 
-use App\Mail\SendUserCredentials;
+use App\Mail\FranchiseApplicationStatus;
 use App\Models\FranchiseApplication;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class BusinessAccountProvisionService
 {
     /**
-     * Create the business login for an approved franchise application.
+     * Approve a franchise application and convert the applicant to role business
+     * on the same account (no new login / credentials).
      *
-     * @return array{user: User, email_sent: bool, temporary_password: ?string, message: string}
+     * @return array{user: User, application: FranchiseApplication, message: string}
      */
-    public function provision(FranchiseApplication $application, User $actor, string $name, string $email): array
+    public function approveAndConvert(FranchiseApplication $application, User $actor, ?string $adminNotes = null): array
     {
-        if ($application->status !== 'approved') {
+        if (! in_array($application->status, ['pending', 'under_review', 'more_info_required'], true)) {
             throw ValidationException::withMessages([
-                'application' => 'Only approved applications can be provisioned.',
+                'application' => 'This application cannot be approved at this time.',
             ]);
         }
 
         if ($application->isProvisioned()) {
             throw ValidationException::withMessages([
-                'application' => 'This application already has a business account.',
+                'application' => 'This application already has an activated business account.',
             ]);
-        }
-
-        $password = Str::random(10);
-        $businessUser = null;
-
-        DB::transaction(function () use ($application, $actor, $name, $email, $password, &$businessUser) {
-            $businessUser = User::create([
-                'name' => $name,
-                'email' => $email,
-                'role' => 'business',
-                'password' => $password,
-                'is_active' => true,
-                'status' => 'active',
-                'franchise_approved_at' => now(),
-            ]);
-
-            $application->update([
-                'business_user_id' => $businessUser->id,
-                'provisioned_at' => now(),
-                'provisioned_by' => $actor->id,
-            ]);
-        });
-
-        $emailSent = false;
-
-        try {
-            Mail::to($businessUser->email)->send(new SendUserCredentials($businessUser, $password));
-            $emailSent = true;
-        } catch (\Throwable $e) {
-            Log::error('Business credential email failed: ' . $e->getMessage());
         }
 
         $application->loadMissing('user');
+        $applicant = $application->user;
 
-        if ($application->user) {
-            try {
-                $application->user->notify('franchise_application_approved', [
-                    'title' => 'Business Account Ready',
-                    'message' => 'Your business account was created at ' . $businessUser->email . '. Check that inbox for login credentials. Your member account is unchanged.',
-                    'application_id' => $application->id,
-                    'business_email' => $businessUser->email,
-                    'icon' => 'check-circle',
-                    'color' => 'success',
-                ]);
-            } catch (\Throwable $e) {
-                Log::warning('Business provision applicant notify failed: ' . $e->getMessage());
-            }
+        if (! $applicant) {
+            throw ValidationException::withMessages([
+                'application' => 'Applicant account is missing for this application.',
+            ]);
         }
 
-        $this->notifyStaff($businessUser, $actor);
+        DB::transaction(function () use ($application, $actor, $adminNotes, $applicant) {
+            $application->update([
+                'status' => 'approved',
+                'admin_notes' => $adminNotes,
+                'approved_at' => now(),
+                'reviewed_by' => $actor->id,
+                'reviewed_at' => now(),
+                'business_user_id' => $applicant->id,
+                'provisioned_at' => now(),
+                'provisioned_by' => $actor->id,
+            ]);
 
-        $message = $emailSent
-            ? "Business account created for {$application->business_name}. Login credentials sent to {$businessUser->email}."
-            : "Business account created for {$application->business_name}. Email could not be sent.";
+            $applicant->forceFill([
+                'role' => 'business',
+                'franchise_approved_at' => now(),
+                'is_active' => true,
+                'status' => 'active',
+            ])->save();
+        });
+
+        $application->refresh()->load(['user', 'businessUser', 'reviewer', 'provisioner']);
+        $applicant->refresh();
+
+        $this->notifyApproved($application, $adminNotes);
+        $this->notifyStaff($applicant, $actor);
 
         return [
-            'user' => $businessUser,
-            'email_sent' => $emailSent,
-            'temporary_password' => $emailSent ? null : $password,
-            'message' => $message,
+            'user' => $applicant,
+            'application' => $application,
+            'message' => "Franchise approved. {$applicant->name} is now a business account and can post MOP events.",
         ];
     }
 
-    private function notifyStaff(User $user, User $createdBy): void
+    /**
+     * Activate business role for an already-approved application that was never converted.
+     *
+     * @return array{user: User, application: FranchiseApplication, message: string}
+     */
+    public function activateBusiness(FranchiseApplication $application, User $actor): array
+    {
+        if ($application->status !== 'approved') {
+            throw ValidationException::withMessages([
+                'application' => 'Only approved applications can be activated.',
+            ]);
+        }
+
+        if ($application->isProvisioned()) {
+            throw ValidationException::withMessages([
+                'application' => 'This application already has an activated business account.',
+            ]);
+        }
+
+        $application->loadMissing('user');
+        $applicant = $application->user;
+
+        if (! $applicant) {
+            throw ValidationException::withMessages([
+                'application' => 'Applicant account is missing for this application.',
+            ]);
+        }
+
+        DB::transaction(function () use ($application, $actor, $applicant) {
+            $application->update([
+                'business_user_id' => $applicant->id,
+                'provisioned_at' => now(),
+                'provisioned_by' => $actor->id,
+            ]);
+
+            $applicant->forceFill([
+                'role' => 'business',
+                'franchise_approved_at' => $applicant->franchise_approved_at ?? now(),
+                'is_active' => true,
+                'status' => 'active',
+            ])->save();
+        });
+
+        $application->refresh()->load(['user', 'businessUser', 'reviewer', 'provisioner']);
+        $applicant->refresh();
+
+        try {
+            $applicant->notify('franchise_application_approved', [
+                'title' => 'Business Account Activated',
+                'message' => 'Your account can now post MOP and regular events. Open the app dashboard to see your franchise details.',
+                'application_id' => $application->id,
+                'icon' => 'check-circle',
+                'color' => 'success',
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Business activate notify failed: ' . $e->getMessage());
+        }
+
+        $this->notifyStaff($applicant, $actor);
+
+        return [
+            'user' => $applicant,
+            'application' => $application,
+            'message' => "Business account activated for {$applicant->name}. They can post MOP events with this login.",
+        ];
+    }
+
+    private function notifyApproved(FranchiseApplication $application, ?string $adminNotes): void
+    {
+        try {
+            NotificationService::notifyFranchiseApplicationStatus($application, 'approved', $adminNotes);
+        } catch (\Throwable $e) {
+            Log::warning('Franchise approval notification failed: ' . $e->getMessage());
+        }
+
+        $user = $application->user;
+        if (! $user?->email) {
+            return;
+        }
+
+        try {
+            Mail::to($user->email)->send(new FranchiseApplicationStatus([
+                'application' => $application,
+                'status' => 'approved',
+                'admin_notes' => $adminNotes,
+                'user' => $user,
+            ]));
+        } catch (\Throwable $e) {
+            Log::warning('Franchise approval email failed: ' . $e->getMessage());
+        }
+    }
+
+    private function notifyStaff(User $user, User $actor): void
     {
         $notificationData = [
-            'title' => 'New User Created',
-            'message' => "A new user account has been created for {$user->name} ({$user->email}) with role: {$user->role_label}",
+            'title' => 'Business Account Activated',
+            'message' => "{$user->name} ({$user->email}) was converted to role: {$user->role_label}",
             'user_id' => $user->id,
             'user_name' => $user->name,
             'user_email' => $user->email,
             'user_role' => $user->role,
-            'created_by' => $createdBy->name,
+            'created_by' => $actor->name,
             'created_at' => now()->toDateTimeString(),
-            'icon' => 'user-plus',
-            'color' => 'info',
+            'icon' => 'user-check',
+            'color' => 'success',
         ];
 
         try {
-            $createdBy->notify('user_account_created', $notificationData);
+            $actor->notify('user_account_created', $notificationData);
 
             User::where('role', 'super_admin')
-                ->where('id', '!=', $createdBy->id)
+                ->where('id', '!=', $actor->id)
                 ->get()
                 ->each(fn (User $admin) => $admin->notify('user_account_created', $notificationData));
         } catch (\Throwable $e) {
-            Log::warning('Business provision staff notify failed: ' . $e->getMessage());
+            Log::warning('Business convert staff notify failed: ' . $e->getMessage());
         }
     }
 }

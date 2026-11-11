@@ -239,15 +239,6 @@
                                            class="btn btn-sm btn-info">
                                             <i class="fas fa-eye"></i>
                                         </a>
-                                        @if($application->status == 'pending')
-                                        <form action="{{ route('subadmin.franchise.start-review', $application) }}"
-                                              method="POST" class="d-inline">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-primary">
-                                                <i class="fas fa-search"></i>
-                                            </button>
-                                        </form>
-                                        @endif
                                     </td>
                                 </tr>
                                 @endforeach

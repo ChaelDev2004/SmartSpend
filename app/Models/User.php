@@ -113,6 +113,37 @@ class User extends Authenticatable
         return in_array($this->role, self::memberRoles(), true);
     }
 
+    public static function instructorRoles(): array
+    {
+        return ['instructor_admin', 'instructor'];
+    }
+
+    public function isInstructorAccount(): bool
+    {
+        return in_array($this->role, self::instructorRoles(), true);
+    }
+
+    public static function guestModeSessionKey(): string
+    {
+        return 'instructor_guest_mode';
+    }
+
+    /**
+     * Instructor explicitly switched into guest browse mode (web session).
+     */
+    public function isInGuestMode(): bool
+    {
+        return $this->isInstructorAccount() && (bool) session(self::guestModeSessionKey());
+    }
+
+    /**
+     * True for real guests, or instructors currently browsing as guest.
+     */
+    public function browsesAsGuest(): bool
+    {
+        return $this->role === 'guest' || $this->isInGuestMode();
+    }
+
     /**
      * Guest / working / non_working use the mobile API only — no web session auth.
      */
@@ -528,11 +559,19 @@ public function ownsApprovedFranchiseApplication(): bool
 }
 
 /**
- * MOP / paid posting unlock — only provisioned business accounts.
+ * MOP / paid posting unlock — Super Admin–approved business accounts.
  */
 public function hasApprovedFranchiseApplication(): bool
 {
     return $this->role === 'business' && $this->franchise_approved_at !== null;
+}
+
+/**
+ * Content and event posting unlock — same gate as approved business.
+ */
+public function canCreateMemberPosts(): bool
+{
+    return $this->hasApprovedFranchiseApplication();
 }
 
 public function provisionedFranchiseApplication()
