@@ -14,17 +14,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 .cc {
-    --ink: #0f172a;
-    --muted: #64748b;
-    --line: #e2e8f0;
-    --surface: #ffffff;
-    --accent: #0e7c6b;
-    --accent-2: #0b5f52;
-    --accent-soft: rgba(14,124,107,.12);
-    --danger: #dc2626;
-    --danger-soft: rgba(220,38,38,.08);
-    --success: #059669;
-    --success-soft: rgba(5,150,105,.1);
     font-family: 'Manrope', sans-serif;
     color: var(--ink);
     max-width: 980px;
@@ -58,7 +47,7 @@
     padding: 28px;
     background:
         radial-gradient(480px 220px at 0% 0%, rgba(14,124,107,.12), transparent 55%),
-        linear-gradient(180deg, #fff, #f8fafc);
+        linear-gradient(180deg, var(--surface), var(--surface-2));
 }
 
 .cc-kicker {
@@ -106,7 +95,7 @@
     font-size: .95rem;
     font-weight: 600;
     color: var(--ink);
-    background: #fff;
+    background: var(--surface);
     outline: none;
     transition: border-color .15s, box-shadow .15s;
 }
@@ -155,7 +144,7 @@
 .cc-btn-primary:hover { background: var(--accent-2); color: #fff; }
 
 .cc-btn-ghost {
-    background: #fff;
+    background: var(--surface);
     border-color: var(--line);
     color: var(--ink);
 }
@@ -186,7 +175,7 @@
     min-height: 100%;
     background:
         radial-gradient(420px 180px at 100% 0%, rgba(14,124,107,.1), transparent 50%),
-        #fff;
+        var(--surface);
 }
 
 .cc-side-empty {
@@ -208,7 +197,7 @@
 }
 
 .cc-qr-wrap {
-    background: #f8fafc;
+    background: var(--surface-2);
     border: 1px dashed #cbd5e1;
     border-radius: 18px;
     padding: 18px;
@@ -221,7 +210,7 @@
     width: min(220px, 100%);
     height: auto;
     border-radius: 12px;
-    background: #fff;
+    background: var(--surface);
     box-shadow: 0 8px 24px rgba(15,23,42,.08);
 }
 

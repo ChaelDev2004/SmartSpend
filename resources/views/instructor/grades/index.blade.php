@@ -12,14 +12,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 .ig {
-    --ink: #0f241f;
-    --muted: #6b7f79;
-    --line: rgba(14,124,107,.14);
-    --surface: #fff;
-    --soft: #f3f8f6;
-    --accent: #0e7c6b;
-    --ok: #059669;
-    --warn: #d97706;
+    --soft: var(--surface-2);
     font-family: Manrope, system-ui, sans-serif;
     color: var(--ink);
 }

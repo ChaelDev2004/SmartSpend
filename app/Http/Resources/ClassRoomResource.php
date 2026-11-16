@@ -9,6 +9,10 @@ class ClassRoomResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $chatGroup = $this->relationLoaded('chatGroup')
+            ? $this->chatGroup
+            : $this->chatGroup()->first();
+
         return [
             'id' => $this->id,
             'name' => $this->name,
@@ -16,6 +20,14 @@ class ClassRoomResource extends JsonResource
             'join_code' => $this->join_code,
             'students_count' => $this->whenCounted('students'),
             'activities_count' => $this->whenCounted('activities'),
+            'is_archived' => $this->isArchived(),
+            'archived_at' => $this->archived_at,
+            'chat_group_id' => $chatGroup?->id,
+            'chat_group' => $chatGroup ? [
+                'id' => $chatGroup->id,
+                'name' => $chatGroup->name,
+                'description' => $chatGroup->description,
+            ] : null,
             'instructor' => $this->whenLoaded('instructor', function() {
                 return [
                     'id' => $this->instructor->id,

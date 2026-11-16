@@ -33,6 +33,7 @@
         try {
             localStorage.setItem('ss_theme', theme);
             localStorage.setItem('darkMode', dark ? 'enabled' : 'disabled');
+            localStorage.setItem('instructor-theme', theme);
         } catch (e) { /* ignore */ }
 
         if (!options.skipSync) {

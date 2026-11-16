@@ -40,6 +40,52 @@
         padding-bottom: 0.75rem;
     }
 
+    #sidenav-main ul a {
+        border-radius: 0.75rem;
+        color: #344767;
+        transition: background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+
+    #sidenav-main ul a:hover {
+        background-color: rgba(203, 12, 159, .08);
+        color: #344767;
+        transform: translateX(2px);
+    }
+
+    #sidenav-main ul a:hover > div {
+        box-shadow: 0 4px 14px rgba(121, 40, 202, .18);
+    }
+
+    #sidenav-main ul a:hover > div i,
+    #sidenav-main ul a:hover > div svg {
+        color: #cb0c9f;
+    }
+
+    #sidenav-main ul a.shadow-soft-xl:hover {
+        background-color: #fff;
+        color: #344767;
+        transform: none;
+    }
+
+    #sidenav-main ul a.shadow-soft-xl:hover > div i,
+    #sidenav-main ul a.shadow-soft-xl:hover > div svg {
+        color: #fff;
+    }
+
+    html.dark-mode #sidenav-main ul a {
+        color: #cbd5e1;
+    }
+
+    html.dark-mode #sidenav-main ul a:hover {
+        background-color: rgba(203, 12, 159, .16);
+        color: #f8fafc;
+    }
+
+    html.dark-mode #sidenav-main ul a.shadow-soft-xl:hover {
+        background-color: #1f2937;
+        color: #e2e8f0;
+    }
+
     .sa-sidenav-toggle {
         display: none;
         flex: 0 0 auto;
@@ -49,17 +95,30 @@
         height: 32px;
         border: 0;
         border-radius: 10px;
-        background: #f1f5f9;
-        color: #334155;
+        background: rgba(203, 12, 159, .08);
+        color: #7928ca;
         cursor: pointer;
         align-items: center;
         justify-content: center;
         z-index: 2;
+        transition: background-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+
+    .sa-sidenav-toggle:hover {
+        background: linear-gradient(310deg, #7928ca, #ff0080);
+        color: #fff;
+        transform: scale(1.05);
+        box-shadow: 0 4px 14px rgba(121, 40, 202, .28);
     }
 
     html.dark-mode .sa-sidenav-toggle {
-        background: #1e293b;
-        color: #e2e8f0;
+        background: rgba(203, 12, 159, .18);
+        color: #f0abfc;
+    }
+
+    html.dark-mode .sa-sidenav-toggle:hover {
+        background: linear-gradient(310deg, #7928ca, #ff0080);
+        color: #fff;
     }
 
     @media (min-width: 1280px) {
@@ -279,6 +338,18 @@
       <i class="fa-solid fa-file-circle-check text-sm {{ request()->routeIs('superadmin.content.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
     </div>
     <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content</span>
+  </a>
+</li>
+@endif
+
+@if(auth()->user()?->role === 'admin' && \Illuminate\Support\Facades\Route::has('superadmin.attendance-qr'))
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.attendance-qr*') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('superadmin.attendance-qr') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.attendance-qr*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-qrcode text-sm {{ request()->routeIs('superadmin.attendance-qr*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Attendance QR</span>
   </a>
 </li>
 @endif

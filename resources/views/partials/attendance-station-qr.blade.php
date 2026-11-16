@@ -186,7 +186,7 @@
             <div class="daq-intro">
                 <div class="daq-kicker">Daily station QR</div>
                 <h1>Attendance check-in code</h1>
-                <p>Generate today's QR, then open a faculty group below to see who logged in.</p>
+                <p>Generate today's QR for secretaries and instructors to scan, then open a faculty group below to see who logged in.</p>
 
                 <div class="daq-meta">
                     <span class="daq-chip"><i class="fas fa-calendar-day"></i> {{ $summary['date_label'] }}</span>
@@ -213,7 +213,7 @@
             <div class="daq-qr-wrap">
                 @if($qrUrl)
                     <img src="{{ $qrUrl }}?v={{ $cacheBust }}" alt="Today attendance QR">
-                    <p class="hint">Faculty members scan this code to check in for today.</p>
+                    <p class="hint">Secretaries and instructors scan this code to check in for today.</p>
                 @else
                     <p class="hint">No QR for today yet. Click <strong>Generate QR code</strong> to create one.</p>
                 @endif

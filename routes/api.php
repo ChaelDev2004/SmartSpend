@@ -100,10 +100,13 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
         // Classes
         Route::get('classes', [InstructorDashboardController::class, 'classList'])->name('classes.list');
+        Route::get('classes/archive', [InstructorDashboardController::class, 'archivedClassList'])->name('classes.archive');
         Route::post('classes', [InstructorDashboardController::class, 'createClass'])->name('classes.create');
         Route::get('classes/{classId}', [InstructorDashboardController::class, 'showClass'])->name('classes.show');
+        Route::get('classes/{classId}/chat-group', [InstructorDashboardController::class, 'classChatGroup'])->name('classes.chat-group');
         Route::put('classes/{classId}', [InstructorDashboardController::class, 'updateClass'])->name('classes.update');
         Route::delete('classes/{classId}', [InstructorDashboardController::class, 'deleteClass'])->name('classes.delete');
+        Route::post('classes/{classId}/restore', [InstructorDashboardController::class, 'restoreClass'])->name('classes.restore');
 
         // Class Students
         Route::get('classes/{classId}/students', [InstructorDashboardController::class, 'students'])->name('classes.students');
@@ -189,9 +192,10 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:cbma_student'])->gro
 
     // Classes
     Route::get('/classes', [ClassController::class, 'index']);
-    Route::get('/classes/{id}', [ClassController::class, 'show']);
     Route::post('/classes/join', [ClassController::class, 'join']);
     Route::post('/classes/join-qr', [ClassController::class, 'joinViaQr']);
+    Route::get('/classes/{id}', [ClassController::class, 'show']);
+    Route::get('/classes/{classId}/chat-group', [ClassController::class, 'chatGroup']);
     Route::get('/classes/{classId}/classmates', [ClassController::class, 'classmates']);
     Route::delete('/classes/{classId}/leave', [ClassController::class, 'leave']);
 
@@ -601,9 +605,10 @@ Route::prefix('admin')
             Route::delete('/contents/{content}', [AdminPostModerationController::class, 'destroy']);
         });
 
-        // Daily station QR (admin generates) + roster/logs
+        // Daily station QR (admin generates for secretary & instructor check-in) + roster/logs
         Route::prefix('attendance')->group(function () {
             Route::get('/station-qr', [AttendanceScanController::class, 'stationQr']);
+            Route::post('/station-qr/generate', [AttendanceScanController::class, 'stationQr']);
             Route::post('/station-qr/regenerate', [AttendanceScanController::class, 'regenerateStationQr']);
             Route::get('/roster', [AttendanceScanController::class, 'roster']);
             Route::get('/logs', [AttendanceScanController::class, 'logs']);

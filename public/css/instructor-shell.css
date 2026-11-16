@@ -1,0 +1,223 @@
+/* Instructor shell — shared light / dark tokens + page shell inheritance */
+
+:root,
+[data-theme="light"],
+html:not(.dark-mode):not([data-theme="dark"]) {
+    --sidebar-w: 240px;
+    --topbar-h: 64px;
+    --accent: #0e7c6b;
+    --accent-2: #0b5f52;
+    --accent-light: #14a38b;
+    --accent-glow: rgba(14, 124, 107, 0.16);
+    --accent-soft: rgba(14, 124, 107, 0.12);
+    --sidebar-bg: #0b3d36;
+    --sidebar-bg2: #0e4f46;
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --topbar-bg: #ffffff;
+    --shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+    --ok: #059669;
+    --ok-soft: rgba(5, 150, 105, 0.1);
+    --danger: #dc2626;
+    --danger-soft: rgba(220, 38, 38, 0.1);
+    --warn: #d97706;
+    --warn-soft: rgba(217, 119, 6, 0.12);
+}
+
+html.dark-mode,
+[data-theme="dark"] {
+    /* One teal-dark family for sidebar + content (no blue slate split) */
+    --accent: #2dd4bf;
+    --accent-2: #14b8a6;
+    --accent-light: #5eead4;
+    --accent-glow: rgba(45, 212, 191, 0.2);
+    --accent-soft: rgba(45, 212, 191, 0.14);
+    --sidebar-bg: #0b1411;
+    --sidebar-bg2: #0f1c18;
+    --bg: #0b1411;
+    --surface: #13201b;
+    --surface-2: #182822;
+    --ink: #e8f1ec;
+    --muted: #a7b8b0;
+    --line: #2a3b34;
+    --topbar-bg: #0b1411;
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    --ok: #6ee7b7;
+    --ok-soft: rgba(16, 185, 129, 0.18);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.14);
+}
+
+/* Page shells inherit global tokens (do not re-lock light colors in views) */
+.cl,
+.cs,
+.cc,
+.iqr,
+.ia,
+.ian,
+.ig,
+.ifr,
+.ip,
+.chat-page,
+.att-page {
+    color: var(--ink);
+    --ok: var(--ok);
+    --ok-soft: var(--ok-soft);
+}
+
+/* Dark mode: sidebar + content share one continuous surface */
+html.dark-mode #sidebar,
+[data-theme="dark"] #sidebar {
+    background: var(--bg);
+    border-right-color: var(--line);
+}
+
+html.dark-mode #sidebar::before,
+[data-theme="dark"] #sidebar::before {
+    opacity: 0.55;
+}
+
+html.dark-mode #main-col,
+html.dark-mode .page-content,
+html.dark-mode #topbar,
+[data-theme="dark"] #main-col,
+[data-theme="dark"] .page-content,
+[data-theme="dark"] #topbar {
+    background: var(--bg);
+}
+
+html.dark-mode #topbar,
+[data-theme="dark"] #topbar {
+    border-bottom-color: var(--line);
+    box-shadow: none;
+}
+
+/* Theme switch — teal brand (override purple Uiverse defaults) */
+.switch .slider {
+    --background: #0b5f52;
+    background-color: #94a3b8;
+}
+
+.switch .slider:before {
+    box-shadow: inset 8px -4px 0px 0px #f8fafc;
+    background: #0b5f52;
+}
+
+.switch input:checked + .slider {
+    background-color: #0e7c6b;
+}
+
+.switch input:checked + .slider:before {
+    box-shadow: inset 15px -4px 0px 15px #fef08a;
+    background: #0e7c6b;
+}
+
+html.dark-mode .switch .slider,
+[data-theme="dark"] .switch .slider {
+    background-color: #334155;
+}
+
+html.dark-mode .switch input:checked + .slider,
+[data-theme="dark"] .switch input:checked + .slider {
+    background-color: #14a38b;
+}
+
+/* Cards / panels that hardcode white in page CSS */
+html.dark-mode .page-content .cl-card,
+html.dark-mode .page-content .cl-kpi,
+html.dark-mode .page-content .cl-modal-card,
+html.dark-mode .page-content .cs-panel,
+html.dark-mode .page-content .cs-card,
+html.dark-mode .page-content .cc-card,
+html.dark-mode .page-content .cc-panel,
+html.dark-mode .page-content .iqr-card,
+html.dark-mode .page-content .ia-card,
+html.dark-mode .page-content .ig-card,
+[data-theme="dark"] .page-content .cl-card,
+[data-theme="dark"] .page-content .cl-kpi,
+[data-theme="dark"] .page-content .cl-modal-card,
+[data-theme="dark"] .page-content .cs-panel,
+[data-theme="dark"] .page-content .cs-card,
+[data-theme="dark"] .page-content .cc-card,
+[data-theme="dark"] .page-content .cc-panel,
+[data-theme="dark"] .page-content .iqr-card,
+[data-theme="dark"] .page-content .ia-card,
+[data-theme="dark"] .page-content .ig-card {
+    background: var(--surface) !important;
+    border-color: var(--line) !important;
+    color: var(--ink);
+    box-shadow: var(--shadow);
+}
+
+html.dark-mode .page-content input,
+html.dark-mode .page-content select,
+html.dark-mode .page-content textarea,
+[data-theme="dark"] .page-content input,
+[data-theme="dark"] .page-content select,
+[data-theme="dark"] .page-content textarea {
+    background: var(--surface-2) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+}
+
+html.dark-mode .page-content input::placeholder,
+html.dark-mode .page-content textarea::placeholder,
+[data-theme="dark"] .page-content input::placeholder,
+[data-theme="dark"] .page-content textarea::placeholder {
+    color: var(--muted);
+}
+
+html.dark-mode .page-content table,
+[data-theme="dark"] .page-content table {
+    color: var(--ink);
+}
+
+html.dark-mode .page-content th,
+html.dark-mode .page-content td,
+[data-theme="dark"] .page-content th,
+[data-theme="dark"] .page-content td {
+    border-color: var(--line) !important;
+}
+
+html.dark-mode .page-content .bg-white,
+html.dark-mode .page-content .bg-slate-50,
+html.dark-mode .page-content .bg-gray-50,
+[data-theme="dark"] .page-content .bg-white,
+[data-theme="dark"] .page-content .bg-slate-50,
+[data-theme="dark"] .page-content .bg-gray-50 {
+    background-color: var(--surface) !important;
+    color: var(--ink);
+}
+
+html.dark-mode .page-content .text-slate-900,
+html.dark-mode .page-content .text-gray-900,
+html.dark-mode .page-content .text-gray-800,
+[data-theme="dark"] .page-content .text-slate-900,
+[data-theme="dark"] .page-content .text-gray-900,
+[data-theme="dark"] .page-content .text-gray-800 {
+    color: var(--ink) !important;
+}
+
+html.dark-mode .page-content .text-slate-500,
+html.dark-mode .page-content .text-gray-500,
+html.dark-mode .page-content .text-muted,
+[data-theme="dark"] .page-content .text-slate-500,
+[data-theme="dark"] .page-content .text-gray-500,
+[data-theme="dark"] .page-content .text-muted {
+    color: var(--muted) !important;
+}
+
+html.dark-mode .page-content .border,
+html.dark-mode .page-content .border-slate-200,
+html.dark-mode .page-content .border-gray-200,
+[data-theme="dark"] .page-content .border,
+[data-theme="dark"] .page-content .border-slate-200,
+[data-theme="dark"] .page-content .border-gray-200 {
+    border-color: var(--line) !important;
+}

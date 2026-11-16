@@ -13,7 +13,8 @@ class ChatGroup extends Model
         'name',
         'description',
         'allowed_roles',
-        'created_by'
+        'created_by',
+        'class_room_id',
     ];
 
     protected $casts = [
@@ -23,6 +24,11 @@ class ChatGroup extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function classRoom()
+    {
+        return $this->belongsTo(ClassRoom::class, 'class_room_id');
     }
 
     public function members()

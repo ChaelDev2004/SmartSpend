@@ -9,6 +9,7 @@ use App\Models\ActivitySubmission;
 use App\Models\Attendance;
 use App\Models\ClassRoom;
 use App\Models\User;
+use App\Services\ClassChatService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -226,6 +227,7 @@ class SecretaryInstructorController extends Controller
             Log::warning('Class join QR was not generated: '.$e->getMessage());
         }
 
+        $chatGroup = ClassChatService::ensureGroup($class);
         $class->refresh();
 
         return response()->json([
@@ -240,6 +242,11 @@ class SecretaryInstructorController extends Controller
                 'join_code' => $class->join_code,
                 'join_qr_url' => $class->qr_code_path ? url($class->qr_code_path) : null,
                 'instructor_id' => $class->instructor_id,
+                'chat_group_id' => $chatGroup->id,
+                'chat_group' => [
+                    'id' => $chatGroup->id,
+                    'name' => $chatGroup->name,
+                ],
             ],
         ], 201);
     }

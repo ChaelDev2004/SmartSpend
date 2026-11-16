@@ -337,6 +337,11 @@ class ChatService
         $groups = ChatGroup::whereHas('members', function ($query) use ($user) {
                 $query->where('user_id', $user->id);
             })
+            // Hide groups tied to archived classes; keep non-class groups.
+            ->where(function ($query) {
+                $query->whereNull('class_room_id')
+                    ->orWhereHas('classRoom');
+            })
             ->with(['members', 'creator'])
             ->get();
 

@@ -1219,6 +1219,8 @@ class ChatController extends Controller
                 'created_by' => $group->created_by,
                 'creator_id' => $group->created_by,
                 'creator_name' => $group->creator->name ?? null,
+                'class_room_id' => $group->class_room_id,
+                'is_class_group' => !is_null($group->class_room_id),
                 'allowed_roles' => $group->allowed_roles,
                 'unread_count' => (int) ($group->unread_count ?? 0),
                 'member_count' => (int) ($group->member_count ?? $group->members_count ?? 0),

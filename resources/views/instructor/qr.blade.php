@@ -13,15 +13,6 @@
     @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
     .iqr {
-        --ink: #0f172a;
-        --muted: #64748b;
-        --line: #e2e8f0;
-        --surface: #ffffff;
-        --bg: #f1f5f9;
-        --accent: #0e7c6b;
-        --accent-2: #0b5f52;
-        --accent-soft: rgba(14,124,107,.12);
-        --success: #059669;
         font-family: 'Manrope', sans-serif;
         color: var(--ink);
         max-width: 980px;

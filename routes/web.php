@@ -329,19 +329,11 @@ Route::middleware(['auth', 'role:super_admin,admin,sub_admin,secretary,instructo
         ->name('attendance.scan');
 });
 
-Route::middleware(['auth', 'role:admin,sub_admin,instructor_admin'])
+Route::middleware(['auth', 'role:admin,super_admin,sub_admin,instructor_admin'])
     ->get('/attendance/logs', [AttendanceController::class, 'logs'])
     ->name('attendance.logs');
 
-// Sub-admin aliases (same scanner under /subadmin)
-Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmin.')->group(function () {
-    Route::get('/attendance/scanner', [AttendanceController::class, 'scannerPage'])
-        ->name('attendance.scanner');
-    Route::post('/attendance/scan-qr', [AttendanceController::class, 'scanQr'])
-        ->name('attendance.scan');
-    Route::get('/attendance/logs', [AttendanceController::class, 'logs'])
-        ->name('attendance.logs');
-
+$attendanceQrRoutes = function () {
     Route::get('/attendance-qr', [DailyAttendanceQrController::class, 'show'])
         ->name('attendance-qr');
     Route::get('/attendance-qr/groups/{group}', [DailyAttendanceQrController::class, 'showGroup'])
@@ -351,6 +343,21 @@ Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmi
         ->name('attendance-qr.generate');
     Route::post('/attendance-qr/regenerate', [DailyAttendanceQrController::class, 'regenerate'])
         ->name('attendance-qr.regenerate');
+};
+
+// Admin — generate daily station QR for secretary & instructor check-in
+Route::middleware(['auth', 'role:admin'])->prefix('superadmin')->name('superadmin.')->group($attendanceQrRoutes);
+
+// Sub-admin aliases (same scanner under /subadmin)
+Route::middleware(['auth', 'role:sub_admin'])->prefix('subadmin')->name('subadmin.')->group(function () use ($attendanceQrRoutes) {
+    Route::get('/attendance/scanner', [AttendanceController::class, 'scannerPage'])
+        ->name('attendance.scanner');
+    Route::post('/attendance/scan-qr', [AttendanceController::class, 'scanQr'])
+        ->name('attendance.scan');
+    Route::get('/attendance/logs', [AttendanceController::class, 'logs'])
+        ->name('attendance.logs');
+
+    $attendanceQrRoutes();
 });
 
 Route::middleware(['auth', 'role:secretary'])->prefix('secretary')->name('secretary.')->group(function () {
@@ -538,6 +545,10 @@ Route::delete('/instructor/class/{class}',
     [InstructorDashboardController::class, 'deleteClass']
 )->name('instructor.class.destroy');
 
+Route::post('/instructor/class/{classId}/restore',
+    [InstructorDashboardController::class, 'restoreClass']
+)->name('instructor.class.restore');
+
 Route::middleware(['auth', 'role:instructor_admin'])
     ->prefix('instructor')
     ->name('instructor.')
@@ -546,6 +557,10 @@ Route::middleware(['auth', 'role:instructor_admin'])
         Route::get('/classes',
             [InstructorDashboardController::class, 'classList']
         )->name('class.list');
+
+        Route::get('/classes/archive',
+            [InstructorDashboardController::class, 'archivedClassList']
+        )->name('class.archive');
 
         Route::get('/class/{classId}/students',
             [InstructorDashboardController::class, 'students']

@@ -17,17 +17,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 .cs {
-    --ink: #0f172a;
-    --muted: #64748b;
-    --line: #e2e8f0;
-    --surface: #ffffff;
-    --accent: #0e7c6b;
-    --accent-2: #0b5f52;
-    --accent-soft: rgba(14,124,107,.12);
-    --danger: #dc2626;
-    --danger-soft: rgba(220,38,38,.08);
-    --ok: #059669;
-    --ok-soft: rgba(5,150,105,.1);
     font-family: 'Manrope', sans-serif;
     color: var(--ink);
     max-width: 1120px;
@@ -85,7 +74,7 @@
     padding: 22px 22px 20px 8px;
     background:
         radial-gradient(420px 180px at 100% 0%, rgba(14,124,107,.08), transparent 50%),
-        #fff;
+        var(--surface);
 }
 
 .cs-kicker {
@@ -119,7 +108,7 @@
     padding: 6px 10px;
     font-size: .75rem;
     font-weight: 700;
-    background: #f8fafc;
+    background: var(--surface-2);
     border: 1px solid var(--line);
     color: var(--muted);
 }
@@ -158,7 +147,7 @@
 .cs-btn-primary:hover { background: var(--accent-2); color: #fff; }
 
 .cs-btn-ghost {
-    background: #fff;
+    background: var(--surface);
     border-color: var(--line);
     color: var(--ink);
 }
@@ -187,7 +176,7 @@
 .cs-panel-head {
     padding: 16px 18px;
     border-bottom: 1px solid var(--line);
-    background: #f8fafc;
+    background: var(--surface-2);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -240,7 +229,7 @@
     font-size: .9rem;
     font-weight: 600;
     color: var(--ink);
-    background: #fff;
+    background: var(--surface);
     outline: none;
     margin-bottom: 12px;
     transition: border-color .15s, box-shadow .15s;
@@ -258,7 +247,7 @@
     border: 1.5px dashed #cbd5e1;
     border-radius: 14px;
     padding: 14px;
-    background: #f8fafc;
+    background: var(--surface-2);
     margin-bottom: 10px;
 }
 
@@ -273,7 +262,7 @@
 }
 
 .cs-qr-box {
-    background: #f8fafc;
+    background: var(--surface-2);
     border: 1px dashed #cbd5e1;
     border-radius: 16px;
     padding: 14px;
@@ -285,7 +274,7 @@
     width: 160px;
     height: auto;
     border-radius: 10px;
-    background: #fff;
+    background: var(--surface);
 }
 
 .cs-code {
@@ -320,7 +309,7 @@
     color: var(--muted);
     padding: 12px 14px;
     border-bottom: 1px solid var(--line);
-    background: #f8fafc;
+    background: var(--surface-2);
 }
 
 .cs-table td {
@@ -419,11 +408,11 @@
                 </button>
                 <form method="POST"
                       action="{{ route('instructor.class.destroy', $class) }}"
-                      onsubmit="return confirm('Delete this class? Students will be unenrolled and activities/submissions will be permanently removed.')">
+                      onsubmit="return confirm('Move this class to archive? Students and chat history will be kept, and you can restore it later.')">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="cs-btn cs-btn-danger">
-                        <i class="fas fa-trash-alt"></i> Delete class
+                        <i class="fas fa-box-archive"></i> Archive class
                     </button>
                 </form>
             </div>
@@ -519,17 +508,17 @@
 
                 <hr style="border:none; border-top:1px solid var(--line); margin:18px 0;">
 
-                <div class="cs-kicker" style="margin-bottom:10px;">Danger zone</div>
+                <div class="cs-kicker" style="margin-bottom:10px;">Archive</div>
                 <p style="color:var(--muted); font-size:.85rem; margin:0 0 12px; line-height:1.5;">
-                    Deleting this class permanently removes the roster, activities, and submissions.
+                    Archiving hides this class from active lists. Students, activities, and chat history are kept and can be restored later.
                 </p>
                 <form method="POST"
                       action="{{ route('instructor.class.destroy', $class) }}"
-                      onsubmit="return confirm('Delete this class? Students will be unenrolled and activities/submissions will be permanently removed.')">
+                      onsubmit="return confirm('Move this class to archive? Students and chat history will be kept, and you can restore it later.')">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="cs-btn cs-btn-danger" style="width:100%;">
-                        <i class="fas fa-trash-alt"></i> Delete class
+                        <i class="fas fa-box-archive"></i> Archive class
                     </button>
                 </form>
             </div>

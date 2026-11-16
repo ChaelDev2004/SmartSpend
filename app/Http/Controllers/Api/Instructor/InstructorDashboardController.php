@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use App\Http\Resources\ClassResource;
 use App\Http\Resources\StudentResource;
 use App\Http\Requests\CreateClassRequest;
+use App\Services\ClassChatService;
 
 class InstructorDashboardController extends Controller
 {
@@ -87,6 +88,8 @@ class InstructorDashboardController extends Controller
         ]);
 
         $class->generateJoinQr();
+        $chatGroup = ClassChatService::ensureGroup($class);
+        $class->setRelation('chatGroup', $chatGroup);
         $joinUrl = $class->joinUrl();
 
         // Generate QR code base64 for response
@@ -97,6 +100,7 @@ class InstructorDashboardController extends Controller
             'message' => 'Class created successfully',
             'data' => [
                 'class' => new ClassResource($class),
+                'chat_group_id' => $chatGroup->id,
                 'qr_code_url' => asset($class->qr_code_path),
                 'qr_code_base64' => $qrCodeBase64,
                 'join_url' => $joinUrl,
@@ -113,6 +117,7 @@ class InstructorDashboardController extends Controller
     public function classList()
     {
         $classes = ClassRoom::where('instructor_id', auth()->id())
+            ->with('chatGroup')
             ->withCount('students')
             ->get();
 
@@ -173,7 +178,7 @@ class InstructorDashboardController extends Controller
         $student = User::findOrFail($studentId);
 
         // Check if student is enrolled
-        if (!$class->students()->where('user_id', $studentId)->exists()) {
+        if (!$class->students()->where('users.id', $studentId)->exists()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Student is not enrolled in this class'
@@ -181,6 +186,7 @@ class InstructorDashboardController extends Controller
         }
 
         $class->students()->detach($studentId);
+        ClassChatService::removeStudent($class, $student);
 
         return response()->json([
             'success' => true,
@@ -198,12 +204,53 @@ class InstructorDashboardController extends Controller
     {
         $class = ClassRoom::where('id', $classId)
             ->where('instructor_id', Auth::id())
+            ->with('chatGroup')
             ->withCount('students')
             ->firstOrFail();
 
         return response()->json([
             'success' => true,
             'data' => new ClassResource($class)
+        ]);
+    }
+
+    /**
+     * Get the auto-created group chat linked to a class.
+     */
+    public function classChatGroup($classId)
+    {
+        $class = ClassRoom::withArchived()
+            ->where('id', $classId)
+            ->where('instructor_id', Auth::id())
+            ->with('chatGroup')
+            ->firstOrFail();
+
+        $group = $class->chatGroup;
+        if (!$group && !$class->isArchived()) {
+            $group = ClassChatService::ensureGroup($class);
+        }
+
+        if (!$group) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No chat group found for this class.',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'class_id' => $class->id,
+                'class_name' => $class->name,
+                'is_archived' => $class->isArchived(),
+                'chat_group' => [
+                    'id' => $group->id,
+                    'name' => $group->name,
+                    'description' => $group->description,
+                    'created_by' => $group->created_by,
+                    'member_count' => $group->members()->count(),
+                ],
+            ],
         ]);
     }
 
@@ -227,6 +274,7 @@ class InstructorDashboardController extends Controller
         if ($request->has('name')) {
             $class->name = $request->name;
             $class->save();
+            ClassChatService::syncName($class);
         }
 
         return response()->json([
@@ -248,42 +296,53 @@ class InstructorDashboardController extends Controller
             ->where('instructor_id', Auth::id())
             ->firstOrFail();
 
-        $class->load(['activities.submissions']);
-
-        if ($class->qr_code_path && File::exists(public_path($class->qr_code_path))) {
-            File::delete(public_path($class->qr_code_path));
+        if ($class->isArchived()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Class is already archived.',
+            ], 400);
         }
 
-        if ($class->image_path && Storage::disk('public')->exists($class->image_path)) {
-            Storage::disk('public')->delete($class->image_path);
-        }
+        $class->archive(Auth::user());
 
-        foreach ($class->activities as $activity) {
-            foreach ($activity->attachments ?? [] as $attachment) {
-                if (!empty($attachment['path'])) {
-                    Storage::disk('public')->delete($attachment['path']);
-                }
-            }
-
-            foreach ($activity->submissions as $submission) {
-                if (!empty($submission->file_path)) {
-                    Storage::disk('public')->delete($submission->file_path);
-                }
-
-                foreach ($submission->attachments ?? [] as $attachment) {
-                    if (!empty($attachment['path'])) {
-                        Storage::disk('public')->delete($attachment['path']);
-                    }
-                }
-            }
-        }
-
-        $class->students()->detach();
-        $class->delete();
+        $archived = ClassRoom::onlyArchived()->findOrFail($class->id);
 
         return response()->json([
             'success' => true,
-            'message' => 'Class deleted successfully.',
+            'message' => 'Class moved to archive. Students and chat history were kept.',
+            'data' => new ClassResource($archived),
+        ]);
+    }
+
+    public function archivedClassList()
+    {
+        $classes = ClassRoom::onlyArchived()
+            ->where('instructor_id', Auth::id())
+            ->withCount('students')
+            ->latest('archived_at')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'classes' => ClassResource::collection($classes),
+            ],
+        ]);
+    }
+
+    public function restoreClass($classId)
+    {
+        $class = ClassRoom::onlyArchived()
+            ->where('id', $classId)
+            ->where('instructor_id', Auth::id())
+            ->firstOrFail();
+
+        $class->restoreFromArchive();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Class restored successfully.',
+            'data' => new ClassResource($class->refresh()),
         ]);
     }
 

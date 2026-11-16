@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Http\Resources\ClassRoomResource;
 use App\Http\Resources\UserResource;
+use App\Services\ClassChatService;
 
 class ClassController extends Controller
 {
@@ -24,9 +25,12 @@ class ClassController extends Controller
     public function index(): JsonResponse
     {
         $classes = Auth::user()->studentClasses()
-            ->with(['instructor' => function($query) {
-                $query->select('id', 'name', 'email', 'profile_image');
-            }])
+            ->with([
+                'instructor' => function($query) {
+                    $query->select('id', 'name', 'email', 'profile_image');
+                },
+                'chatGroup',
+            ])
             ->withCount('students')
             ->get()
             ->map(function($class) {
@@ -36,6 +40,11 @@ class ClassController extends Controller
                     'description' => $class->description,
                     'join_code' => $class->join_code,
                     'students_count' => $class->students_count,
+                    'chat_group_id' => $class->chatGroup?->id,
+                    'chat_group' => $class->chatGroup ? [
+                        'id' => $class->chatGroup->id,
+                        'name' => $class->chatGroup->name,
+                    ] : null,
                     'instructor' => [
                         'id' => $class->instructor->id,
                         'name' => $class->instructor->name,
@@ -126,10 +135,17 @@ class ClassController extends Controller
     public function join(Request $request): JsonResponse
     {
         $request->validate([
-            'join_code' => 'required|string|exists:class_rooms,join_code'
+            'join_code' => 'required|string',
         ]);
 
-        $class = ClassRoom::where('join_code', $request->join_code)->first();
+        $class = ClassRoom::where('join_code', strtoupper(trim($request->join_code)))->first();
+
+        if (!$class) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid join code or class is archived',
+            ], 404);
+        }
 
         // Check if already enrolled
         $alreadyEnrolled = $class->students()
@@ -145,6 +161,8 @@ class ClassController extends Controller
 
         // Enroll student
         $class->students()->attach(Auth::id());
+        ClassChatService::addStudent($class, Auth::user());
+        $class->load('chatGroup');
 
         return response()->json([
             'success' => true,
@@ -152,6 +170,11 @@ class ClassController extends Controller
             'data' => [
                 'class_id' => $class->id,
                 'class_name' => $class->name,
+                'chat_group_id' => $class->chatGroup?->id,
+                'chat_group' => $class->chatGroup ? [
+                    'id' => $class->chatGroup->id,
+                    'name' => $class->chatGroup->name,
+                ] : null,
             ]
         ]);
     }
@@ -165,12 +188,17 @@ class ClassController extends Controller
             'qr_code' => 'required|string'
         ]);
 
-        $class = ClassRoom::where('join_code', $request->qr_code)->first();
+        $raw = trim($request->qr_code);
+        if (preg_match('#/student/join/qr/([A-Za-z0-9]+)#i', $raw, $matches)) {
+            $raw = $matches[1];
+        }
+
+        $class = ClassRoom::where('join_code', strtoupper($raw))->first();
 
         if (!$class) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid QR code'
+                'message' => 'Invalid QR code or class is archived'
             ], 404);
         }
 
@@ -181,7 +209,10 @@ class ClassController extends Controller
 
         if (!$alreadyEnrolled) {
             $class->students()->attach(Auth::id());
+            ClassChatService::addStudent($class, Auth::user());
         }
+
+        $class->load('chatGroup');
 
         return response()->json([
             'success' => true,
@@ -191,7 +222,66 @@ class ClassController extends Controller
             'data' => [
                 'class_id' => $class->id,
                 'class_name' => $class->name,
+                'chat_group_id' => $class->chatGroup?->id,
+                'chat_group' => $class->chatGroup ? [
+                    'id' => $class->chatGroup->id,
+                    'name' => $class->chatGroup->name,
+                ] : null,
             ]
+        ]);
+    }
+
+    /**
+     * Get the class group chat for an enrolled student.
+     */
+    public function chatGroup($classId): JsonResponse
+    {
+        $student = Auth::user();
+
+        $class = ClassRoom::with('chatGroup')->find($classId);
+
+        if (!$class) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Class not found',
+            ], 404);
+        }
+
+        $isEnrolled = $class->students()
+            ->where('users.id', $student->id)
+            ->exists();
+
+        if (!$isEnrolled) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not enrolled in this class',
+            ], 403);
+        }
+
+        $group = $class->chatGroup;
+        if (!$group) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No chat group found for this class.',
+            ], 404);
+        }
+
+        if (!$group->isMember($student->id)) {
+            ClassChatService::addStudent($class, $student);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'class_id' => $class->id,
+                'class_name' => $class->name,
+                'chat_group' => [
+                    'id' => $group->id,
+                    'name' => $group->name,
+                    'description' => $group->description,
+                    'member_count' => $group->members()->count(),
+                ],
+            ],
         ]);
     }
 
@@ -274,6 +364,7 @@ class ClassController extends Controller
 
         // Remove from class
         $class->students()->detach($student->id);
+        ClassChatService::removeStudent($class, $student);
 
         return response()->json([
             'success' => true,

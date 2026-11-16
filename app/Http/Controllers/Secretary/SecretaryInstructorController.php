@@ -9,6 +9,7 @@ use App\Models\ActivitySubmission;
 use App\Models\Attendance;
 use App\Models\ClassRoom;
 use App\Models\User;
+use App\Services\ClassChatService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -159,6 +160,8 @@ class SecretaryInstructorController extends Controller
         } catch (\Throwable $e) {
             Log::warning('Class join QR was not generated: '.$e->getMessage());
         }
+
+        ClassChatService::ensureGroup($class);
 
         return redirect()
             ->route('secretary.instructors.show', $instructor)

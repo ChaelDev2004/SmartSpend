@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
@@ -21,7 +23,68 @@ class ClassRoom extends Model
         'image_path',
         'join_code',
         'qr_code_path',
+        'archived_at',
+        'archived_by',
     ];
+
+    protected $casts = [
+        'archived_at' => 'datetime',
+    ];
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope('not_archived', function (Builder $builder) {
+            $builder->whereNull($builder->getModel()->getTable() . '.archived_at');
+        });
+    }
+
+    public function scopeWithArchived(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope('not_archived');
+    }
+
+    public function scopeOnlyArchived(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope('not_archived')->whereNotNull('archived_at');
+    }
+
+    public function isArchived(): bool
+    {
+        return !is_null($this->archived_at);
+    }
+
+    public function archive(?User $actor = null): self
+    {
+        if ($this->isArchived()) {
+            return $this;
+        }
+
+        $this->forceFill([
+            'archived_at' => now(),
+            'archived_by' => ($actor ?: Auth::user())?->id,
+        ])->save();
+
+        return $this;
+    }
+
+    public function restoreFromArchive(): self
+    {
+        if (!$this->isArchived()) {
+            return $this;
+        }
+
+        $this->forceFill([
+            'archived_at' => null,
+            'archived_by' => null,
+        ])->save();
+
+        return $this;
+    }
+
+    public function archivedBy()
+    {
+        return $this->belongsTo(User::class, 'archived_by');
+    }
 
     public function instructor()
     {
@@ -75,6 +138,11 @@ class ClassRoom extends Model
     public function activities()
     {
         return $this->hasMany(Activity::class, 'class_id');
+    }
+
+    public function chatGroup()
+    {
+        return $this->hasOne(ChatGroup::class, 'class_room_id');
     }
 
     /**

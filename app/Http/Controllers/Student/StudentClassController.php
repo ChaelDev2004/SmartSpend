@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassRoom;
+use App\Services\ClassChatService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -20,6 +21,7 @@ class StudentClassController extends Controller
         // Prevent duplicate enrollment
       if (!$class->students()->wherePivot('student_id', Auth::id())->exists()) {
     $class->students()->attach(Auth::id());
+    ClassChatService::addStudent($class, Auth::user());
 }
 
         return redirect()->back()->with('success', 'Joined class successfully!');
@@ -103,6 +105,7 @@ public function joinViaQr(Request $request)
 
     if (!$class->students()->where('users.id', auth()->id())->exists()) {
         $class->students()->attach(auth()->id());
+        ClassChatService::addStudent($class, Auth::user());
     }
 
     return redirect()
@@ -139,6 +142,7 @@ public function joinFromQr($join_code)
 
     if (! $class->students()->where('users.id', $user->id)->exists()) {
         $class->students()->attach($user->id);
+        ClassChatService::addStudent($class, $user);
     }
 
     session()->forget('pending_class_join_code');

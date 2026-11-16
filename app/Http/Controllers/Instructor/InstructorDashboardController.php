@@ -13,6 +13,7 @@ use App\Models\Activity;
 use App\Models\ActivitySubmission;
 use App\Models\User;
 use App\Models\Notification;
+use App\Services\ClassChatService;
 use App\Services\StudentAlertService;
 use Illuminate\Support\Facades\Storage;
 class InstructorDashboardController extends Controller
@@ -171,6 +172,7 @@ public function createClass(Request $request)
     ]);
 
     $class->generateJoinQr();
+    ClassChatService::ensureGroup($class);
 
     return redirect()
         ->route('instructor.class.create.form')
@@ -244,6 +246,7 @@ public function updateClass(Request $request, ClassRoom $class)
     }
 
     $class->save();
+    ClassChatService::syncName($class);
 
     return back()->with('success', 'Class details updated successfully.');
 }
@@ -264,6 +267,7 @@ public function removeStudent(ClassRoom $class, User $student)
     abort_if($class->instructor_id !== Auth::id(), 403);
 
     $class->students()->detach($student->id);
+    ClassChatService::removeStudent($class, $student);
 
     return back()->with('success', 'Student removed successfully.');
 }
@@ -272,42 +276,42 @@ public function deleteClass(ClassRoom $class)
 {
     abort_if((int) $class->instructor_id !== (int) Auth::id(), 403);
 
-    $class->load(['activities.submissions']);
-
-    if ($class->qr_code_path && File::exists(public_path($class->qr_code_path))) {
-        File::delete(public_path($class->qr_code_path));
+    if ($class->isArchived()) {
+        return redirect()
+            ->route('instructor.class.list')
+            ->with('success', 'Class is already archived.');
     }
 
-    if ($class->image_path && Storage::disk('public')->exists($class->image_path)) {
-        Storage::disk('public')->delete($class->image_path);
-    }
-
-    foreach ($class->activities as $activity) {
-        foreach ($activity->attachments ?? [] as $attachment) {
-            if (!empty($attachment['path'])) {
-                Storage::disk('public')->delete($attachment['path']);
-            }
-        }
-
-        foreach ($activity->submissions as $submission) {
-            if (!empty($submission->file_path)) {
-                Storage::disk('public')->delete($submission->file_path);
-            }
-
-            foreach ($submission->attachments ?? [] as $attachment) {
-                if (!empty($attachment['path'])) {
-                    Storage::disk('public')->delete($attachment['path']);
-                }
-            }
-        }
-    }
-
-    $class->students()->detach();
-    $class->delete();
+    $class->archive(Auth::user());
 
     return redirect()
         ->route('instructor.class.list')
-        ->with('success', 'Class deleted successfully.');
+        ->with('success', 'Class moved to archive. Students and chat history were kept.');
+}
+
+public function archivedClassList()
+{
+    $classes = ClassRoom::onlyArchived()
+        ->where('instructor_id', auth()->id())
+        ->withCount(['students', 'activities'])
+        ->latest('archived_at')
+        ->get();
+
+    return view('instructor.class.archive', compact('classes'));
+}
+
+public function restoreClass($classId)
+{
+    $class = ClassRoom::onlyArchived()
+        ->where('id', $classId)
+        ->where('instructor_id', Auth::id())
+        ->firstOrFail();
+
+    $class->restoreFromArchive();
+
+    return redirect()
+        ->route('instructor.class.list')
+        ->with('success', 'Class restored successfully.');
 }
 
 public function classList()

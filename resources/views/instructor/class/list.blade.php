@@ -15,15 +15,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 .cl {
-    --ink: #0f172a;
-    --muted: #64748b;
-    --line: #e2e8f0;
-    --surface: #ffffff;
-    --accent: #0e7c6b;
-    --accent-2: #0b5f52;
-    --accent-soft: rgba(14,124,107,.12);
-    --ok: #059669;
-    --ok-soft: rgba(5,150,105,.1);
     font-family: 'Manrope', sans-serif;
     color: var(--ink);
     max-width: 1120px;
@@ -96,12 +87,12 @@
 .cl-btn-primary:hover { background: var(--accent-2); color: #fff; }
 
 .cl-btn-ghost {
-    background: #fff;
+    background: var(--surface);
     border-color: var(--line);
     color: var(--ink);
 }
 
-.cl-btn-ghost:hover { border-color: #cbd5e1; color: var(--ink); }
+.cl-btn-ghost:hover { border-color: var(--accent); color: var(--ink); }
 
 .cl-btn-danger {
     background: rgba(220, 38, 38, .08);
@@ -247,7 +238,7 @@ a.cl-kpi:hover {
     padding: 20px 20px 16px;
     background:
         radial-gradient(420px 160px at 0% 0%, rgba(14,124,107,.14), transparent 55%),
-        linear-gradient(180deg, #fff, #f8fafc);
+        linear-gradient(180deg, var(--surface), var(--surface-2));
     border-bottom: 1px solid var(--line);
 }
 
@@ -338,7 +329,7 @@ a.cl-kpi:hover {
     height: 38px;
     border-radius: 10px;
     border: 1.5px solid transparent;
-    background: #fff;
+    background: var(--surface);
     color: var(--accent);
     display: grid;
     place-items: center;
@@ -390,7 +381,7 @@ a.cl-kpi:hover {
 .cl-card-foot {
     padding: 12px 20px;
     border-top: 1px solid var(--line);
-    background: #f8fafc;
+    background: var(--surface-2);
     font-size: .78rem;
     color: var(--muted);
     font-weight: 600;
@@ -448,7 +439,7 @@ a.cl-kpi:hover {
 .cl-modal.is-open { display: flex; }
 
 .cl-modal-card {
-    background: #fff;
+    background: var(--surface);
     border-radius: 22px;
     width: min(420px, 100%);
     padding: 22px;
@@ -471,7 +462,7 @@ a.cl-kpi:hover {
 }
 
 .cl-modal-qr {
-    background: #f8fafc;
+    background: var(--surface-2);
     border: 1px dashed #cbd5e1;
     border-radius: 16px;
     padding: 18px;
@@ -484,7 +475,7 @@ a.cl-kpi:hover {
     width: min(240px, 100%);
     height: auto;
     border-radius: 12px;
-    background: #fff;
+    background: var(--surface);
 }
 
 .cl-modal-note {
@@ -514,9 +505,14 @@ a.cl-kpi:hover {
             <h1>My Classes</h1>
             <p>Share join codes or QR codes, track enrollment, and open each class roster.</p>
         </div>
-        <a href="{{ route('instructor.class.create.form') }}" class="cl-btn cl-btn-primary">
-            <i class="fas fa-plus"></i> Create class
-        </a>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="{{ route('instructor.class.archive') }}" class="cl-btn cl-btn-ghost">
+                <i class="fas fa-box-archive"></i> Archive
+            </a>
+            <a href="{{ route('instructor.class.create.form') }}" class="cl-btn cl-btn-primary">
+                <i class="fas fa-plus"></i> Create class
+            </a>
+        </div>
     </div>
 
     @if(session('success'))
@@ -637,11 +633,11 @@ a.cl-kpi:hover {
 
                             <form method="POST"
                                   action="{{ route('instructor.class.destroy', $class) }}"
-                                  onsubmit="return confirm('Delete this class? Students will be unenrolled and activities/submissions will be permanently removed.')">
+                                  onsubmit="return confirm('Move this class to archive? Students and chat history will be kept, and you can restore it later.')">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="cl-btn cl-btn-danger" title="Delete class">
-                                    <i class="fas fa-trash-alt"></i>
+                                <button type="submit" class="cl-btn cl-btn-danger" title="Archive class">
+                                    <i class="fas fa-box-archive"></i>
                                 </button>
                             </form>
                         </div>

@@ -15,16 +15,16 @@ class DailyAttendanceQrController extends Controller
         private DailyStationQrService $qrService,
         private InstructorAttendanceScanService $scanService,
     ) {
-        $this->middleware(['auth', 'role:sub_admin']);
+        $this->middleware(['auth', 'role:admin,sub_admin']);
     }
 
     public function show(): View
     {
         $code = $this->qrService->todayCode();
         $summary = $this->scanService->facultyGroupSummary();
-        $routePrefix = 'subadmin';
+        $routePrefix = $this->routePrefix();
 
-        return view('subadmin.attendance-qr', compact('code', 'summary', 'routePrefix'));
+        return view($routePrefix . '.attendance-qr', compact('code', 'summary', 'routePrefix'));
     }
 
     public function showGroup(string $group): View
@@ -32,9 +32,9 @@ class DailyAttendanceQrController extends Controller
         abort_unless(isset(InstructorAttendanceScanService::FACULTY_GROUPS[$group]), 404);
 
         $roster = $this->scanService->rosterForGroup($group);
-        $routePrefix = 'subadmin';
+        $routePrefix = $this->routePrefix();
 
-        return view('subadmin.attendance-qr-group', compact('roster', 'routePrefix', 'group'));
+        return view($routePrefix . '.attendance-qr-group', compact('roster', 'routePrefix', 'group'));
     }
 
     public function generate(): RedirectResponse
@@ -42,7 +42,7 @@ class DailyAttendanceQrController extends Controller
         $this->qrService->ensureToday(Auth::user(), false);
 
         return redirect()
-            ->route('subadmin.attendance-qr')
+            ->route($this->routePrefix() . '.attendance-qr')
             ->with('success', 'Today\'s attendance QR was generated.');
     }
 
@@ -51,7 +51,12 @@ class DailyAttendanceQrController extends Controller
         $this->qrService->ensureToday(Auth::user(), true);
 
         return redirect()
-            ->route('subadmin.attendance-qr')
+            ->route($this->routePrefix() . '.attendance-qr')
             ->with('success', 'Today\'s attendance QR was regenerated. The previous code no longer works.');
+    }
+
+    private function routePrefix(): string
+    {
+        return Auth::user()?->role === 'sub_admin' ? 'subadmin' : 'superadmin';
     }
 }
