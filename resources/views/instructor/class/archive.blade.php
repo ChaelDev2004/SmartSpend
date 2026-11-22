@@ -106,7 +106,48 @@
 .cl-meta {
     color: var(--muted);
     font-size: .85rem;
+    margin-bottom: 10px;
+}
+
+.cl-semester {
+    display: grid;
+    gap: 6px;
     margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--surface-2, #f8fafc);
+    border: 1px solid var(--line);
+}
+
+.cl-semester-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: baseline;
+    font-size: .82rem;
+}
+
+.cl-semester-row span {
+    color: var(--muted);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    font-size: .68rem;
+}
+
+.cl-semester-row strong {
+    color: var(--ink);
+    font-weight: 800;
+    text-align: right;
+}
+
+.cl-semester-range {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line);
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--accent);
 }
 
 .cl-empty {
@@ -137,12 +178,33 @@
     @if($classes->isNotEmpty())
         <div class="cl-grid">
             @foreach($classes as $class)
+                @php
+                    $semesterStart = $class->created_at;
+                    $semesterEnd = $class->archived_at;
+                @endphp
                 <article class="cl-card">
                     <h3>{{ $class->name }}</h3>
                     <div class="cl-meta">
-                        Archived {{ $class->archived_at?->diffForHumans() }}
-                        · {{ $class->students_count }} students
+                        {{ $class->students_count }} students
                         · {{ $class->activities_count }} activities
+                        @if($semesterEnd)
+                            · Archived {{ $semesterEnd->diffForHumans() }}
+                        @endif
+                    </div>
+                    <div class="cl-semester">
+                        <div class="cl-semester-row">
+                            <span>Semester start</span>
+                            <strong>{{ $semesterStart?->format('M j, Y') ?? '—' }}</strong>
+                        </div>
+                        <div class="cl-semester-row">
+                            <span>Semester end</span>
+                            <strong>{{ $semesterEnd?->format('M j, Y') ?? '—' }}</strong>
+                        </div>
+                        @if($semesterStart && $semesterEnd)
+                            <div class="cl-semester-range">
+                                {{ $semesterStart->format('M j, Y') }} → {{ $semesterEnd->format('M j, Y') }}
+                            </div>
+                        @endif
                     </div>
                     <form method="POST" action="{{ route('instructor.class.restore', $class->id) }}">
                         @csrf

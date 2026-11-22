@@ -246,64 +246,49 @@
 </div>
 
 {{-- ── Stat Cards ── --}}
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 gap-block">
+@php
+    $firstClass = $classes->first();
+    $activitiesCount = collect($activitiesPerClass ?? [])->sum();
+@endphp
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 gap-block">
 
-    <a href="{{ route('instructor.class.list') }}" class="stat-card teal fade-up d1" title="View all classes">
+    <a href="{{ route('instructor.modules.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="stat-card teal fade-up d1" title="View modules">
         <div class="flex items-start justify-between">
             <div class="flex-1">
-                <div class="stat-label">My Classes</div>
-                <div class="stat-value">{{ $myClassesCount }}</div>
-                <div class="stat-sub">Active this term</div>
-                <span class="stat-trend up"><i class="ri-arrow-up-line"></i> Active</span>
+                <div class="stat-label">Modules</div>
+                <div class="stat-value">{{ $modulesCount ?? 0 }}</div>
+                <div class="stat-sub">{{ $modulesViewCount ?? 0 }} {{ \Illuminate\Support\Str::plural('view', $modulesViewCount ?? 0) }} total</div>
+                <span class="stat-trend up"><i class="ri-eye-line"></i> Open</span>
             </div>
-            <div class="stat-icon teal"><i class="ri-book-open-line"></i></div>
+            <div class="stat-icon teal"><i class="ri-folder-line"></i></div>
         </div>
     </a>
 
-    <div class="stat-card emerald fade-up d2">
+    <a href="{{ route('instructor.activities.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="stat-card emerald fade-up d2" title="View activities">
         <div class="flex items-start justify-between">
             <div class="flex-1">
-                <div class="stat-label">Students</div>
-                <div class="stat-value">{{ $studentsCount }}</div>
-                <div class="stat-sub">Across all classes</div>
-                <span class="stat-trend up"><i class="ri-user-line"></i> Enrolled</span>
+                <div class="stat-label">Activities</div>
+                <div class="stat-value">{{ $activitiesCount }}</div>
+                <div class="stat-sub">View activities</div>
+                <span class="stat-trend up"><i class="ri-arrow-right-line"></i> Open</span>
             </div>
-            <div class="stat-icon emerald"><i class="ri-group-line"></i></div>
+            <div class="stat-icon emerald"><i class="ri-clipboard-line"></i></div>
         </div>
-    </div>
+    </a>
 
-    <div class="stat-card rose fade-up d3">
+    <a href="{{ route('instructor.grades.index') }}" class="stat-card rose fade-up d3" title="View grades">
         <div class="flex items-start justify-between">
             <div class="flex-1">
-                <div class="stat-label">Pending</div>
+                <div class="stat-label">Grades</div>
                 <div class="stat-value">{{ $pendingTasks }}</div>
-                <div class="stat-sub">Awaiting review</div>
+                <div class="stat-sub">{{ $pendingTasks > 0 ? 'Awaiting review' : 'View grades' }}</div>
                 <span class="stat-trend {{ $pendingTasks > 0 ? 'warn' : 'up' }}">
-                    <i class="ri-{{ $pendingTasks > 0 ? 'time' : 'check' }}-line"></i>
-                    {{ $pendingTasks > 0 ? 'Needs attention' : 'All clear' }}
+                    <i class="ri-arrow-right-line"></i> Open
                 </span>
             </div>
-            <div class="stat-icon rose"><i class="ri-clipboard-line"></i></div>
+            <div class="stat-icon rose"><i class="ri-medal-line"></i></div>
         </div>
-    </div>
-
-    <div class="stat-card amber fade-up d4">
-        <div class="flex items-start justify-between">
-            <div class="flex-1">
-                <div class="stat-label">Not submitted</div>
-                <div class="stat-value">{{ $missingStudentCount }}</div>
-                <div class="stat-sub">
-                    {{ $missingSubmissionCount }} missing
-                    {{ $missingSubmissionCount === 1 ? 'submission' : 'submissions' }}
-                </div>
-                <span class="stat-trend {{ $missingStudentCount > 0 ? 'danger' : 'up' }}">
-                    <i class="ri-{{ $missingStudentCount > 0 ? 'error-warning' : 'check' }}-line"></i>
-                    {{ $missingStudentCount > 0 ? 'Needs a reminder' : 'All submitted' }}
-                </span>
-            </div>
-            <div class="stat-icon amber"><i class="ri-user-unfollow-line"></i></div>
-        </div>
-    </div>
+    </a>
 
 </div>
 

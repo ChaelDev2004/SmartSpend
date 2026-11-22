@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassRoom;
+use App\Models\ClassModule;
 use App\Models\Activity;
 use App\Models\ActivitySubmission;
 use Illuminate\Support\Facades\Auth;
@@ -46,8 +47,10 @@ class StudentDashboardController extends Controller
         // Prepare chart data
         $chartData = $this->prepareChartData($classes, $activities);
 
+        $classIds = $classes->pluck('id');
+
         // Get recent activities
-        $recentActivities = Activity::whereIn('class_id', $classes->pluck('id'))
+        $recentActivities = Activity::whereIn('class_id', $classIds)
             ->with(['classRoom', 'submissions' => function($query) use ($studentId) {
                 $query->where('user_id', $studentId);
             }])
@@ -55,7 +58,25 @@ class StudentDashboardController extends Controller
             ->limit(5)
             ->get();
 
-        return view('student.dashboard', compact('student', 'stats', 'chartData', 'recentActivities'));
+        $recentModules = ClassModule::whereIn('class_id', $classIds)
+            ->with('classRoom')
+            ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
+            ->latest()
+            ->limit(5)
+            ->get();
+
+        $stats['total_modules'] = ClassModule::whereIn('class_id', $classIds)->count();
+        $stats['unviewed_modules'] = ClassModule::whereIn('class_id', $classIds)
+            ->whereDoesntHave('views', fn ($q) => $q->where('user_id', $studentId))
+            ->count();
+
+        return view('student.dashboard', compact(
+            'student',
+            'stats',
+            'chartData',
+            'recentActivities',
+            'recentModules'
+        ));
     }
 
     private function prepareChartData($classes, $activities)

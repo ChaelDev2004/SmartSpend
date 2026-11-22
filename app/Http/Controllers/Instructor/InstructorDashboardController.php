@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\File;
 use App\Models\ClassRoom;
+use App\Models\ClassModule;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Models\Activity;
@@ -33,10 +34,12 @@ class InstructorDashboardController extends Controller
                                ->withCount('students')
                                ->get();
         $myClassesCount  = $classes->count();
-        $studentsCount   = $classes->sum('students_count');
+        $classIds = $classes->pluck('id');
+        $modulesCount = ClassModule::whereIn('class_id', $classIds)->count();
+        $modulesViewCount = (int) ClassModule::whereIn('class_id', $classIds)->sum('view_count');
 
         // Pending = submissions with status 'submitted' (not yet graded)
-        $activityIds  = Activity::whereIn('class_id', $classes->pluck('id'))->pluck('id');
+        $activityIds  = Activity::whereIn('class_id', $classIds)->pluck('id');
         $pendingTasks = ActivitySubmission::whereIn('activity_id', $activityIds)
                             ->where('status', 'submitted')
                             ->count();
@@ -101,7 +104,8 @@ class InstructorDashboardController extends Controller
         return view('instructor.dashboard', compact(
             'classes',
             'myClassesCount',
-            'studentsCount',
+            'modulesCount',
+            'modulesViewCount',
             'pendingTasks',
             'submissionStats',
             'activitiesPerClass',
@@ -172,13 +176,18 @@ public function createClass(Request $request)
     ]);
 
     $class->generateJoinQr();
-    ClassChatService::ensureGroup($class);
+    $chatGroup = ClassChatService::ensureGroup($class);
 
     return redirect()
         ->route('instructor.class.create.form')
         ->with([
-            'success' => 'Class created! Share the QR code or join code with your students.',
+            'success' => 'Class created! A new group chat was also created for this class.',
             'class_created_id' => $class->id,
+            'class_chat_group_id' => $chatGroup->id,
+            'class_chat_url' => route('instructor.chat', [
+                'type' => 'group',
+                'id' => $chatGroup->id,
+            ]),
         ]);
 }
 
@@ -190,6 +199,7 @@ public function showCreateClassForm()
     if (session('class_created_id')) {
         $createdClass = ClassRoom::where('id', session('class_created_id'))
             ->where('instructor_id', Auth::id())
+            ->with('chatGroup')
             ->first();
     }
 
@@ -204,7 +214,7 @@ public function students($classId)
             // Include pivot timestamps so we can use created_at
             $query->withPivot('created_at')->orderBy('users.name');
         }])
-        ->withCount('students')
+        ->withCount(['students', 'activities', 'modules'])
         ->firstOrFail();
 
     return view('instructor.class.students', compact('class'));
@@ -317,7 +327,7 @@ public function restoreClass($classId)
 public function classList()
 {
     $classes = ClassRoom::where('instructor_id', auth()->id())
-        ->withCount(['students', 'activities'])
+        ->withCount(['students', 'activities', 'modules'])
         ->latest()
         ->get();
 

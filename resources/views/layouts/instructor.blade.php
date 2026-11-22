@@ -967,16 +967,22 @@
                 My Classes
             </a>
 
-            <a href="{{ route('instructor.grades.index') }}"
-               class="sb-item {{ request()->routeIs('instructor.grades.*') ? 'active' : '' }}">
-                <span class="sb-item-icon"><i class="ri-medal-line"></i></span>
-                Grades
+            <a href="{{ route('instructor.modules.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}"
+               class="sb-item {{ request()->routeIs('instructor.modules.*') ? 'active' : '' }}">
+                <span class="sb-item-icon"><i class="ri-folder-line"></i></span>
+                Modules
             </a>
 
             <a href="{{ route('instructor.activities.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}"
                class="sb-item {{ request()->is('instructor/activities*') || request()->is('instructor/class/*/activities') ? 'active' : '' }}">
-                <span class="sb-item-icon"><i class="ri-folder-line"></i></span>
-                Modules
+                <span class="sb-item-icon"><i class="ri-clipboard-line"></i></span>
+                Activities
+            </a>
+
+            <a href="{{ route('instructor.grades.index') }}"
+               class="sb-item {{ request()->routeIs('instructor.grades.*') ? 'active' : '' }}">
+                <span class="sb-item-icon"><i class="ri-medal-line"></i></span>
+                Grades
             </a>
 
             <div class="sb-section-label" style="margin-top:8px;">Tools</div>
@@ -1273,6 +1279,22 @@
                                 <div>
                                     My Classes
                                     <div class="dd-label-sub">Manage your classes</div>
+                                </div>
+                            </a>
+
+                            <a href="{{ route('instructor.modules.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="dd-item" role="menuitem">
+                                <span class="dd-icon blue"><i class="ri-folder-line"></i></span>
+                                <div>
+                                    Modules
+                                    <div class="dd-label-sub">Learning materials</div>
+                                </div>
+                            </a>
+
+                            <a href="{{ route('instructor.activities.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="dd-item" role="menuitem">
+                                <span class="dd-icon emerald"><i class="ri-clipboard-line"></i></span>
+                                <div>
+                                    Activities
+                                    <div class="dd-label-sub">Assignments & submissions</div>
                                 </div>
                             </a>
 

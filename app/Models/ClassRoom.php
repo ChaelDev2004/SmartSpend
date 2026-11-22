@@ -140,6 +140,11 @@ class ClassRoom extends Model
         return $this->hasMany(Activity::class, 'class_id');
     }
 
+    public function modules()
+    {
+        return $this->hasMany(ClassModule::class, 'class_id');
+    }
+
     public function chatGroup()
     {
         return $this->hasOne(ChatGroup::class, 'class_room_id');

@@ -1146,6 +1146,14 @@
                 My Classes
             </a>
 
+            <a href="{{ route('student.modules.index') }}"
+               class="menu-item {{ request()->routeIs('student.modules.*') ? 'active' : '' }}">
+                <svg class="menu-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                </svg>
+                Modules
+            </a>
+
             <a href="{{ route('student.activities.index') }}"
                class="menu-item {{ request()->routeIs('student.activities.*') ? 'active' : '' }}">
                 <svg class="menu-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

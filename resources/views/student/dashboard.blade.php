@@ -294,9 +294,12 @@
         <div class="sd-welcome">
             <div class="sd-kicker">Student portal</div>
             <h1>Welcome back, {{ Auth::user()->name }}</h1>
-            <p>Track classes, activities, grades, and join new rooms from one place.</p>
+            <p>Track classes, modules, activities, grades, and join new rooms from one place.</p>
             <div class="sd-hero-actions">
-                <a class="sd-btn sd-btn-primary" href="{{ route('student.activities.index') }}">
+                <a class="sd-btn sd-btn-primary" href="{{ route('student.modules.index') }}">
+                    <i class="fas fa-folder-open"></i> View modules
+                </a>
+                <a class="sd-btn sd-btn-ghost" href="{{ route('student.activities.index') }}">
                     <i class="fas fa-clipboard-list"></i> View activities
                 </a>
                 <a class="sd-btn sd-btn-ghost" href="{{ route('student.scan-qr') }}">
@@ -309,6 +312,10 @@
             <a class="sd-qlink" href="{{ route('student.class.list') }}">
                 <span class="sd-qicon"><i class="fas fa-chalkboard"></i></span>
                 <span>My classes</span>
+            </a>
+            <a class="sd-qlink" href="{{ route('student.modules.index') }}">
+                <span class="sd-qicon"><i class="fas fa-folder-open"></i></span>
+                <span>Modules</span>
             </a>
             <a class="sd-qlink" href="{{ route('student.grades.index') }}">
                 <span class="sd-qicon"><i class="fas fa-chart-line"></i></span>
@@ -334,24 +341,24 @@
             </div>
         </div>
         <div class="sd-stat">
-            <div class="sd-stat-ico green"><i class="fas fa-tasks"></i></div>
+            <div class="sd-stat-ico green"><i class="fas fa-folder-open"></i></div>
+            <div>
+                <label>Modules</label>
+                <strong>{{ $stats['total_modules'] ?? 0 }}</strong>
+            </div>
+        </div>
+        <div class="sd-stat">
+            <div class="sd-stat-ico amber"><i class="fas fa-tasks"></i></div>
             <div>
                 <label>Activities</label>
                 <strong>{{ $stats['total_activities'] ?? 0 }}</strong>
             </div>
         </div>
         <div class="sd-stat">
-            <div class="sd-stat-ico amber"><i class="fas fa-check-circle"></i></div>
+            <div class="sd-stat-ico violet"><i class="fas fa-eye"></i></div>
             <div>
-                <label>Submitted</label>
-                <strong>{{ $stats['submitted_activities'] ?? 0 }}</strong>
-            </div>
-        </div>
-        <div class="sd-stat">
-            <div class="sd-stat-ico violet"><i class="fas fa-hourglass-half"></i></div>
-            <div>
-                <label>Pending</label>
-                <strong>{{ $stats['pending_activities'] ?? 0 }}</strong>
+                <label>Unviewed modules</label>
+                <strong>{{ $stats['unviewed_modules'] ?? 0 }}</strong>
             </div>
         </div>
     </div>
@@ -373,6 +380,48 @@
             <h3>Performance by class</h3>
             <div class="sd-chart"><canvas id="performanceChart"></canvas></div>
         </div>
+    </div>
+
+    <div class="sd-section">
+        <div class="sd-section-head">
+            <h3>Recent modules</h3>
+            <a class="sd-link" href="{{ route('student.modules.index') }}">View all →</a>
+        </div>
+
+        @if(isset($recentModules) && $recentModules->count())
+            <table class="sd-table">
+                <thead>
+                    <tr>
+                        <th>Module</th>
+                        <th>Class</th>
+                        <th>Posted</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($recentModules as $module)
+                        <tr>
+                            <td data-label="Module">
+                                <a class="sd-link" href="{{ route('student.modules.show', ['class' => $module->class_id, 'module' => $module->id]) }}">
+                                    {{ \Illuminate\Support\Str::limit($module->title, 42) }}
+                                </a>
+                            </td>
+                            <td data-label="Class">{{ $module->classRoom->name ?? 'N/A' }}</td>
+                            <td data-label="Posted">{{ $module->created_at?->diffForHumans() ?? '—' }}</td>
+                            <td data-label="Status">
+                                @if($module->viewed_by_me)
+                                    <span class="sd-badge submitted">Viewed</span>
+                                @else
+                                    <span class="sd-badge not_started">New</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @else
+            <div class="sd-empty">No modules yet. When your instructor posts learning materials, they appear here.</div>
+        @endif
     </div>
 
     <div class="sd-section">

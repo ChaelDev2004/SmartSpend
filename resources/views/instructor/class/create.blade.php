@@ -283,10 +283,6 @@
             </div>
 
             <div class="cc-form">
-                @if(session('success'))
-                    <div class="cc-alert cc-alert-ok">{{ session('success') }}</div>
-                @endif
-
                 @if ($errors->any())
                     <div class="cc-alert cc-alert-err">
                         <ul style="margin:0; padding-left:18px;">
@@ -372,6 +368,11 @@
                             <i class="fas fa-download"></i> Download QR
                         </a>
                     @endif
+                    @if($createdClass->chatGroup)
+                        <a href="{{ route('instructor.chat', ['type' => 'group', 'id' => $createdClass->chatGroup->id]) }}" class="cc-btn cc-btn-ghost">
+                            <i class="fas fa-comments"></i> Open group chat
+                        </a>
+                    @endif
                     <a href="{{ route('instructor.class.students', $createdClass->id) }}" class="cc-btn cc-btn-ghost">
                         View students
                     </a>
@@ -389,7 +390,43 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
+@php
+    $toastChatUrl = session('class_chat_url');
+    if (!$toastChatUrl && $createdClass?->chatGroup) {
+        $toastChatUrl = route('instructor.chat', [
+            'type' => 'group',
+            'id' => $createdClass->chatGroup->id,
+        ]);
+    }
+@endphp
+
+@if(session('success'))
+document.addEventListener('DOMContentLoaded', () => {
+    const chatUrl = @json($toastChatUrl);
+    Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Class created',
+        html: chatUrl
+            ? 'New group chat created. <strong>Click to open chat</strong>'
+            : @json(session('success')),
+        showConfirmButton: false,
+        timer: chatUrl ? 9000 : 3200,
+        timerProgressBar: true,
+        didOpen: (toast) => {
+            if (!chatUrl) return;
+            toast.style.cursor = 'pointer';
+            toast.addEventListener('click', () => {
+                window.location.href = chatUrl;
+            });
+        }
+    });
+});
+@endif
+
 function copyJoinCode() {
     const value = document.getElementById('joinCodeValue')?.textContent?.trim();
     if (!value) return;

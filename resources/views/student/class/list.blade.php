@@ -124,25 +124,30 @@
                                 <strong class="cl-code">{{ $class->join_code }}</strong>
                             </div>
                             <div>
+                                <span>Modules</span>
+                                <strong>{{ $class->modules_count ?? 0 }}</strong>
+                            </div>
+                            <div>
+                                <span>Activities</span>
+                                <strong>{{ $class->activities_count ?? 0 }}</strong>
+                            </div>
+                            <div>
                                 <span>Students</span>
                                 <strong>{{ $class->students_count ?? $class->students->count() }}</strong>
-                            </div>
-                            <div>
-                                <span>Subject</span>
-                                <strong>{{ $class->subject ?? 'General' }}</strong>
-                            </div>
-                            <div>
-                                <span>Schedule</span>
-                                <strong>{{ $class->schedule ?? 'Flexible' }}</strong>
                             </div>
                         </div>
                         <div class="cl-foot">
                             <div class="cl-date">
                                 Joined {{ optional($class->pivot)->created_at?->format('M d, Y') ?? 'Recently' }}
                             </div>
-                            <a class="cl-btn" href="{{ route('student.class.classmates', $class->id) }}">
-                                <i class="fas fa-users"></i> Classmates
-                            </a>
+                            <div style="display:flex;gap:.45rem;flex-wrap:wrap;justify-content:flex-end;">
+                                <a class="cl-btn" href="{{ route('student.modules.index', ['class_room_id' => $class->id]) }}">
+                                    <i class="fas fa-folder-open"></i> Modules
+                                </a>
+                                <a class="cl-btn" href="{{ route('student.activities.index', ['class_room_id' => $class->id]) }}">
+                                    <i class="fas fa-clipboard-list"></i> Activities
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </article>

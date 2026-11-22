@@ -8,7 +8,6 @@
     $totalClasses = $classes->count();
     $totalStudents = $classes->sum('students_count');
     $totalActivities = $classes->sum('activities_count');
-    $avgSize = $totalClasses > 0 ? (int) round($totalStudents / $totalClasses) : 0;
 @endphp
 
 <style>
@@ -122,7 +121,7 @@
 
 .cl-kpis {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 14px;
     margin-bottom: 22px;
 }
@@ -166,11 +165,10 @@ a.cl-kpi:hover {
 
 .cl-kpi:nth-child(2)::after { background: var(--ok); }
 .cl-kpi:nth-child(3)::after { background: #0ea5e9; }
-.cl-kpi:nth-child(4)::after { background: #8b5cf6; }
 
 .cl-stats {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 10px;
 }
 
@@ -225,14 +223,37 @@ a.cl-kpi:hover {
     box-shadow: 0 10px 30px rgba(15,23,42,.05);
     display: flex;
     flex-direction: column;
-    transition: transform .18s ease, box-shadow .18s ease;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
     animation: clRise .45s ease both;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
 }
 
 .cl-card:hover {
     transform: translateY(-3px);
     box-shadow: 0 16px 34px rgba(15,23,42,.08);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+    color: inherit;
 }
+
+.cl-card:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    outline-offset: 2px;
+}
+
+.cl-open-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: .75rem;
+    font-weight: 800;
+    color: var(--accent);
+    opacity: .85;
+}
+
+.cl-card:hover .cl-open-hint { opacity: 1; }
 
 .cl-card-top {
     padding: 20px 20px 16px;
@@ -521,34 +542,27 @@ a.cl-kpi:hover {
 
     @if($totalClasses)
         <div class="cl-kpis">
-            <a href="{{ route('instructor.dashboard') }}" class="cl-kpi" title="Go to instructor dashboard">
-                <div class="cl-kpi-icon"><i class="fas fa-chalkboard"></i></div>
+            <a href="{{ route('instructor.modules.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="cl-kpi" title="View modules">
+                <div class="cl-kpi-icon"><i class="fas fa-folder-open"></i></div>
                 <div>
                     <div class="cl-kpi-val">{{ $totalClasses }}</div>
-                    <div class="cl-kpi-lbl">Total classes</div>
+                    <div class="cl-kpi-lbl">Modules</div>
                 </div>
             </a>
-            <div class="cl-kpi">
-                <div class="cl-kpi-icon"><i class="fas fa-user-graduate"></i></div>
-                <div>
-                    <div class="cl-kpi-val">{{ $totalStudents }}</div>
-                    <div class="cl-kpi-lbl">Total students</div>
-                </div>
-            </div>
-            <div class="cl-kpi">
-                <div class="cl-kpi-icon"><i class="fas fa-chart-simple"></i></div>
-                <div>
-                    <div class="cl-kpi-val">{{ $avgSize }}</div>
-                    <div class="cl-kpi-lbl">Avg. class size</div>
-                </div>
-            </div>
-            <div class="cl-kpi">
+            <a href="{{ route('instructor.activities.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="cl-kpi" title="View activities">
                 <div class="cl-kpi-icon"><i class="fas fa-tasks"></i></div>
                 <div>
                     <div class="cl-kpi-val">{{ $totalActivities }}</div>
-                    <div class="cl-kpi-lbl">Activities posted</div>
+                    <div class="cl-kpi-lbl">Activities</div>
                 </div>
-            </div>
+            </a>
+            <a href="{{ route('instructor.grades.index') }}" class="cl-kpi" title="View grades">
+                <div class="cl-kpi-icon"><i class="fas fa-medal"></i></div>
+                <div>
+                    <div class="cl-kpi-val">{{ $totalStudents }}</div>
+                    <div class="cl-kpi-lbl">Grades</div>
+                </div>
+            </a>
         </div>
 
         <div class="cl-grid">
@@ -560,7 +574,14 @@ a.cl-kpi:hover {
                         : '';
                     $cover = $class->imageUrl();
                 @endphp
-                <article class="cl-card" style="animation-delay: {{ min($index * 0.04, 0.28) }}s">
+                <article class="cl-card"
+                         style="animation-delay: {{ min($index * 0.04, 0.28) }}s"
+                         role="link"
+                         tabindex="0"
+                         data-href="{{ route('instructor.class.students', $class->id) }}"
+                         aria-label="Open {{ $class->name }} details"
+                         onclick="if (!event.target.closest('[data-stop]')) window.location.href = this.dataset.href;"
+                         onkeydown="if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('[data-stop]')) { event.preventDefault(); window.location.href = this.dataset.href; }">
                     <div class="cl-card-top" @if($cover) style="background:none; padding:0; min-height:120px; position:relative;" @endif>
                         @if($cover)
                             <img src="{{ $cover }}" alt="{{ $class->name }}" style="width:100%; height:120px; object-fit:cover; display:block;">
@@ -580,11 +601,12 @@ a.cl-kpi:hover {
                                     {{ collect([$class->subject, $class->schedule])->filter()->implode(' · ') }}
                                 </p>
                             @endif
+                            <div class="cl-open-hint"><i class="fas fa-arrow-right"></i> Open class details</div>
                         @endif
                     </div>
 
                     <div class="cl-card-body">
-                        <div class="cl-code">
+                        <div class="cl-code" data-stop>
                             <div>
                                 <div class="cl-code-lbl">Join code</div>
                                 <div class="cl-code-val">{{ $class->join_code }}</div>
@@ -592,6 +614,7 @@ a.cl-kpi:hover {
                             <button type="button"
                                     class="cl-icon-btn"
                                     title="Copy join code"
+                                    data-stop
                                     onclick="copyJoinCode('{{ $class->join_code }}', this)">
                                 <i class="fas fa-copy"></i>
                             </button>
@@ -602,50 +625,46 @@ a.cl-kpi:hover {
                                 <div class="cl-stat-icon"><i class="fas fa-users"></i></div>
                                 <div>
                                     <strong>{{ $class->students_count }}</strong>
-                                    <span>Enrolled students</span>
+                                    <span>Students</span>
+                                </div>
+                            </div>
+                            <div class="cl-stat">
+                                <div class="cl-stat-icon"><i class="fas fa-folder-open"></i></div>
+                                <div>
+                                    <strong>{{ $class->modules_count ?? 0 }}</strong>
+                                    <span>Modules</span>
                                 </div>
                             </div>
                             <div class="cl-stat">
                                 <div class="cl-stat-icon"><i class="fas fa-tasks"></i></div>
                                 <div>
                                     <strong>{{ $class->activities_count ?? 0 }}</strong>
-                                    <span>{{ \Illuminate\Support\Str::plural('Activity', $class->activities_count ?? 0) }} posted</span>
+                                    <span>Activities</span>
                                 </div>
                             </div>
                         </div>
 
                         <div class="cl-actions">
-                            <a href="{{ route('instructor.class.students', $class->id) }}" class="cl-btn cl-btn-primary">
-                                <i class="fas fa-eye"></i> View students
-                            </a>
-                            <a href="{{ route('instructor.class.activities.index', $class) }}" class="cl-btn cl-btn-ghost">
-                                <i class="fas fa-clipboard-list"></i> Activities
-                            </a>
+                            <span class="cl-btn cl-btn-primary">
+                                <i class="fas fa-eye"></i> View & manage
+                            </span>
 
                             @if($hasQr)
                                 <button type="button"
                                         class="cl-btn cl-btn-ghost cl-btn-qr"
                                         title="Show QR code"
+                                        data-stop
                                         onclick="showQRModal('{{ $qrUrl }}', '{{ addslashes($class->name) }}', '{{ $class->join_code }}')">
                                     <i class="fas fa-qrcode"></i>
                                 </button>
                             @endif
-
-                            <form method="POST"
-                                  action="{{ route('instructor.class.destroy', $class) }}"
-                                  onsubmit="return confirm('Move this class to archive? Students and chat history will be kept, and you can restore it later.')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="cl-btn cl-btn-danger" title="Archive class">
-                                    <i class="fas fa-box-archive"></i>
-                                </button>
-                            </form>
                         </div>
                     </div>
 
                     <div class="cl-card-foot">
                         <i class="far fa-clock"></i>
-                        Created {{ $class->created_at->diffForHumans() }}
+                        Started {{ $class->created_at->format('M j, Y') }}
+                        · {{ $class->created_at->diffForHumans() }}
                     </div>
                 </article>
             @endforeach

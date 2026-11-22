@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassRoom;
+use App\Models\ClassModule;
 use App\Models\Activity;
 use App\Models\ActivitySubmission;
 use Illuminate\Http\JsonResponse;
@@ -38,9 +39,16 @@ class DashboardController extends Controller
             }])
             ->get();
 
+        $classIds = $classes->pluck('id');
+        $modulesQuery = ClassModule::whereIn('class_id', $classIds);
+
         // Calculate statistics
         $stats = [
             'total_classes' => $classes->count(),
+            'total_modules' => (clone $modulesQuery)->count(),
+            'unviewed_modules' => (clone $modulesQuery)
+                ->whereDoesntHave('views', fn ($q) => $q->where('user_id', $studentId))
+                ->count(),
             'total_activities' => $activities->count(),
             'submitted_activities' => $activities->filter(function($activity) {
                 return $activity->submissions->where('status', 'submitted')->isNotEmpty();
@@ -64,7 +72,7 @@ class DashboardController extends Controller
         $chartData = $this->prepareChartData($classes, $activities);
 
         // Get recent activities
-        $recentActivities = Activity::whereIn('class_id', $classes->pluck('id'))
+        $recentActivities = Activity::whereIn('class_id', $classIds)
             ->with(['classRoom', 'submissions' => function($query) use ($studentId) {
                 $query->where('user_id', $studentId);
             }])
@@ -72,8 +80,23 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        $recentModules = ClassModule::whereIn('class_id', $classIds)
+            ->with('classRoom:id,name')
+            ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
+            ->latest()
+            ->limit(5)
+            ->get()
+            ->map(fn (ClassModule $module) => [
+                'id' => $module->id,
+                'class_id' => $module->class_id,
+                'class_name' => $module->classRoom->name ?? null,
+                'title' => $module->title,
+                'viewed_by_me' => (bool) $module->viewed_by_me,
+                'created_at' => optional($module->created_at)?->toIso8601String(),
+            ]);
+
         // Get upcoming deadlines (next 7 days)
-        $upcomingDeadlines = Activity::whereIn('class_id', $classes->pluck('id'))
+        $upcomingDeadlines = Activity::whereIn('class_id', $classIds)
             ->whereDoesntHave('submissions', function($query) use ($studentId) {
                 $query->where('user_id', $studentId)
                       ->whereIn('status', ['submitted', 'graded']);
@@ -96,6 +119,7 @@ class DashboardController extends Controller
                 ],
                 'statistics' => $stats,
                 'chart_data' => $chartData,
+                'recent_modules' => $recentModules,
                 'recent_activities' => ActivityResource::collection($recentActivities),
                 'upcoming_deadlines' => ActivityResource::collection($upcomingDeadlines),
                 'classes' => ClassRoomResource::collection($classes),

@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Log;
 class StudentAlertService
 {
     /** Notification types that are forced into a pop-up alert. */
-    public const ALERT_TYPES = ['new_activity', 'deadline_reminder', 'missing_submission'];
+    public const ALERT_TYPES = ['new_activity', 'new_module', 'deadline_reminder', 'missing_submission'];
 
     private const SESSION_KEY = 'student.alerts.shown';
     private const REMINDER_WINDOW_HOURS = 24;

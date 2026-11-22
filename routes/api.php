@@ -7,10 +7,12 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Instructor\InstructorDashboardController;
 use App\Http\Controllers\Api\Instructor\InstructorGuestModeController;
 use App\Http\Controllers\Api\Instructor\ActivityController;
+use App\Http\Controllers\Api\Instructor\ModuleController as InstructorModuleApiController;
 use App\Http\Controllers\Api\Instructor\ProfileController;
 use App\Http\Controllers\Api\Student\DashboardController;
 use App\Http\Controllers\Api\Student\ClassController;
 use App\Http\Controllers\Api\Student\StudentActivityController;
+use App\Http\Controllers\Api\Student\ModuleController as StudentModuleApiController;
 use App\Http\Controllers\Api\Student\StudentNotificationController;
 use App\Http\Controllers\Api\Instructor\AttendanceController;
 use App\Http\Controllers\Api\WorkingApiController;
@@ -117,6 +119,14 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
 
 
+// ─── Class-scoped modules ─────────────────────────────────────────────────────
+Route::get('classes/{classId}/modules', [InstructorModuleApiController::class, 'index'])->name('modules.index');
+Route::post('classes/{classId}/modules', [InstructorModuleApiController::class, 'store'])->name('modules.store');
+Route::get('modules/{id}', [InstructorModuleApiController::class, 'show'])->name('modules.show');
+Route::put('modules/{id}', [InstructorModuleApiController::class, 'update'])->name('modules.update');
+Route::delete('modules/{id}', [InstructorModuleApiController::class, 'destroy'])->name('modules.destroy');
+Route::get('modules/{id}/attachments/{attachmentId}/download', [InstructorModuleApiController::class, 'downloadAttachment'])->name('modules.attachments.download');
+
 // ─── Class-scoped activities ──────────────────────────────────────────────────
 Route::get('classes/{classId}/activities',        [ActivityController::class, 'index'])    ->name('activities.index');
 Route::post('classes/{classId}/activities',       [ActivityController::class, 'store'])    ->name('activities.store');
@@ -198,6 +208,11 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:cbma_student'])->gro
     Route::get('/classes/{classId}/chat-group', [ClassController::class, 'chatGroup']);
     Route::get('/classes/{classId}/classmates', [ClassController::class, 'classmates']);
     Route::delete('/classes/{classId}/leave', [ClassController::class, 'leave']);
+
+    // Modules (learning materials from instructors)
+    Route::get('/modules', [StudentModuleApiController::class, 'index']);
+    Route::get('/classes/{classId}/modules/{moduleId}', [StudentModuleApiController::class, 'show']);
+    Route::get('/modules/{moduleId}/attachments/{attachmentId}/download', [StudentModuleApiController::class, 'downloadAttachment']);
 
     // Activities
     Route::get('/activities', [StudentActivityController::class, 'index']);

@@ -31,8 +31,10 @@ use App\Http\Controllers\Admin\DocumentManagementController;
 use App\Http\Controllers\Student\StudentDashboardController;
 use App\Http\Controllers\Student\StudentClassController;
 use App\Http\Controllers\Instructor\ActivityController;
+use App\Http\Controllers\Instructor\ModuleController as InstructorModuleController;
 use App\Http\Controllers\Instructor\GradesController;
 use App\Http\Controllers\Student\StudentActivityController;
+use App\Http\Controllers\Student\ModuleController as StudentModuleController;
 use App\Http\Controllers\SubAdminController;
 use App\Http\Controllers\SubAdminContentController;
 use App\Http\Controllers\FranchisingAdminController;
@@ -610,6 +612,17 @@ Route::middleware(['auth', 'role:cbma_student'])
 
         Route::get('/classes/{class}/activities/{activity}', [App\Http\Controllers\Student\ActivityController::class, 'show'])
             ->name('activities.show');
+
+        Route::get('/modules', [StudentModuleController::class, 'index'])
+            ->name('modules.index');
+
+        Route::get('/classes/{class}/modules/{module}', [StudentModuleController::class, 'show'])
+            ->name('modules.show')
+            ->whereNumber('class')
+            ->whereNumber('module');
+
+        Route::get('/modules/{module}/attachments/{attachmentId}/download', [StudentModuleController::class, 'downloadAttachment'])
+            ->name('modules.download-attachment');
     });
 
 
@@ -727,6 +740,19 @@ Route::middleware(['auth','role:instructor_admin'])->group(function () {
     Route::delete('/instructor/activities/{activity}',
         [ActivityController::class, 'destroy']
     )->name('instructor.activities.destroy');
+
+    Route::get('/instructor/modules', [InstructorModuleController::class, 'index'])
+        ->name('instructor.modules.index');
+    Route::post('/instructor/modules', [InstructorModuleController::class, 'store'])
+        ->name('instructor.modules.store');
+    Route::get('/instructor/modules/{module}', [InstructorModuleController::class, 'show'])
+        ->name('instructor.modules.show');
+    Route::put('/instructor/modules/{module}', [InstructorModuleController::class, 'update'])
+        ->name('instructor.modules.update');
+    Route::delete('/instructor/modules/{module}', [InstructorModuleController::class, 'destroy'])
+        ->name('instructor.modules.destroy');
+    Route::get('/instructor/modules/{module}/download-attachment/{attachment}', [InstructorModuleController::class, 'downloadAttachment'])
+        ->name('instructor.modules.download.attachment');
 
 
 

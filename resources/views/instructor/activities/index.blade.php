@@ -476,9 +476,14 @@
             <h1>Activities</h1>
             <p>Create assignments, track submissions, and manage due dates.</p>
         </div>
-        <a href="{{ route('instructor.class.list') }}" class="ia-btn ia-btn-ghost">
-            <i class="fas fa-arrow-left"></i> Back to Classes
-        </a>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="{{ route('instructor.modules.index', request()->only('class_id')) }}" class="ia-btn ia-btn-ghost">
+                <i class="fas fa-folder-open"></i> Modules
+            </a>
+            <a href="{{ route('instructor.class.list') }}" class="ia-btn ia-btn-ghost">
+                <i class="fas fa-arrow-left"></i> Back to Classes
+            </a>
+        </div>
     </div>
 
     @if(session('success'))

@@ -8,6 +8,7 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use App\Models\ClassRoom;
+use App\Models\ClassModule;
 use App\Models\User;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
@@ -34,13 +35,13 @@ class InstructorDashboardController extends Controller
 
         // Count instructor's classes
         $myClassesCount = $instructor->taughtClasses()->count();
-        $classes = $instructor->taughtClasses()->get();
+        $classes = $instructor->taughtClasses()->withCount(['students', 'modules', 'activities'])->get();
+        $classIds = $classes->pluck('id');
 
         // Count all enrolled students across all classes
-        $studentsCount = $instructor->taughtClasses()
-            ->withCount('students')
-            ->get()
-            ->sum('students_count');
+        $studentsCount = $classes->sum('students_count');
+        $modulesCount = ClassModule::whereIn('class_id', $classIds)->count();
+        $modulesViewCount = (int) ClassModule::whereIn('class_id', $classIds)->sum('view_count');
 
         // Placeholder for pending tasks (replace with actual logic later)
         $pendingTasks = 0;
@@ -50,6 +51,8 @@ class InstructorDashboardController extends Controller
             'data' => [
                 'my_classes_count' => $myClassesCount,
                 'students_count' => $studentsCount,
+                'modules_count' => $modulesCount,
+                'modules_view_count' => $modulesViewCount,
                 'pending_tasks' => $pendingTasks,
                 'classes' => ClassResource::collection($classes)
             ]

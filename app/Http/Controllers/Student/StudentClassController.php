@@ -37,6 +37,7 @@ class StudentClassController extends Controller
             // Use table name to avoid ambiguity
             $query->select('users.id', 'users.name', 'users.email');
         }])
+        ->withCount(['modules', 'activities', 'students'])
         ->get();
 
     // Pass to view
