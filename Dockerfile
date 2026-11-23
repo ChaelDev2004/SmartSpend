@@ -5,9 +5,13 @@ FROM node:20-bookworm AS frontend
 
 WORKDIR /app
 
+# Railway/Docker often set NODE_ENV=production, which skips Vite (devDependency).
+ENV NODE_ENV=development
+ENV NPM_CONFIG_PRODUCTION=false
+
 COPY package*.json ./
 
-RUN npm ci
+RUN npm ci --include=dev
 
 COPY . .
 
@@ -59,10 +63,11 @@ RUN docker-php-ext-install -j$(nproc) \
 
 
 # ============================================
-# Imagick
+# Imagick (best-effort — do not fail the whole image build)
 # ============================================
 RUN pecl install imagick \
-    && docker-php-ext-enable imagick
+    && docker-php-ext-enable imagick \
+    || echo "WARNING: imagick extension skipped"
 
 
 # ============================================
