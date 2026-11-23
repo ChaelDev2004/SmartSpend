@@ -83,17 +83,9 @@ class GuestApiController extends Controller
             return false;
         }
 
-        if (property_exists($content, 'viewable_by') && $content->viewable_by) {
-            $viewableBy = is_array($content->viewable_by)
-                ? $content->viewable_by
-                : json_decode($content->viewable_by, true);
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? $guestRole;
 
-            if ($viewableBy && !in_array('guest', $viewableBy) && !in_array('all', $viewableBy)) {
-                return false;
-            }
-        }
-
-        return true;
+        return $content->isViewableBy($viewerRole);
     }
 
     /**
@@ -432,13 +424,15 @@ class GuestApiController extends Controller
     public function contents(Request $request): JsonResponse
     {
 
+  $viewerRole = Auth::user()?->effectiveMemberRole() ?? $this->getGuestRole();
   $query = Content::query()
     ->with(['creator.profile'])
     ->withCount('reposts')
     ->withExists(['reposts as is_reposted' => function ($query) {
         $query->where('user_id', Auth::id());
     }])
-    ->where('status', 'approved');
+    ->where('status', 'approved')
+    ->viewableBy($viewerRole);
 
 // ✅ only apply expires_at if column exists
 if (\Schema::hasColumn('contents', 'expires_at')) {
@@ -540,9 +534,11 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
         $content->loadMissing(['creator.profile']);
         $content->increment('view_count');
 
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? $this->getGuestRole();
         $relatedContents = Content::with(['creator.profile'])
             ->where('id', '!=', $content->id)
             ->where('status', 'approved')
+            ->viewableBy($viewerRole)
             ->where('category', $content->category)
             ->latest()
             ->take(4)

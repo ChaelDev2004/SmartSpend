@@ -73,7 +73,7 @@ class GuestController extends Controller
      */
     private function canAccessContent(Content $content)
     {
-        $guestRole = $this->getGuestRole();
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? $this->getGuestRole();
 
         // Check if content is published/approved
         if ($content->status !== 'approved') {
@@ -87,18 +87,7 @@ class GuestController extends Controller
             return false;
         }
 
-        // Check viewable_by if the column exists
-        if (property_exists($content, 'viewable_by') && $content->viewable_by) {
-            $viewableBy = is_array($content->viewable_by)
-                ? $content->viewable_by
-                : json_decode($content->viewable_by, true);
-
-            if ($viewableBy && !in_array('guest', $viewableBy) && !in_array('all', $viewableBy)) {
-                return false;
-            }
-        }
-
-        return true;
+        return $content->isViewableBy($viewerRole);
     }
 
     // ==================== DOCUMENT METHODS ====================
@@ -400,14 +389,9 @@ class GuestController extends Controller
             });
         }
 
-        // Filter by viewable_by if column exists
         if (\Schema::hasColumn('contents', 'viewable_by')) {
-            $query->where(function($q) {
-                $q->where('viewable_by', 'LIKE', '%"all"%')
-                  ->orWhere('viewable_by', 'LIKE', '%all%')
-                  ->orWhere('viewable_by', 'LIKE', '%"guest"%')
-                  ->orWhereNull('viewable_by');
-            });
+            $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'guest';
+            $query->viewableBy($viewerRole);
         }
 
         // Search functionality
@@ -490,9 +474,11 @@ class GuestController extends Controller
         $content->increment('view_count');
 
         // Get related contents (same category)
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'guest';
         $relatedContents = Content::with(['creator.profile'])
             ->where('id', '!=', $content->id)
             ->where('status', 'approved')
+            ->viewableBy($viewerRole)
             ->where('category', $content->category)
             ->latest()
             ->take(4)
@@ -796,7 +782,8 @@ class GuestController extends Controller
                 return $notification;
             });
 
-        $feed = \App\Support\BrowseFeed::build(['all', 'guest']);
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'guest';
+        $feed = \App\Support\BrowseFeed::build(['all', 'guest'], 20, 40, $viewerRole);
 
         $stats = [
             'total_documents' => Document::where('is_published', true)->count(),

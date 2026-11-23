@@ -132,7 +132,8 @@ class WorkingController extends Controller
      */
     public function feed()
     {
-        $feed = \App\Support\BrowseFeed::build(\App\Models\User::memberDocumentRoles());
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'working';
+        $feed = \App\Support\BrowseFeed::build(\App\Models\User::memberDocumentRoles(), 20, 40, $viewerRole);
 
         $stats = [
             'contents' => Content::where('status', 'approved')->count(),
@@ -160,7 +161,9 @@ class WorkingController extends Controller
      */
    public function adsIndex(Request $request)
 {
+    $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'working';
     $query = Content::where('status', 'approved')
+        ->viewableBy($viewerRole)
         ->with(['creator.profile'])
         ->withCount(['likes', 'comments'])
         ->withExists(['likes as is_liked' => function ($query) {
@@ -197,8 +200,10 @@ class WorkingController extends Controller
      */
     public function showAd(Content $ad)
 {
+    $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'working';
+
     // Check if ad is approved
-    if ($ad->status !== 'approved') {
+    if ($ad->status !== 'approved' || ! $ad->isViewableBy($viewerRole)) {
         abort(404, 'This content is not available.');
     }
 
@@ -210,6 +215,7 @@ class WorkingController extends Controller
 
     // Get related ads based on type or category
     $relatedAds = Content::where('status', 'approved')
+        ->viewableBy($viewerRole)
         ->with(['creator.profile'])
         ->where('id', '!=', $ad->id)
         ->where(function($query) use ($ad) {

@@ -39,7 +39,7 @@
             </div>
             <div class="sec-field">
                 <label for="phone">Phone</label>
-                <input id="phone" name="phone" value="{{ old('phone', $instructor->phone) }}">
+                <input id="phone" name="phone" type="text" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" minlength="11" value="{{ old('phone', $instructor->phone) }}" required placeholder="11 digits" autocomplete="tel">
                 @error('phone') <span class="sec-error">{{ $message }}</span> @enderror
             </div>
             <label>
@@ -163,4 +163,22 @@
         </tbody>
     </table>
 </section>
+
+<script>
+(function () {
+    const phone = document.getElementById('phone');
+    if (!phone) return;
+    phone.addEventListener('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 11);
+    });
+    phone.addEventListener('keypress', function (e) {
+        if (!/[0-9]/.test(e.key)) e.preventDefault();
+    });
+    phone.addEventListener('paste', function (e) {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData('text') || '';
+        this.value = text.replace(/\D/g, '').slice(0, 11);
+    });
+})();
+</script>
 @endsection

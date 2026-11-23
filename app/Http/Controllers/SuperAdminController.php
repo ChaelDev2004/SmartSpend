@@ -2208,6 +2208,7 @@ private function createMessageNotification($message, $receiver, $sender)
             'body' => $validated['body'],
             'type' => $validated['type'],
             'category' => $validated['category'] ?? 'general',
+            'viewable_by' => ['all'],
             'file_path' => $filePath,
             'file_type' => $fileType,
             'video_url' => $validated['type'] === 'video' ? ($validated['video_url'] ?? null) : null,
@@ -2230,7 +2231,7 @@ private function createMessageNotification($message, $receiver, $sender)
 
         return redirect()
             ->route('superadmin.content.pending')
-            ->with('success', 'Content published. Guest, working, and non-working users can see it now.');
+            ->with('success', 'Content published. Guest, working, non-working, and business users can see it now.');
     }
 
     public function eventsToPost(Request $request)

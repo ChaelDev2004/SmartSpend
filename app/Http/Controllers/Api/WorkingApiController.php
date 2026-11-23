@@ -48,8 +48,11 @@ class WorkingApiController extends Controller
             ->take(5)
             ->get();
 
+        $viewerRole = $user->effectiveMemberRole();
+
         // Get recent ads
         $recentAds = Content::where('status', 'approved')
+            ->viewableBy($viewerRole)
             ->with(['creator.profile'])
             ->latest()
             ->take(6)
@@ -63,10 +66,11 @@ class WorkingApiController extends Controller
 
         // Get statistics
         $stats = [
-            'total_ads' => Content::where('status', 'approved')->count(),
+            'total_ads' => Content::where('status', 'approved')->viewableBy($viewerRole)->count(),
             'total_events' => Event::visible()->count(),
             'total_users' => User::count(),
             'new_this_week' => Content::where('status', 'approved')
+                ->viewableBy($viewerRole)
                 ->where('created_at', '>=', now()->subWeek())
                 ->count(),
         ];
@@ -117,7 +121,9 @@ class WorkingApiController extends Controller
      */
     public function adsIndex(Request $request)
     {
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'working';
         $query = Content::where('status', 'approved')
+            ->viewableBy($viewerRole)
             ->with(['creator.profile'])
             ->withCount(['likes', 'comments', 'reposts'])
             ->withExists(['likes as is_liked' => function ($query) {
@@ -172,7 +178,9 @@ class WorkingApiController extends Controller
      */
     public function showAd($id)
     {
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'working';
         $ad = Content::where('status', 'approved')
+            ->viewableBy($viewerRole)
             ->withCount(['likes', 'comments', 'reposts'])
             ->withExists(['reposts as is_reposted' => function ($query) {
                 $query->where('user_id', Auth::id());
@@ -185,6 +193,7 @@ class WorkingApiController extends Controller
 
         // Get related ads
         $relatedAds = Content::where('status', 'approved')
+            ->viewableBy($viewerRole)
             ->with(['creator.profile'])
             ->where('id', '!=', $ad->id)
             ->where(function($query) use ($ad) {

@@ -467,6 +467,44 @@ a.cl-kpi:hover {
     box-shadow: 0 24px 60px rgba(15,23,42,.25);
     animation: clRise .25s ease both;
 }
+.cl-modal-card.cl-modal-form {
+    width: min(520px, 100%);
+    max-height: min(90vh, 720px);
+    overflow: auto;
+    padding: 0;
+}
+.cl-modal-form .cl-modal-head,
+.cl-modal-form .cl-modal-body,
+.cl-modal-form .cl-modal-foot {
+    padding: 18px 20px;
+}
+.cl-modal-form .cl-modal-head {
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 0;
+    position: sticky; top: 0; background: var(--surface); z-index: 1;
+}
+.cl-modal-form .cl-modal-foot {
+    border-top: 1px solid var(--line);
+    display: flex; gap: 8px; flex-wrap: wrap;
+    position: sticky; bottom: 0; background: var(--surface);
+}
+.cl-label {
+    display: block; font-size: .72rem; font-weight: 800;
+    letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px;
+}
+.cl-input {
+    width: 100%; border: 1.5px solid var(--line); border-radius: 12px;
+    padding: 11px 13px; font-size: .9rem; font-weight: 600; color: var(--ink);
+    background: var(--surface); outline: none; margin-bottom: 12px; font: inherit;
+}
+.cl-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.cl-hint { margin: -6px 0 12px; font-size: .78rem; color: var(--muted); line-height: 1.45; }
+.cl-alert-err {
+    background: var(--danger-soft); color: var(--danger);
+    border: 1px solid rgba(220,38,38,.18);
+    border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
+    font-size: .88rem; font-weight: 600;
+}
 
 .cl-modal-head {
     display: flex;
@@ -530,15 +568,40 @@ a.cl-kpi:hover {
             <a href="{{ route('instructor.class.archive') }}" class="cl-btn cl-btn-ghost">
                 <i class="fas fa-box-archive"></i> Archive
             </a>
-            <a href="{{ route('instructor.class.create.form') }}" class="cl-btn cl-btn-primary">
-                <i class="fas fa-plus"></i> Create class
-            </a>
+            <button type="button" class="cl-btn cl-btn-primary" onclick="openCreateClassModal()">
+                <i class="fas fa-plus"></i> Create subject
+            </button>
         </div>
     </div>
 
-    @if(session('success'))
+    @if(session('success') && empty($createdClass))
         <div class="cl-alert cl-alert-ok">{{ session('success') }}</div>
     @endif
+
+    @if ($errors->any() && !session('open_create_success'))
+        <div class="cl-alert cl-alert-err">
+            <ul style="margin:0; padding-left:18px;">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    @if(!empty($autoArchivedCount) && $autoArchivedCount > 0)
+        <div class="cl-alert cl-alert-ok">
+            {{ $autoArchivedCount }} {{ \Illuminate\Support\Str::plural('class', $autoArchivedCount) }} auto-archived because the semester end date passed.
+            <a href="{{ route('instructor.class.archive') }}" style="margin-left:6px;font-weight:800;color:inherit;text-decoration:underline;">View archive</a>
+        </div>
+    @endif
+
+    <form method="GET" action="{{ route('instructor.class.list') }}" class="cl-filters" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+        @php $currentFilter = $filter ?? 'all'; @endphp
+        <a href="{{ route('instructor.class.list', ['semester' => 'all']) }}" class="cl-btn {{ $currentFilter === 'all' ? 'cl-btn-primary' : 'cl-btn-ghost' }}" style="padding:8px 12px;font-size:.8rem;">All active</a>
+        <a href="{{ route('instructor.class.list', ['semester' => 'active_term']) }}" class="cl-btn {{ $currentFilter === 'active_term' ? 'cl-btn-primary' : 'cl-btn-ghost' }}" style="padding:8px 12px;font-size:.8rem;">In semester</a>
+        <a href="{{ route('instructor.class.list', ['semester' => 'ending_soon']) }}" class="cl-btn {{ $currentFilter === 'ending_soon' ? 'cl-btn-primary' : 'cl-btn-ghost' }}" style="padding:8px 12px;font-size:.8rem;">Ending soon</a>
+        <a href="{{ route('instructor.class.list', ['semester' => 'no_end']) }}" class="cl-btn {{ $currentFilter === 'no_end' ? 'cl-btn-primary' : 'cl-btn-ghost' }}" style="padding:8px 12px;font-size:.8rem;">No end date</a>
+    </form>
 
     @if($totalClasses)
         <div class="cl-kpis">
@@ -596,8 +659,13 @@ a.cl-kpi:hover {
                                 <span class="cl-badge">Active</span>
                             </div>
                             <h3>{{ $class->name }}</h3>
+                            @if($class->course_code)
+                                <p style="margin:8px 0 0; color:var(--accent); font-size:.82rem; font-weight:800; letter-spacing:.04em;">
+                                    {{ $class->course_code }}
+                                </p>
+                            @endif
                             @if($class->subject || $class->schedule)
-                                <p style="margin:8px 0 0; color:var(--muted); font-size:.82rem; font-weight:600;">
+                                <p style="margin:6px 0 0; color:var(--muted); font-size:.82rem; font-weight:600;">
                                     {{ collect([$class->subject, $class->schedule])->filter()->implode(' · ') }}
                                 </p>
                             @endif
@@ -664,7 +732,14 @@ a.cl-kpi:hover {
                     <div class="cl-card-foot">
                         <i class="far fa-clock"></i>
                         Started {{ $class->created_at->format('M j, Y') }}
-                        · {{ $class->created_at->diffForHumans() }}
+                        @if($class->semester_ends_at)
+                            · Ends {{ $class->semester_ends_at->format('M j, Y') }}
+                            @if($class->semesterEndsSoon())
+                                · <span style="color:#d97706;font-weight:800;">Ending soon</span>
+                            @endif
+                        @else
+                            · No semester end set
+                        @endif
                     </div>
                 </article>
             @endforeach
@@ -674,12 +749,116 @@ a.cl-kpi:hover {
             <div class="cl-empty-icon"><i class="fas fa-chalkboard-user"></i></div>
             <h3>No classes yet</h3>
             <p>Create your first class to generate a join QR, invite students, and manage your roster.</p>
-            <a href="{{ route('instructor.class.create.form') }}" class="cl-btn cl-btn-primary">
-                <i class="fas fa-plus"></i> Create your first class
-            </a>
+            <button type="button" class="cl-btn cl-btn-primary" onclick="openCreateClassModal()">
+                <i class="fas fa-plus"></i> Create your first subject
+            </button>
         </div>
     @endif
 </div>
+
+<div id="createClassModal" class="cl-modal {{ $errors->any() && !session('open_create_success') ? 'is-open' : '' }}" aria-hidden="{{ $errors->any() && !session('open_create_success') ? 'false' : 'true' }}">
+    <div class="cl-modal-card cl-modal-form" role="dialog" aria-modal="true" aria-labelledby="createClassTitle">
+        <div class="cl-modal-head">
+            <div>
+                <div class="cl-kicker">New subject</div>
+                <h3 id="createClassTitle">Create subject</h3>
+            </div>
+            <button type="button" class="cl-icon-btn" onclick="closeCreateClassModal()" aria-label="Close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form action="{{ route('instructor.class.create') }}" method="POST">
+            @csrf
+            <div class="cl-modal-body">
+                @if ($errors->any() && !session('open_create_success'))
+                    <div class="cl-alert-err">
+                        <ul style="margin:0; padding-left:18px;">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <label class="cl-label" for="modal-class-name">Class / subject name</label>
+                <input id="modal-class-name" class="cl-input" type="text" name="name" value="{{ old('name') }}" required maxlength="255" placeholder="e.g. CBMA 2D – Financial Accounting" autocomplete="off">
+
+                <label class="cl-label" for="modal-course-code">Course code <span style="color:#e11d48;">*</span></label>
+                <input id="modal-course-code" class="cl-input" type="text" name="course_code" value="{{ old('course_code') }}" required maxlength="40" pattern="[A-Za-z0-9\-_]+" placeholder="e.g. ACCT-101" autocomplete="off" style="text-transform:uppercase; font-family:ui-monospace,monospace; letter-spacing:.04em;">
+                <p class="cl-hint">Required. Letters, numbers, dashes, or underscores. Unique among active classes.</p>
+
+                <label class="cl-label" for="modal-semester-ends">Semester end date</label>
+                <input id="modal-semester-ends" class="cl-input" type="date" name="semester_ends_at" value="{{ old('semester_ends_at') }}" min="{{ now()->toDateString() }}">
+                <p class="cl-hint">Optional. When this date ends, the class auto-archives (you can restore it).</p>
+            </div>
+            <div class="cl-modal-foot">
+                <button type="button" class="cl-btn cl-btn-ghost" style="flex:1;" onclick="closeCreateClassModal()">Cancel</button>
+                <button type="submit" class="cl-btn cl-btn-primary" style="flex:1;">
+                    <i class="fas fa-plus"></i> Create
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if(!empty($createdClass))
+@php
+    $createdHasQr = $createdClass->qr_code_path && file_exists(public_path($createdClass->qr_code_path));
+    $createdQrUrl = $createdHasQr
+        ? asset($createdClass->qr_code_path) . '?v=' . optional($createdClass->updated_at)->timestamp
+        : null;
+@endphp
+<div id="createSuccessModal" class="cl-modal is-open" aria-hidden="false">
+    <div class="cl-modal-card cl-modal-form" role="dialog" aria-modal="true" aria-labelledby="createSuccessTitle">
+        <div class="cl-modal-head">
+            <div>
+                <div class="cl-kicker">Ready to share</div>
+                <h3 id="createSuccessTitle">{{ $createdClass->name }}</h3>
+            </div>
+            <button type="button" class="cl-icon-btn" onclick="closeCreateSuccessModal()" aria-label="Close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="cl-modal-body">
+            @if(session('success'))
+                <div class="cl-alert cl-alert-ok" style="margin-bottom:14px;">{{ session('success') }}</div>
+            @endif
+            @if($createdClass->course_code)
+                <p style="margin:0 0 10px; font-weight:800; color:var(--accent); letter-spacing:.04em;">Course code: {{ $createdClass->course_code }}</p>
+            @endif
+            <div class="cl-code" style="margin-bottom:14px;">
+                <div>
+                    <div class="cl-code-lbl">Join code</div>
+                    <div class="cl-code-val">{{ $createdClass->join_code }}</div>
+                </div>
+                <button type="button" class="cl-icon-btn" title="Copy join code" onclick="copyJoinCode('{{ $createdClass->join_code }}', this)">
+                    <i class="fas fa-copy"></i>
+                </button>
+            </div>
+            @if($createdQrUrl)
+                <div class="cl-modal-qr">
+                    <img src="{{ $createdQrUrl }}" alt="Class join QR">
+                </div>
+            @endif
+        </div>
+        <div class="cl-modal-foot">
+            @if($createdQrUrl)
+                <a href="{{ $createdQrUrl }}" download="{{ $createdClass->join_code }}-qr.png" class="cl-btn cl-btn-ghost" style="flex:1;">
+                    <i class="fas fa-download"></i> QR
+                </a>
+            @endif
+            @if(session('class_chat_url'))
+                <a href="{{ session('class_chat_url') }}" class="cl-btn cl-btn-ghost" style="flex:1;">
+                    <i class="fas fa-comments"></i> Chat
+                </a>
+            @endif
+            <a href="{{ route('instructor.class.students', $createdClass->id) }}" class="cl-btn cl-btn-primary" style="flex:1;">
+                Open class
+            </a>
+        </div>
+    </div>
+</div>
+@endif
 
 <div id="qrModal" class="cl-modal" aria-hidden="true">
     <div class="cl-modal-card" role="dialog" aria-modal="true" aria-labelledby="modalClassName">
@@ -746,6 +925,33 @@ function fallbackCopy(code) {
     document.body.removeChild(input);
 }
 
+function openModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+}
+
+function closeModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+}
+
+function openCreateClassModal() {
+    openModal('createClassModal');
+    setTimeout(() => document.getElementById('modal-class-name')?.focus(), 50);
+}
+
+function closeCreateClassModal() {
+    closeModal('createClassModal');
+}
+
+function closeCreateSuccessModal() {
+    closeModal('createSuccessModal');
+}
+
 function showQRModal(qrPath, className, joinCode) {
     document.getElementById('modalQRImage').src = qrPath;
     document.getElementById('modalClassName').textContent = className;
@@ -753,24 +959,26 @@ function showQRModal(qrPath, className, joinCode) {
     const download = document.getElementById('modalDownload');
     download.href = qrPath;
     download.download = (joinCode || 'class') + '-qr.png';
-
-    const modal = document.getElementById('qrModal');
-    modal.classList.add('is-open');
-    modal.setAttribute('aria-hidden', 'false');
+    openModal('qrModal');
 }
 
 function closeQRModal() {
-    const modal = document.getElementById('qrModal');
-    modal.classList.remove('is-open');
-    modal.setAttribute('aria-hidden', 'true');
+    closeModal('qrModal');
 }
 
 document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') closeQRModal();
+    if (event.key !== 'Escape') return;
+    closeQRModal();
+    closeCreateClassModal();
+    closeCreateSuccessModal();
 });
 
-document.getElementById('qrModal').addEventListener('click', function (event) {
-    if (event.target === this) closeQRModal();
+['qrModal', 'createClassModal', 'createSuccessModal'].forEach((id) => {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.addEventListener('click', function (event) {
+        if (event.target === this) closeModal(id);
+    });
 });
 </script>
 @endsection

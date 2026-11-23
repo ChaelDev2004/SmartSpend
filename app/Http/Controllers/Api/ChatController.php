@@ -361,8 +361,8 @@ class ChatController extends Controller
             'receiver_id' => 'required_without:group_id|exists:users,id',
             'group_id' => 'required_without:receiver_id|exists:chat_groups,id',
             'message' => 'required_without_all:file,image,link,url|nullable|string|max:5000',
-            'file' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif,mp4,pdf,doc,docx,xls,xlsx,txt',
-            'image' => 'nullable|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
+            'file' => 'nullable|file|max:20480|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif,mp4,pdf,doc,docx,xls,xlsx,txt',
+            'image' => 'nullable|file|max:20480|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
             'link' => 'nullable|url|max:2048',
             'url' => 'nullable|url|max:2048',
             'type' => 'nullable|in:text,image,file,video,pdf,document,link'
@@ -397,8 +397,8 @@ class ChatController extends Controller
             'receiver_id' => 'required_without:group_id|exists:users,id',
             'group_id' => 'required_without:receiver_id|exists:chat_groups,id',
             'message' => 'nullable|string|max:5000',
-            'image' => 'required_without:file|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
-            'file' => 'required_without:image|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
+            'image' => 'required_without:file|file|max:20480|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
+            'file' => 'required_without:image|file|max:20480|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif',
         ]);
 
         if ($validator->fails()) {
@@ -1070,7 +1070,7 @@ class ChatController extends Controller
     public function uploadFile(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'file' => 'required|file|max:10240|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif,mp4,pdf,doc,docx,xls,xlsx,txt'
+            'file' => 'required|file|max:20480|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif,mp4,pdf,doc,docx,xls,xlsx,txt'
         ]);
 
         if ($validator->fails()) {
@@ -1260,11 +1260,13 @@ class ChatController extends Controller
             return;
         }
 
+        $originalName = $file->getClientOriginalName();
         $messageData['type'] = $this->getFileType($file->getMimeType());
         $messageData['file_path'] = $file->store('chat/files', 'public');
+        $messageData['file_name'] = $originalName;
         $messageData['message'] = $request->filled('message')
             ? $this->normalizeMessage($request->input('message'))
-            : $file->getClientOriginalName();
+            : $originalName;
     }
 
     /**

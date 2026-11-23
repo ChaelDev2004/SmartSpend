@@ -148,6 +148,79 @@
     }
     .missing-students .s-name { font-size:13px; font-weight:700; color: var(--ink, #0f172a); }
     .missing-students .s-mail { font-size:11px; color: var(--muted, #94a3b8); }
+
+    .class-charts-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+    @media (max-width: 960px) {
+        .class-charts-grid { grid-template-columns: 1fr; }
+    }
+    .class-chart-card {
+        background: var(--surface, #fff);
+        border: 1px solid var(--line, #e2e8f0);
+        border-radius: 20px;
+        box-shadow: var(--shadow, 0 10px 30px rgba(15,23,42,.05));
+        overflow: hidden;
+    }
+    .class-chart-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 16px 18px 10px;
+        border-bottom: 1px solid var(--line, #e2e8f0);
+        background: var(--surface-2, #f8fafc);
+    }
+    .class-chart-head h3 {
+        margin: 0 0 4px;
+        font-family: 'Fraunces', serif;
+        font-size: 1.05rem;
+        color: var(--ink, #0f172a);
+    }
+    .class-chart-code {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .04em;
+        color: var(--dash-accent);
+    }
+    .class-chart-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 10px 18px 0;
+    }
+    .class-chart-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        background: rgba(14,124,107,.1);
+        color: var(--dash-accent);
+    }
+    .class-chart-pill.muted {
+        background: var(--surface-2, #f8fafc);
+        border: 1px solid var(--line, #e2e8f0);
+        color: var(--muted, #64748b);
+    }
+    .class-chart-body {
+        display: grid;
+        grid-template-columns: 1.15fr .85fr;
+        gap: 8px;
+        padding: 12px 16px 16px;
+    }
+    @media (max-width: 640px) {
+        .class-chart-body { grid-template-columns: 1fr; }
+    }
+    .class-chart-canvas-wrap {
+        height: 180px;
+        position: relative;
+    }
     details.missing-details > summary {
         cursor:pointer; list-style:none; font-size:12px; font-weight:700;
         color: var(--dash-accent); user-select:none;
@@ -488,53 +561,51 @@
         <div class="tbl-title"><i class="ri-flashlight-line" style="color:var(--dash-accent);"></i> Quick Actions</div>
     </div>
     <div style="padding:16px 20px 20px;display:flex;flex-wrap:wrap;gap:10px;">
-        <a href="{{ route('instructor.class.create.form') }}" class="qa-btn teal"><i class="ri-add-circle-line"></i> Create New Class</a>
+        <a href="{{ route('instructor.class.list') }}" class="qa-btn teal"><i class="ri-add-circle-line"></i> Create New Class</a>
+        <a href="{{ route('instructor.expenses.index') }}" class="qa-btn amber"><i class="ri-wallet-3-line"></i> Track Expenses</a>
         <a href="{{ route('attendance.scanner') }}" class="qa-btn emerald"><i class="ri-qr-scan-2-line"></i> Scan attendance</a>
         <a href="{{ route('instructor.class.list') }}" class="qa-btn sky"><i class="ri-list-check-3"></i> All Classes</a>
     </div>
 </div>
 
-{{-- ── Classes Table ── --}}
-@if($classes->count())
-<div class="tbl-wrap gap-block fade-up d6">
-    <div class="tbl-header">
-        <div class="tbl-title"><i class="ri-book-open-line" style="color:var(--dash-accent);"></i> My Classes</div>
-        <a href="{{ route('instructor.class.list') }}" style="font-size:12px;color:var(--dash-accent);font-weight:700;text-decoration:none;">
-            View all <i class="ri-arrow-right-line"></i>
-        </a>
-    </div>
-    <div class="overflow-x-auto">
-        <table>
-            <thead>
-                <tr>
-                    <th>Class Name</th><th>Join Code</th><th>Students</th><th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($classes as $class)
-                <tr>
-                    <td>
-                        <div class="class-name">{{ $class->name }}</div>
-                        <div class="class-name-sub">Created {{ $class->created_at->diffForHumans() }}</div>
-                    </td>
-                    <td><span class="code-chip">{{ $class->join_code }}</span></td>
-                    <td>
-                        <span class="student-chip">
-                            <i class="ri-user-line" style="font-size:11px;"></i> {{ $class->students_count ?? 0 }}
-                        </span>
-                    </td>
-                    <td>
-                        <a href="{{ route('instructor.class.students', $class->id) }}" class="view-link">
-                            Details <i class="ri-arrow-right-s-line"></i>
-                        </a>
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+{{-- ── Per-class graphs ── --}}
+@if(!empty($classCharts) && count($classCharts))
+<div class="section-divider fade-up d5">
+    <span><i class="ri-pie-chart-2-line" style="margin-right:4px;"></i> Graphs by Class</span>
 </div>
-@else
+
+<div class="class-charts-grid fade-up d6">
+    @foreach($classCharts as $chart)
+        <article class="class-chart-card">
+            <div class="class-chart-head">
+                <div>
+                    <h3>{{ $chart['name'] }}</h3>
+                    @if(!empty($chart['course_code']))
+                        <div class="class-chart-code">{{ $chart['course_code'] }}</div>
+                    @endif
+                </div>
+                <a href="{{ $chart['url'] }}" class="qa-btn teal" style="padding:7px 12px;font-size:12px;">
+                    Open <i class="ri-arrow-right-line"></i>
+                </a>
+            </div>
+            <div class="class-chart-meta">
+                <span class="class-chart-pill"><i class="ri-user-line"></i> {{ $chart['students'] }} students</span>
+                <span class="class-chart-pill muted"><i class="ri-folder-line"></i> {{ $chart['modules'] }} modules</span>
+                <span class="class-chart-pill muted"><i class="ri-clipboard-line"></i> {{ $chart['activities'] }} activities</span>
+                <span class="class-chart-pill muted"><i class="ri-checkbox-circle-line"></i> {{ $chart['graded'] }} graded</span>
+            </div>
+            <div class="class-chart-body">
+                <div class="class-chart-canvas-wrap">
+                    <canvas id="classTrendChart-{{ $chart['id'] }}"></canvas>
+                </div>
+                <div class="class-chart-canvas-wrap">
+                    <canvas id="classMixChart-{{ $chart['id'] }}"></canvas>
+                </div>
+            </div>
+        </article>
+    @endforeach
+</div>
+@elseif(!$classes->count())
 <div class="dash-empty fade-up d6">
     <div style="width:72px;height:72px;border-radius:20px;background:rgba(14,124,107,.12);display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 16px;color:var(--dash-accent);">
         <i class="ri-book-open-line"></i>
@@ -543,7 +614,7 @@
     <p style="font-size:13px;color:var(--muted);margin-bottom:20px;max-width:320px;margin-inline:auto;">
         You haven't created any classes yet. Get started by creating your first class!
     </p>
-    <a href="{{ route('instructor.class.create.form') }}" class="qa-btn teal" style="display:inline-flex;">
+    <a href="{{ route('instructor.class.list') }}" class="qa-btn teal" style="display:inline-flex;">
         <i class="ri-add-circle-line"></i> Create Your First Class
     </a>
 </div>
@@ -728,6 +799,91 @@
         }
     }));
 
+    // ── 7. Per-class graphs ─────────────────────────────────────────
+    const classCharts = @json($classCharts ?? []);
+    classCharts.forEach((item) => {
+        const trendEl = document.getElementById('classTrendChart-' + item.id);
+        const mixEl = document.getElementById('classMixChart-' + item.id);
+        if (!trendEl || !mixEl) return;
+
+        const monthLabels = (item.month_labels || []).map((m) => {
+            const [y, mo] = String(m).split('-');
+            return new Date(y, mo - 1).toLocaleString('default', { month: 'short' });
+        });
+
+        chartInstances.push(new Chart(trendEl, {
+            type: 'line',
+            data: {
+                labels: monthLabels,
+                datasets: [{
+                    label: 'Submissions',
+                    data: item.months || [],
+                    borderColor: '#0e7c6b',
+                    backgroundColor: 'rgba(14,124,107,0.12)',
+                    borderWidth: 2.2,
+                    pointBackgroundColor: '#0e7c6b',
+                    pointRadius: 3,
+                    fill: true,
+                    tension: 0.35,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    title: {
+                        display: true,
+                        text: '6-month submissions',
+                        color: colors.text,
+                        font: { size: 11, weight: '700' },
+                        padding: { bottom: 8 },
+                    },
+                },
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: gridColor } },
+                    x: { ticks: { font: { size: 10 } }, grid: { display: false } },
+                },
+            },
+        }));
+
+        const mixValues = [item.students || 0, item.modules || 0, item.activities || 0];
+        const hasMix = mixValues.some((v) => v > 0);
+
+        chartInstances.push(new Chart(mixEl, {
+            type: 'doughnut',
+            data: {
+                labels: ['Students', 'Modules', 'Activities'],
+                datasets: [{
+                    data: hasMix ? mixValues : [1],
+                    backgroundColor: hasMix ? ['#0e7c6b', '#0ea5e9', '#f59e0b'] : [colors.pending],
+                    borderColor: colors.border,
+                    borderWidth: 3,
+                    hoverOffset: 5,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '68%',
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: { boxWidth: 10, font: { size: 10 }, padding: 10 },
+                    },
+                    title: {
+                        display: true,
+                        text: 'Class mix',
+                        color: colors.text,
+                        font: { size: 11, weight: '700' },
+                        padding: { bottom: 4 },
+                    },
+                },
+            },
+        }));
+    });
+
     window.addEventListener('instructor-theme-changed', () => {
         colors = chartColors();
         Chart.defaults.color = colors.text;
@@ -737,6 +893,9 @@
             }
             if (chart.config.type === 'bar' && chart.data.datasets[1]?.label === 'Pending') {
                 chart.data.datasets[1].backgroundColor = colors.pending;
+            }
+            if (chart.options.plugins?.title) {
+                chart.options.plugins.title.color = colors.text;
             }
             Object.values(chart.options.scales || {}).forEach((scale) => {
                 if (scale.grid) scale.grid.color = colors.grid;

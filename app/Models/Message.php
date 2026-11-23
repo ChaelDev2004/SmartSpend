@@ -16,6 +16,7 @@ class Message extends Model
         'message',
         'type',
         'file_path',
+        'file_name',
         'is_read',
         'read_at'
     ];

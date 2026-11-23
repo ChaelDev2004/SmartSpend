@@ -429,7 +429,7 @@ class User extends Authenticatable
     public function dashboardRouteName(): string
     {
         return match ($this->role) {
-            'guest', 'working', 'non_working' => 'nonWorking.dashboard',
+            'guest', 'working', 'non_working', 'business' => 'nonWorking.dashboard',
             'instructor_admin' => 'instructor.dashboard',
             'cbma_student' => 'student.dashboard',
             'sub_admin' => 'subadmin.franchise.dashboard',

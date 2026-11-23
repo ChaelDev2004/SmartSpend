@@ -1,7 +1,7 @@
 <x-layouts.app>
 <div class="sa-form-page">
     <h1>Create content</h1>
-    <p class="sa-form-lead">This content is published immediately for guest, working, and non-working users.</p>
+    <p class="sa-form-lead">This content is published for guest, working, non-working, and business users. Use Modules for role-specific modules.</p>
     @if($errors->any())
         <div class="sa-form-alert sa-form-alert-error">{{ $errors->first() }}</div>
     @endif

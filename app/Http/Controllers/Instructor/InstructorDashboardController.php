@@ -15,6 +15,7 @@ use App\Models\ActivitySubmission;
 use App\Models\User;
 use App\Models\Notification;
 use App\Services\ClassChatService;
+use App\Services\ClassSemesterArchiveService;
 use App\Services\StudentAlertService;
 use Illuminate\Support\Facades\Storage;
 class InstructorDashboardController extends Controller
@@ -31,7 +32,8 @@ class InstructorDashboardController extends Controller
 
         // ── Core counts ──────────────────────────────────────────────
         $classes         = ClassRoom::where('instructor_id', $instructorId)
-                               ->withCount('students')
+                               ->withCount(['students', 'activities', 'modules'])
+                               ->latest()
                                ->get();
         $myClassesCount  = $classes->count();
         $classIds = $classes->pluck('id');
@@ -81,17 +83,65 @@ class InstructorDashboardController extends Controller
             $months[$key] = $monthlySubmissions[$key] ?? 0;
         }
 
-        // ── Chart 6: Grading Progress per Class ──────────────────────
+        $monthKeys = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $monthKeys[] = now()->subMonths($i)->format('Y-m');
+        }
+
+        // Per-class monthly submissions (for individual class graphs)
+        $monthlyByClass = ActivitySubmission::query()
+            ->join('activities', 'activities.id', '=', 'activity_submissions.activity_id')
+            ->whereIn('activities.class_id', $classIds)
+            ->where('activity_submissions.created_at', '>=', now()->subMonths(6)->startOfMonth())
+            ->selectRaw("activities.class_id, DATE_FORMAT(activity_submissions.created_at, '%Y-%m') as month, COUNT(*) as total")
+            ->groupBy('activities.class_id', 'month')
+            ->get()
+            ->groupBy('class_id');
+
+        $statusByClass = ActivitySubmission::query()
+            ->join('activities', 'activities.id', '=', 'activity_submissions.activity_id')
+            ->whereIn('activities.class_id', $classIds)
+            ->selectRaw('activities.class_id, activity_submissions.status, COUNT(*) as total')
+            ->groupBy('activities.class_id', 'activity_submissions.status')
+            ->get()
+            ->groupBy('class_id');
+
+        // ── Chart 6: Grading Progress + per-class graph payloads ─────
         $gradingProgress = [];
+        $classCharts = [];
         foreach ($classes as $class) {
-            $classActivityIds = Activity::where('class_id', $class->id)->pluck('id');
-            $total   = ActivitySubmission::whereIn('activity_id', $classActivityIds)->count();
-            $graded  = ActivitySubmission::whereIn('activity_id', $classActivityIds)
-                           ->where('status', 'graded')->count();
+            $classStatusRows = $statusByClass->get($class->id, collect());
+            $graded = (int) optional($classStatusRows->firstWhere('status', 'graded'))->total;
+            $submitted = (int) optional($classStatusRows->firstWhere('status', 'submitted'))->total;
+            $reviewing = (int) optional($classStatusRows->firstWhere('status', 'reviewing'))->total;
+            $total = (int) $classStatusRows->sum('total');
+
             $gradingProgress[] = [
                 'class'  => $class->name,
                 'total'  => $total,
                 'graded' => $graded,
+            ];
+
+            $classMonthRows = $monthlyByClass->get($class->id, collect())->keyBy('month');
+            $classMonths = [];
+            foreach ($monthKeys as $key) {
+                $classMonths[$key] = (int) optional($classMonthRows->get($key))->total;
+            }
+
+            $classCharts[] = [
+                'id' => $class->id,
+                'name' => $class->name,
+                'course_code' => $class->course_code,
+                'students' => (int) ($class->students_count ?? 0),
+                'modules' => (int) ($class->modules_count ?? 0),
+                'activities' => (int) ($class->activities_count ?? 0),
+                'graded' => $graded,
+                'pending' => max(0, $total - $graded),
+                'submitted' => $submitted,
+                'reviewing' => $reviewing,
+                'months' => array_values($classMonths),
+                'month_labels' => $monthKeys,
+                'url' => route('instructor.class.students', $class->id),
             ];
         }
 
@@ -112,6 +162,7 @@ class InstructorDashboardController extends Controller
             'recentActivities',
             'months',
             'gradingProgress',
+            'classCharts',
             'missingActivities',
             'missingStudentCount',
             'missingSubmissionCount',
@@ -165,13 +216,27 @@ class InstructorDashboardController extends Controller
     }
 public function createClass(Request $request)
 {
-    $request->validate([
+    $validated = $request->validate([
         'name' => 'required|string|max:255',
+        'course_code' => [
+            'required',
+            'string',
+            'max:40',
+            'regex:/^[A-Za-z0-9\-_]+$/',
+            \Illuminate\Validation\Rule::unique('class_rooms', 'course_code')->whereNull('archived_at'),
+        ],
+        'semester_ends_at' => 'nullable|date|after_or_equal:today',
+    ], [
+        'course_code.required' => 'Course code is required.',
+        'course_code.regex' => 'Course code may only contain letters, numbers, dashes, and underscores.',
+        'course_code.unique' => 'This course code is already used by an active class.',
     ]);
 
     $class = ClassRoom::create([
         'instructor_id' => Auth::id(),
-        'name' => $request->input('name'),
+        'name' => $validated['name'],
+        'course_code' => strtoupper($validated['course_code']),
+        'semester_ends_at' => $validated['semester_ends_at'] ?? null,
         'join_code' => 'CBMA' . strtoupper(Str::random(4)),
     ]);
 
@@ -179,7 +244,7 @@ public function createClass(Request $request)
     $chatGroup = ClassChatService::ensureGroup($class);
 
     return redirect()
-        ->route('instructor.class.create.form')
+        ->route('instructor.class.list')
         ->with([
             'success' => 'Class created! A new group chat was also created for this class.',
             'class_created_id' => $class->id,
@@ -188,6 +253,7 @@ public function createClass(Request $request)
                 'type' => 'group',
                 'id' => $chatGroup->id,
             ]),
+            'open_create_success' => true,
         ]);
 }
 
@@ -210,10 +276,18 @@ public function students($classId)
     // Fetch the class and ensure the instructor owns it
     $class = ClassRoom::where('id', $classId)
         ->where('instructor_id', Auth::id())
-        ->with(['students' => function ($query) {
-            // Include pivot timestamps so we can use created_at
-            $query->withPivot('created_at')->orderBy('users.name');
-        }])
+        ->with([
+            'students' => function ($query) {
+                // Include pivot timestamps so we can use created_at
+                $query->withPivot('created_at')->orderBy('users.name');
+            },
+            'modules' => function ($query) {
+                $query->orderByDesc('created_at');
+            },
+            'activities' => function ($query) {
+                $query->withCount('submissions')->orderByDesc('due_date')->orderByDesc('created_at');
+            },
+        ])
         ->withCount(['students', 'activities', 'modules'])
         ->firstOrFail();
 
@@ -226,19 +300,35 @@ public function updateClass(Request $request, ClassRoom $class)
 
     $validated = $request->validate([
         'name' => 'required|string|max:255',
+        'course_code' => [
+            'required',
+            'string',
+            'max:40',
+            'regex:/^[A-Za-z0-9\-_]+$/',
+            \Illuminate\Validation\Rule::unique('class_rooms', 'course_code')
+                ->ignore($class->id)
+                ->whereNull('archived_at'),
+        ],
         'description' => 'nullable|string|max:2000',
         'subject' => 'nullable|string|max:120',
         'schedule' => 'nullable|string|max:120',
         'room' => 'nullable|string|max:80',
+        'semester_ends_at' => 'nullable|date',
         'image' => 'nullable|image|mimes:jpeg,jpg,png,webp|max:4096',
         'remove_image' => 'nullable|boolean',
+    ], [
+        'course_code.required' => 'Course code is required.',
+        'course_code.regex' => 'Course code may only contain letters, numbers, dashes, and underscores.',
+        'course_code.unique' => 'This course code is already used by an active class.',
     ]);
 
     $class->name = $validated['name'];
+    $class->course_code = strtoupper($validated['course_code']);
     $class->description = $validated['description'] ?? null;
     $class->subject = $validated['subject'] ?? null;
     $class->schedule = $validated['schedule'] ?? null;
     $class->room = $validated['room'] ?? null;
+    $class->semester_ends_at = $validated['semester_ends_at'] ?? null;
 
     if ($request->boolean('remove_image') && $class->image_path) {
         if (Storage::disk('public')->exists($class->image_path)) {
@@ -292,7 +382,7 @@ public function deleteClass(ClassRoom $class)
             ->with('success', 'Class is already archived.');
     }
 
-    $class->archive(Auth::user());
+    $class->archive(Auth::user(), false);
 
     return redirect()
         ->route('instructor.class.list')
@@ -319,17 +409,39 @@ public function restoreClass($classId)
 
     $class->restoreFromArchive();
 
+    $message = 'Class restored successfully.';
+    if ($class->semesterHasEnded()) {
+        $message .= ' Semester end date has already passed — update it or the class will auto-archive again.';
+    }
+
     return redirect()
         ->route('instructor.class.list')
-        ->with('success', 'Class restored successfully.');
+        ->with('success', $message);
 }
 
-public function classList()
+public function classList(Request $request, ClassSemesterArchiveService $semesterArchive)
 {
-    $classes = ClassRoom::where('instructor_id', auth()->id())
-        ->withCount(['students', 'activities', 'modules'])
-        ->latest()
-        ->get();
+    $autoArchived = $semesterArchive->archiveEndedSemesters(Auth::id());
+
+    $filter = $request->input('semester', 'all');
+
+    $classesQuery = ClassRoom::where('instructor_id', auth()->id())
+        ->withCount(['students', 'activities', 'modules']);
+
+    if ($filter === 'ending_soon') {
+        $classesQuery->whereNotNull('semester_ends_at')
+            ->whereDate('semester_ends_at', '>=', now()->toDateString())
+            ->whereDate('semester_ends_at', '<=', now()->addDays(14)->toDateString());
+    } elseif ($filter === 'no_end') {
+        $classesQuery->whereNull('semester_ends_at');
+    } elseif ($filter === 'active_term') {
+        $classesQuery->where(function ($q) {
+            $q->whereNull('semester_ends_at')
+                ->orWhereDate('semester_ends_at', '>=', now()->toDateString());
+        });
+    }
+
+    $classes = $classesQuery->latest()->get();
 
     // Refresh QR payloads so they use the live site host, not 127.0.0.1 from local APP_URL.
     foreach ($classes as $class) {
@@ -339,8 +451,23 @@ public function classList()
     }
 
     $firstClass = $classes->first();
+    $autoArchivedCount = $autoArchived->count();
 
-    return view('instructor.class.list', compact('classes', 'firstClass'));
+    $createdClass = null;
+    if (session('class_created_id')) {
+        $createdClass = ClassRoom::where('id', session('class_created_id'))
+            ->where('instructor_id', Auth::id())
+            ->with('chatGroup')
+            ->first();
+    }
+
+    return view('instructor.class.list', compact(
+        'classes',
+        'firstClass',
+        'filter',
+        'autoArchivedCount',
+        'createdClass'
+    ));
 }
 
 }

@@ -80,15 +80,19 @@ class SecretaryInstructorController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:20'],
+            'phone' => ['required', 'digits:11', 'unique:users,phone'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'phone.digits' => 'Phone number must be exactly 11 digits.',
+            'phone.unique' => 'This phone number is already in use.',
         ]);
 
-        $password = Str::random(10);
+        $password = $validated['password'];
 
         $instructor = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'phone' => $validated['phone'] ?? null,
+            'phone' => $validated['phone'],
             'role' => 'instructor_admin',
             'password' => Hash::make($password),
             'is_active' => true,
@@ -102,20 +106,14 @@ class SecretaryInstructorController extends Controller
             Log::error('Instructor credential email failed: '.$e->getMessage());
         }
 
-        $payload = [
+        return response()->json([
             'success' => true,
             'message' => $emailSent
                 ? "Instructor account created. Login credentials sent to {$instructor->email}."
-                : 'Instructor account created. Email could not be sent; use temporary_password.',
+                : 'Instructor account created. Email could not be sent; share the password you set with the instructor.',
             'data' => $this->formatInstructor($instructor),
             'email_sent' => $emailSent,
-        ];
-
-        if (! $emailSent) {
-            $payload['temporary_password'] = $password;
-        }
-
-        return response()->json($payload, 201);
+        ], 201);
     }
 
     /**
@@ -180,14 +178,17 @@ class SecretaryInstructorController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($instructor->id)],
-            'phone' => ['nullable', 'string', 'max:20'],
+            'phone' => ['required', 'digits:11', Rule::unique('users', 'phone')->ignore($instructor->id)],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'phone.digits' => 'Phone number must be exactly 11 digits.',
+            'phone.unique' => 'This phone number is already in use.',
         ]);
 
         $instructor->update([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'phone' => $validated['phone'] ?? null,
+            'phone' => $validated['phone'],
             'is_active' => $request->boolean('is_active', (bool) $instructor->is_active),
         ]);
 

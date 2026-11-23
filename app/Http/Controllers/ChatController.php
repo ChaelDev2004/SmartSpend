@@ -166,8 +166,11 @@ class ChatController extends Controller
         $validator = Validator::make($request->all(), [
             'receiver_id' => 'required_without:group_id|exists:users,id',
             'group_id' => 'required_without:receiver_id|exists:chat_groups,id',
-            'message' => 'required_without:file|string|max:5000',
-            'file' => 'nullable|file|max:10240',
+            'message' => 'required_without:file|nullable|string|max:5000',
+            'file' => 'nullable|file|max:20480|mimes:jpg,jpeg,png,gif,webp,bmp,heic,heif,mp4,mov,avi,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip,rar',
+        ], [
+            'file.mimes' => 'Allowed files: images, video, PDF, Word, Excel, PowerPoint, text, CSV, ZIP, or RAR (max 20MB).',
+            'file.max' => 'Attachments must be 20MB or smaller.',
         ]);
 
         if ($validator->fails()) {
@@ -207,10 +210,12 @@ class ChatController extends Controller
         if ($request->hasFile('file')) {
             $file = $request->file('file');
             $path = $file->store('chat/files', 'public');
+            $originalName = $file->getClientOriginalName();
 
             $messageData['type'] = $this->getFileType($file->getMimeType());
             $messageData['file_path'] = $path;
-            $messageData['message'] = $request->filled('message') ? $request->message : $file->getClientOriginalName();
+            $messageData['file_name'] = $originalName;
+            $messageData['message'] = $request->filled('message') ? $request->message : $originalName;
         }
 
         $message = Message::create($messageData);
@@ -272,10 +277,12 @@ class ChatController extends Controller
         if ($request->hasFile('file')) {
             $file = $request->file('file');
             $path = $file->store('chat/files', 'public');
+            $originalName = $file->getClientOriginalName();
 
             $messageData['type'] = $this->getFileType($file->getMimeType());
             $messageData['file_path'] = $path;
-            $messageData['message'] = $request->filled('message') ? $request->message : $file->getClientOriginalName();
+            $messageData['file_name'] = $originalName;
+            $messageData['message'] = $request->filled('message') ? $request->message : $originalName;
         }
 
         $message = Message::create($messageData);
@@ -317,18 +324,34 @@ class ChatController extends Controller
     {
         if (str_contains($mimeType, 'image/')) {
             return 'image';
-        } elseif (str_contains($mimeType, 'video/')) {
-            return 'video';
-        } elseif ($mimeType === 'application/pdf') {
-            return 'pdf';
-        } elseif (in_array($mimeType, [
-            'application/msword',
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        ])) {
-            return 'document';
-        } else {
-            return 'file';
         }
+
+        if (str_contains($mimeType, 'video/')) {
+            return 'video';
+        }
+
+        if ($mimeType === 'application/pdf') {
+            return 'pdf';
+        }
+
+        if (in_array($mimeType, [
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-powerpoint',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'text/plain',
+            'text/csv',
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/vnd.rar',
+            'application/x-rar-compressed',
+        ], true)) {
+            return 'document';
+        }
+
+        return 'file';
     }
 
     /**

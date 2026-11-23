@@ -15,9 +15,13 @@ class ClassResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'course_code' => $this->course_code,
             'join_code' => $this->join_code,
             'qr_code_url' => $this->qr_code_path ? asset($this->qr_code_path) : null,
             'students_count' => $this->when(isset($this->students_count), $this->students_count),
+            'semester_ends_at' => optional($this->semester_ends_at)?->toDateString(),
+            'semester_ending_soon' => $this->semesterEndsSoon(),
+            'auto_archived' => (bool) $this->auto_archived,
             'is_archived' => $this->isArchived(),
             'archived_at' => $this->archived_at,
             'chat_group_id' => $chatGroup?->id,

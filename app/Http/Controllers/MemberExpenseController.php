@@ -228,13 +228,26 @@ class MemberExpenseController extends Controller
         return in_array(Auth::user()->role, \App\Models\User::expandRoles(['super_admin', 'admin', 'secretary']), true);
     }
 
+    private function usesInstructorTracker(): bool
+    {
+        return in_array(Auth::user()->role, \App\Models\User::expandRoles(['instructor_admin']), true);
+    }
+
     private function expenseRoutePrefix(): string
     {
+        if ($this->usesInstructorTracker()) {
+            return 'instructor.expenses';
+        }
+
         return $this->usesStaffTracker() ? 'staff.expenses' : 'nonWorking.expenses';
     }
 
     private function layoutName(): string
     {
+        if ($this->usesInstructorTracker()) {
+            return 'layouts.instructor';
+        }
+
         return match (Auth::user()->role) {
             'secretary' => 'layouts.secretary',
             'admin', 'dean', 'super_admin' => 'layouts.staff-app',

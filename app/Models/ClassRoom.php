@@ -16,19 +16,24 @@ class ClassRoom extends Model
     protected $fillable = [
         'instructor_id',
         'name',
+        'course_code',
         'description',
         'subject',
         'schedule',
         'room',
+        'semester_ends_at',
         'image_path',
         'join_code',
         'qr_code_path',
         'archived_at',
         'archived_by',
+        'auto_archived',
     ];
 
     protected $casts = [
+        'semester_ends_at' => 'date',
         'archived_at' => 'datetime',
+        'auto_archived' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -53,7 +58,7 @@ class ClassRoom extends Model
         return !is_null($this->archived_at);
     }
 
-    public function archive(?User $actor = null): self
+    public function archive(?User $actor = null, bool $auto = false): self
     {
         if ($this->isArchived()) {
             return $this;
@@ -61,7 +66,8 @@ class ClassRoom extends Model
 
         $this->forceFill([
             'archived_at' => now(),
-            'archived_by' => ($actor ?: Auth::user())?->id,
+            'archived_by' => $auto ? null : (($actor ?: Auth::user())?->id),
+            'auto_archived' => $auto,
         ])->save();
 
         return $this;
@@ -76,9 +82,25 @@ class ClassRoom extends Model
         $this->forceFill([
             'archived_at' => null,
             'archived_by' => null,
+            'auto_archived' => false,
         ])->save();
 
         return $this;
+    }
+
+    public function semesterHasEnded(): bool
+    {
+        return $this->semester_ends_at
+            && $this->semester_ends_at->toDateString() < now()->toDateString();
+    }
+
+    public function semesterEndsSoon(int $days = 14): bool
+    {
+        if (! $this->semester_ends_at || $this->semesterHasEnded()) {
+            return false;
+        }
+
+        return $this->semester_ends_at->lte(now()->addDays($days)->startOfDay());
     }
 
     public function archivedBy()

@@ -163,7 +163,8 @@ public function dashboard()
  */
 public function feed()
 {
-    $feed = \App\Support\BrowseFeed::build(\App\Models\User::memberDocumentRoles());
+    $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'non_working';
+    $feed = \App\Support\BrowseFeed::build(\App\Models\User::memberDocumentRoles(), 20, 40, $viewerRole);
 
     $stats = [
         'contents' => Content::where('status', 'approved')->count(),
@@ -191,9 +192,11 @@ public function feed()
      */
     public function contentIndex(Request $request)
     {
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'non_working';
         $query = Content::with(['creator.profile'])
             ->withCount(['likes', 'comments'])
-            ->where('status', 'approved');
+            ->where('status', 'approved')
+            ->viewableBy($viewerRole);
 
         // Search functionality
         if ($request->has('search')) {
@@ -255,8 +258,10 @@ public function feed()
      */
     public function showContent(Content $content)
     {
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? 'non_working';
+
         // Ensure only approved content can be viewed
-        if ($content->status !== 'approved') {
+        if ($content->status !== 'approved' || ! $content->isViewableBy($viewerRole)) {
             abort(403, 'This content is not available.');
         }
 
@@ -269,6 +274,7 @@ public function feed()
         // Get related content (same category or type)
         $relatedContent = Content::with(['creator.profile'])
             ->where('status', 'approved')
+            ->viewableBy($viewerRole)
             ->where('id', '!=', $content->id)
             ->where(function($query) use ($content) {
                 $query->where('category', $content->category)

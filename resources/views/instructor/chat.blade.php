@@ -236,6 +236,66 @@
 
     .ichat-modal-body { padding: 16px; overflow: auto; }
 
+    .ichat-image-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 120;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: rgba(15, 23, 42, .78);
+        backdrop-filter: blur(4px);
+    }
+    .ichat-image-modal.open { display: flex; }
+    .ichat-image-dialog {
+        width: min(920px, 100%);
+        max-height: min(92vh, 900px);
+        background: var(--surface);
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(15,23,42,.35);
+        display: flex;
+        flex-direction: column;
+    }
+    .ichat-image-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface-2);
+    }
+    .ichat-image-head h3 {
+        margin: 0;
+        font-size: .95rem;
+        font-weight: 800;
+        color: var(--ink);
+        word-break: break-word;
+    }
+    .ichat-image-body {
+        padding: 14px;
+        overflow: auto;
+        display: grid;
+        place-items: center;
+        background: #0b1220;
+        min-height: 220px;
+    }
+    .ichat-image-body img {
+        max-width: 100%;
+        max-height: min(72vh, 720px);
+        border-radius: 10px;
+        object-fit: contain;
+    }
+    .ichat-image-foot {
+        display: flex;
+        gap: 8px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--line);
+        background: var(--surface);
+    }
+
     .ichat-field { margin-bottom: 12px; }
 
     .ichat-field label {
@@ -648,8 +708,22 @@
         width: 100%;
         max-height: 200px;
         object-fit: cover;
-        cursor: pointer;
+        cursor: zoom-in;
+        display: block;
     }
+
+    .message-file-name {
+        margin-top: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        color: inherit;
+        opacity: .88;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        word-break: break-word;
+    }
+    .message-file-name i { font-size: 14px; opacity: .9; }
 
     .file-attachment {
         display: flex;
@@ -674,6 +748,7 @@
         font-size: 12px;
         font-weight: 600;
         margin-bottom: 2px;
+        word-break: break-word;
     }
 
     .file-size {
@@ -796,6 +871,42 @@
         opacity: .5;
         cursor: not-allowed;
         transform: none;
+    }
+
+    .attach-preview {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 10px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+    }
+    .attach-preview.is-visible { display: flex; }
+    .attach-preview-thumb {
+        width: 44px; height: 44px; border-radius: 10px;
+        object-fit: cover; background: var(--surface-2); flex-shrink: 0;
+    }
+    .attach-preview-ico {
+        width: 44px; height: 44px; border-radius: 10px;
+        display: grid; place-items: center; flex-shrink: 0;
+        background: var(--accent-soft); color: var(--accent); font-size: 1.2rem;
+    }
+    .attach-preview-meta { flex: 1; min-width: 0; }
+    .attach-preview-name {
+        font-size: 13px; font-weight: 700; color: var(--ink);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .attach-preview-size { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .attach-preview-clear {
+        border: none; background: transparent; color: var(--muted);
+        cursor: pointer; font-size: 18px; line-height: 1; padding: 4px;
+    }
+    .attach-preview-clear:hover { color: #dc2626; }
+    .input-btn.has-file {
+        background: var(--accent-soft);
+        color: var(--accent);
     }
 
     .empty-chat-state {
@@ -959,6 +1070,26 @@
     </div>
 </div>
 
+<div class="ichat-image-modal" id="imagePreviewModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="imagePreviewTitle">
+    <div class="ichat-image-dialog">
+        <div class="ichat-image-head">
+            <h3 id="imagePreviewTitle">Image</h3>
+            <button type="button" class="ichat-btn" onclick="closeImageModal()" aria-label="Close">
+                <i class="ri-close-line"></i>
+            </button>
+        </div>
+        <div class="ichat-image-body">
+            <img id="imagePreviewImg" src="" alt="Preview">
+        </div>
+        <div class="ichat-image-foot">
+            <a id="imagePreviewDownload" href="#" download class="ichat-btn primary" style="flex:1;text-align:center;text-decoration:none;">
+                <i class="ri-download-line"></i> Download
+            </a>
+            <button type="button" class="ichat-btn" style="flex:1;" onclick="closeImageModal()">Close</button>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 @include('partials.chat-send-sound')
 <script>
@@ -1004,6 +1135,53 @@ function formatTime(date) {
     } else {
         return msgDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
     }
+}
+
+function attachmentFileName(msg) {
+    if (msg.file_name) return String(msg.file_name);
+    if (msg.file_path) {
+        const path = String(msg.file_path).split('?')[0];
+        const base = path.split('/').pop();
+        if (base) return decodeURIComponent(base);
+    }
+    return msg.message || 'Attachment';
+}
+
+function attachmentCaption(msg, fileName) {
+    const text = (msg.message || '').trim();
+    if (!text) return '';
+    if (fileName && text === fileName) return '';
+    return text;
+}
+
+function openImageModal(url, name) {
+    const modal = document.getElementById('imagePreviewModal');
+    const img = document.getElementById('imagePreviewImg');
+    const title = document.getElementById('imagePreviewTitle');
+    const download = document.getElementById('imagePreviewDownload');
+    if (!modal || !img) return;
+
+    img.src = url;
+    img.alt = name || 'Image';
+    if (title) title.textContent = name || 'Image';
+    if (download) {
+        download.href = url;
+        download.download = name || 'image';
+    }
+
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeImageModal() {
+    const modal = document.getElementById('imagePreviewModal');
+    const img = document.getElementById('imagePreviewImg');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    if (img) img.removeAttribute('src');
+    document.body.style.overflow = '';
 }
 
 function formatFileSize(bytes) {
@@ -1355,6 +1533,7 @@ function renderMessages({ preserveDraft = '' } = {}) {
             ${renderMessageInput()}
         `;
         restoreDraft(preserveDraft);
+        bindMessageInputEvents();
         return;
     }
 
@@ -1375,16 +1554,7 @@ function renderMessages({ preserveDraft = '' } = {}) {
 
     chatArea.innerHTML = messagesHtml;
     restoreDraft(preserveDraft);
-
-    // Auto-resize textarea
-    const textarea = document.getElementById('messageInput');
-    if (textarea) {
-        textarea.addEventListener('input', function() {
-            this.style.height = 'auto';
-            this.style.height = Math.min(this.scrollHeight, 100) + 'px';
-            sendTypingIndicator();
-        });
-    }
+    bindMessageInputEvents();
 }
 
 function restoreDraft(draft) {
@@ -1402,23 +1572,44 @@ function renderMessage(msg) {
 
     let contentHtml = '';
     if (isFile && msg.file_path) {
+        const fileUrl = String(msg.file_path).startsWith('http')
+            ? msg.file_path
+            : `/storage/${msg.file_path}`;
+        const fileName = attachmentFileName(msg);
+        const caption = attachmentCaption(msg, fileName);
+        const safeUrl = escapeHtml(fileUrl);
+        const safeName = escapeHtml(fileName);
+        const fileIcon = msg.type === 'pdf'
+            ? 'pdf'
+            : (msg.type === 'video' ? 'video' : (msg.type === 'document' ? 'file-text' : 'file'));
+
         if (msg.type === 'image') {
             contentHtml = `
                 <div class="message-file">
-                    <img src="/storage/${msg.file_path}" alt="${escapeHtml(msg.message)}" onclick="window.open('/storage/${msg.file_path}', '_blank')">
+                    <img src="${safeUrl}" alt="${safeName}" data-image-url="${safeUrl}" data-image-name="${safeName}" class="chat-image-thumb" role="button" tabindex="0">
                 </div>
-                ${msg.message ? `<div class="message-text" style="margin-top: 8px;">${escapeHtml(msg.message)}</div>` : ''}
+                <div class="message-file-name"><i class="ri-image-line"></i> ${safeName}</div>
+                ${caption ? `<div class="message-text" style="margin-top: 6px;">${escapeHtml(caption)}</div>` : ''}
+            `;
+        } else if (msg.type === 'video') {
+            contentHtml = `
+                <div class="message-file">
+                    <video src="${safeUrl}" controls style="max-width:100%;border-radius:12px;background:#000;"></video>
+                </div>
+                <div class="message-file-name"><i class="ri-video-line"></i> ${safeName}</div>
+                ${caption ? `<div class="message-text" style="margin-top: 6px;">${escapeHtml(caption)}</div>` : ''}
             `;
         } else {
             contentHtml = `
-                <a href="/storage/${msg.file_path}" target="_blank" class="file-attachment">
-                    <i class="ri-file-${msg.type === 'pdf' ? 'pdf' : (msg.type === 'document' ? 'file-text' : 'file')}-line"></i>
+                <a href="${safeUrl}" target="_blank" rel="noopener" class="file-attachment" download="${safeName}">
+                    <i class="ri-file-${fileIcon}-line"></i>
                     <div class="file-info">
-                        <div class="file-name">${escapeHtml(msg.message)}</div>
+                        <div class="file-name">${safeName}</div>
                         ${msg.file_size ? `<div class="file-size">${formatFileSize(msg.file_size)}</div>` : ''}
                     </div>
                     <i class="ri-download-line"></i>
                 </a>
+                ${caption ? `<div class="message-text" style="margin-top: 8px;">${escapeHtml(caption)}</div>` : ''}
             `;
         }
     } else {
@@ -1452,20 +1643,133 @@ function renderMessage(msg) {
 function renderMessageInput() {
     return `
         <div class="message-input-container">
+            <div class="attach-preview" id="attachPreview">
+                <div class="attach-preview-ico" id="attachPreviewIcon"><i class="ri-attachment-2-line"></i></div>
+                <img class="attach-preview-thumb" id="attachPreviewThumb" alt="" style="display:none;">
+                <div class="attach-preview-meta">
+                    <div class="attach-preview-name" id="attachPreviewName">No file</div>
+                    <div class="attach-preview-size" id="attachPreviewSize"></div>
+                </div>
+                <button type="button" class="attach-preview-clear" onclick="clearSelectedFile()" title="Remove file">&times;</button>
+            </div>
             <div class="message-input-wrapper">
-                <textarea class="message-input" id="messageInput" placeholder="Type a message..." rows="1"></textarea>
+                <textarea class="message-input" id="messageInput" placeholder="Type a message or attach a file..." rows="1"></textarea>
                 <div class="input-actions">
-                    <button class="input-btn" onclick="document.getElementById('fileInput').click()" title="Attach file">
+                    <button type="button" class="input-btn" id="imageAttachBtn" onclick="openFilePicker('image')" title="Send image">
+                        <i class="ri-image-add-line"></i>
+                    </button>
+                    <button type="button" class="input-btn" id="fileAttachBtn" onclick="openFilePicker('file')" title="Attach file">
                         <i class="ri-attachment-2-line"></i>
                     </button>
-                    <button class="send-btn" onclick="sendMessage()">
+                    <button type="button" class="send-btn" onclick="sendMessage()">
                         Send <i class="ri-send-plane-line"></i>
                     </button>
                 </div>
             </div>
-            <input type="file" id="fileInput" style="display: none;" accept="image/*,image/webp,.pdf,.doc,.docx,.txt">
+            <input type="file" id="fileInput" style="display:none;"
+                   accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.heif,video/*,.mp4,.mov,.avi,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar">
         </div>
     `;
+}
+
+function openFilePicker(mode) {
+    const fileInput = document.getElementById('fileInput');
+    if (!fileInput) return;
+
+    if (mode === 'image') {
+        fileInput.accept = 'image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.heif';
+    } else {
+        fileInput.accept = 'image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.heif,video/*,.mp4,.mov,.avi,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar';
+    }
+
+    fileInput.click();
+}
+
+function clearSelectedFile() {
+    const fileInput = document.getElementById('fileInput');
+    if (fileInput) fileInput.value = '';
+    updateAttachPreview();
+}
+
+function updateAttachPreview() {
+    const fileInput = document.getElementById('fileInput');
+    const preview = document.getElementById('attachPreview');
+    const nameEl = document.getElementById('attachPreviewName');
+    const sizeEl = document.getElementById('attachPreviewSize');
+    const thumb = document.getElementById('attachPreviewThumb');
+    const icon = document.getElementById('attachPreviewIcon');
+    const imageBtn = document.getElementById('imageAttachBtn');
+    const fileBtn = document.getElementById('fileAttachBtn');
+    const file = fileInput?.files?.[0];
+
+    if (!preview) return;
+
+    if (!file) {
+        preview.classList.remove('is-visible');
+        if (thumb) {
+            if (thumb.dataset.url) URL.revokeObjectURL(thumb.dataset.url);
+            thumb.removeAttribute('src');
+            delete thumb.dataset.url;
+            thumb.style.display = 'none';
+        }
+        if (icon) icon.style.display = 'grid';
+        imageBtn?.classList.remove('has-file');
+        fileBtn?.classList.remove('has-file');
+        return;
+    }
+
+    preview.classList.add('is-visible');
+    if (nameEl) nameEl.textContent = file.name;
+    if (sizeEl) sizeEl.textContent = formatFileSize(file.size);
+
+    const isImage = String(file.type || '').startsWith('image/');
+    if (isImage && thumb) {
+        if (thumb.dataset.url) URL.revokeObjectURL(thumb.dataset.url);
+        const url = URL.createObjectURL(file);
+        thumb.dataset.url = url;
+        thumb.src = url;
+        thumb.style.display = 'block';
+        if (icon) icon.style.display = 'none';
+        imageBtn?.classList.add('has-file');
+        fileBtn?.classList.remove('has-file');
+    } else {
+        if (thumb) {
+            if (thumb.dataset.url) URL.revokeObjectURL(thumb.dataset.url);
+            thumb.removeAttribute('src');
+            delete thumb.dataset.url;
+            thumb.style.display = 'none';
+        }
+        if (icon) {
+            icon.style.display = 'grid';
+            icon.innerHTML = `<i class="ri-file-${String(file.type || '').includes('pdf') ? 'pdf' : 'file'}-line"></i>`;
+        }
+        fileBtn?.classList.add('has-file');
+        imageBtn?.classList.remove('has-file');
+    }
+}
+
+function bindMessageInputEvents() {
+    const textarea = document.getElementById('messageInput');
+    if (textarea) {
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+            sendTypingIndicator();
+        });
+    }
+
+    const fileInput = document.getElementById('fileInput');
+    if (fileInput) {
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files?.[0];
+            if (file && file.size > 20 * 1024 * 1024) {
+                clearSelectedFile();
+                showChatAlert('error', 'Attachments must be 20MB or smaller.');
+                return;
+            }
+            updateAttachPreview();
+        });
+    }
 }
 
 // Send Message
@@ -1520,7 +1824,7 @@ async function sendMessage() {
             messageInput.value = '';
             messageInput.style.height = 'auto';
         }
-        if (fileInput) fileInput.value = '';
+        clearSelectedFile();
 
         if (data.message && !state.messages.some(m => m.id === data.message.id)) {
             state.messages.push(data.message);
@@ -1760,27 +2064,38 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // File input change
-    const fileInput = document.getElementById('fileInput');
-    if (fileInput) {
-        fileInput.addEventListener('change', () => {
-            if (fileInput.files.length > 0) {
-                sendMessage();
-            }
-        });
-    }
-
     // Enter key to send
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && document.activeElement?.id === 'messageInput') {
             e.preventDefault();
             sendMessage();
         }
-        if (e.key === 'Escape') closeCreateGroupModal();
+        if (e.key === 'Escape') {
+            closeCreateGroupModal();
+            closeImageModal();
+        }
     });
 
     document.getElementById('createGroupModal')?.addEventListener('click', (e) => {
         if (e.target.id === 'createGroupModal') closeCreateGroupModal();
+    });
+
+    document.getElementById('imagePreviewModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'imagePreviewModal') closeImageModal();
+    });
+
+    document.getElementById('chatArea')?.addEventListener('click', (e) => {
+        const thumb = e.target.closest('.chat-image-thumb');
+        if (!thumb) return;
+        openImageModal(thumb.dataset.imageUrl || thumb.getAttribute('src'), thumb.dataset.imageName || thumb.getAttribute('alt') || 'Image');
+    });
+
+    document.getElementById('chatArea')?.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const thumb = e.target.closest('.chat-image-thumb');
+        if (!thumb) return;
+        e.preventDefault();
+        openImageModal(thumb.dataset.imageUrl || thumb.getAttribute('src'), thumb.dataset.imageName || thumb.getAttribute('alt') || 'Image');
     });
 });
 

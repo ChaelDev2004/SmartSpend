@@ -52,6 +52,7 @@
     <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
     <link rel="stylesheet" href="{{ asset('css/instructor-shell.css') }}">
     <script src="https://js.pusher.com/7.0/pusher.min.js" defer></script>
+    @stack('styles')
     <style>
         /* Tokens live in instructor-shell.css (light + dark). */
 
@@ -987,6 +988,12 @@
 
             <div class="sb-section-label" style="margin-top:8px;">Tools</div>
 
+            <a href="{{ route('instructor.expenses.index') }}"
+               class="sb-item {{ request()->routeIs('instructor.expenses.*') ? 'active' : '' }}">
+                <span class="sb-item-icon"><i class="ri-wallet-3-line"></i></span>
+                Expenses
+            </a>
+
             <form method="POST" action="{{ route('instructor.guest-mode.enter') }}" style="margin:0;">
                 @csrf
                 <button type="submit" class="sb-item" style="width:100%;border:0;background:transparent;cursor:pointer;text-align:left;font:inherit;color:inherit;">
@@ -1724,6 +1731,7 @@
 
 <script src="{{ asset('js/theme-switch.js') }}"></script>
 @yield('scripts')
+@stack('scripts')
 
 </body>
 </html>

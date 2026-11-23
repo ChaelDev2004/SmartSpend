@@ -28,6 +28,7 @@ use App\Http\Controllers\Secretary\SecretaryFileReportController;
 use App\Http\Controllers\Secretary\SecretaryNotificationController;
 use App\Http\Controllers\Instructor\InstructorFileReportController;
 use App\Http\Controllers\Admin\DocumentManagementController;
+use App\Http\Controllers\Admin\MemberModuleController;
 use App\Http\Controllers\Student\StudentDashboardController;
 use App\Http\Controllers\Student\StudentClassController;
 use App\Http\Controllers\Instructor\ActivityController;
@@ -284,6 +285,14 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     Route::get('/content/{content}/edit', [SuperAdminController::class, 'editContent'])->name('superadmin.content.edit');
     Route::put('/content/{content}', [SuperAdminController::class, 'updateContent'])->name('superadmin.content.update');
     Route::delete('/content/{content}', [SuperAdminController::class, 'deleteContent'])->name('superadmin.content.destroy');
+
+    Route::get('/modules', [MemberModuleController::class, 'index'])->name('superadmin.modules.index');
+    Route::get('/modules/create', [MemberModuleController::class, 'create'])->name('superadmin.modules.create');
+    Route::post('/modules', [MemberModuleController::class, 'store'])->name('superadmin.modules.store');
+    Route::get('/modules/{module}', [MemberModuleController::class, 'show'])->name('superadmin.modules.show');
+    Route::get('/modules/{module}/edit', [MemberModuleController::class, 'edit'])->name('superadmin.modules.edit');
+    Route::put('/modules/{module}', [MemberModuleController::class, 'update'])->name('superadmin.modules.update');
+    Route::delete('/modules/{module}', [MemberModuleController::class, 'destroy'])->name('superadmin.modules.destroy');
     Route::get('/franchise/requests', [SuperAdminController::class, 'applyRequests'])->name('superadmin.franchise.requests');
     Route::post('/franchise/requests/{applyRequest}', [SuperAdminController::class, 'updateApplyRequest'])->name('superadmin.franchise.requests.update');
     Route::get('/franchise/applications', [SuperAdminController::class, 'franchiseApplications'])->name('superadmin.franchise.applications');
@@ -567,6 +576,16 @@ Route::middleware(['auth', 'role:instructor_admin'])
         Route::get('/class/{classId}/students',
             [InstructorDashboardController::class, 'students']
         )->name('class.students');
+
+        Route::get('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'index'])->name('expenses.index');
+        Route::post('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'store'])->name('expenses.store');
+        Route::post('/expenses/limits', [\App\Http\Controllers\MemberExpenseController::class, 'storeLimit'])->name('expenses.limits.store');
+        Route::delete('/expenses/limits/{spendingLimit}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyLimit'])->name('expenses.limits.destroy');
+        Route::post('/expenses/goals', [\App\Http\Controllers\MemberExpenseController::class, 'storeGoal'])->name('expenses.goals.store');
+        Route::post('/expenses/goals/{savingGoal}/add', [\App\Http\Controllers\MemberExpenseController::class, 'addToGoal'])->name('expenses.goals.add');
+        Route::delete('/expenses/goals/{savingGoal}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyGoal'])->name('expenses.goals.destroy');
+        Route::put('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'update'])->name('expenses.update');
+        Route::delete('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'destroy'])->name('expenses.destroy');
 });
 
 

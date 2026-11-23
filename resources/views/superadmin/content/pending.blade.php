@@ -192,7 +192,7 @@
         <div class="cp-modal-head">
             <div>
                 <h2 id="cp-create-title">Create content</h2>
-                <p>This content is published immediately for guest, working, and non-working users.</p>
+                <p>This content is published for guest, working, non-working, and business users. Use Modules for role-specific modules.</p>
             </div>
             <button type="button" class="cp-modal-close" id="cp-close-create" aria-label="Close">&times;</button>
         </div>

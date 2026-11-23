@@ -87,6 +87,8 @@ class InstructorDashboardController extends Controller
         $class = ClassRoom::create([
             'instructor_id' => Auth::id(),
             'name' => $request->input('name'),
+            'course_code' => strtoupper((string) $request->input('course_code')),
+            'semester_ends_at' => $request->input('semester_ends_at'),
             'join_code' => 'CBMA' . strtoupper(Str::random(4)),
         ]);
 
@@ -117,16 +119,36 @@ class InstructorDashboardController extends Controller
      *
      * @return \Illuminate\Http\JsonResponse
      */
-    public function classList()
+    public function classList(Request $request)
     {
-        $classes = ClassRoom::where('instructor_id', auth()->id())
+        $autoArchived = app(\App\Services\ClassSemesterArchiveService::class)
+            ->archiveEndedSemesters(auth()->id());
+
+        $filter = $request->input('semester', 'all');
+        $classesQuery = ClassRoom::where('instructor_id', auth()->id())
             ->with('chatGroup')
-            ->withCount('students')
-            ->get();
+            ->withCount('students');
+
+        if ($filter === 'ending_soon') {
+            $classesQuery->whereNotNull('semester_ends_at')
+                ->whereDate('semester_ends_at', '>=', now()->toDateString())
+                ->whereDate('semester_ends_at', '<=', now()->addDays(14)->toDateString());
+        } elseif ($filter === 'no_end') {
+            $classesQuery->whereNull('semester_ends_at');
+        } elseif ($filter === 'active_term') {
+            $classesQuery->where(function ($q) {
+                $q->whereNull('semester_ends_at')
+                    ->orWhereDate('semester_ends_at', '>=', now()->toDateString());
+            });
+        }
+
+        $classes = $classesQuery->get();
 
         return response()->json([
             'success' => true,
             'data' => [
+                'filter' => $filter,
+                'auto_archived_count' => $autoArchived->count(),
                 'classes' => ClassResource::collection($classes)
             ]
         ]);
@@ -272,12 +294,34 @@ class InstructorDashboardController extends Controller
 
         $request->validate([
             'name' => 'sometimes|string|max:255',
+            'course_code' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:40',
+                'regex:/^[A-Za-z0-9\-_]+$/',
+                \Illuminate\Validation\Rule::unique('class_rooms', 'course_code')
+                    ->ignore($class->id)
+                    ->whereNull('archived_at'),
+            ],
+            'semester_ends_at' => 'nullable|date',
         ]);
 
         if ($request->has('name')) {
             $class->name = $request->name;
+        }
+        if ($request->filled('course_code')) {
+            $class->course_code = strtoupper((string) $request->input('course_code'));
+        }
+        if ($request->exists('semester_ends_at')) {
+            $class->semester_ends_at = $request->input('semester_ends_at');
+        }
+
+        if ($class->isDirty()) {
             $class->save();
-            ClassChatService::syncName($class);
+            if ($request->has('name')) {
+                ClassChatService::syncName($class);
+            }
         }
 
         return response()->json([

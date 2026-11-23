@@ -19,6 +19,7 @@ class Content extends Model
         'status',
         'created_by',
         'category',
+        'viewable_by',
         'view_count',
         'approved_by',
         'approved_at',
@@ -32,11 +33,59 @@ class Content extends Model
     ];
 
     protected $casts = [
+        'viewable_by' => 'array',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
         'suspended_at' => 'datetime',
         'view_count' => 'integer',
     ];
+
+    /**
+     * @return array<int, string>
+     */
+    public function audienceRoles(): array
+    {
+        $roles = $this->viewable_by;
+
+        if (is_string($roles)) {
+            $roles = json_decode($roles, true);
+        }
+
+        if (! is_array($roles) || $roles === []) {
+            return ['all'];
+        }
+
+        return array_values(array_unique(array_map('strval', $roles)));
+    }
+
+    public function isViewableBy(?string $role): bool
+    {
+        $roles = $this->audienceRoles();
+
+        if (in_array('all', $roles, true)) {
+            return true;
+        }
+
+        if ($role === null || $role === '') {
+            return false;
+        }
+
+        return in_array($role, $roles, true);
+    }
+
+    public function scopeViewableBy($query, ?string $role)
+    {
+        $role = trim((string) $role);
+
+        return $query->where(function ($q) use ($role) {
+            $q->whereNull('viewable_by')
+                ->orWhere('viewable_by', 'LIKE', '%"all"%');
+
+            if ($role !== '') {
+                $q->orWhere('viewable_by', 'LIKE', '%"'.$role.'"%');
+            }
+        });
+    }
 
     public function creator()
     {

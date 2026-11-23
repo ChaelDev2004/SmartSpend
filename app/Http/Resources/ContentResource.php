@@ -35,6 +35,7 @@ class ContentResource extends JsonResource
             'category_name' => $categoryName,
 
             'status' => $this->status,
+            'viewable_by' => $this->audienceRoles(),
             'price' => $this->price ?? null,
             'contact_info' => $this->contact_info ?? null,
 

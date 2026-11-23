@@ -59,6 +59,7 @@ class MemberSubmissionController extends Controller
             'body' => $validated['body'],
             'type' => $validated['type'],
             'category' => $validated['category'] ?? 'general',
+            'viewable_by' => ['all'],
             'created_by' => Auth::id(),
             'status' => 'approved',
             'approved_by' => Auth::id(),

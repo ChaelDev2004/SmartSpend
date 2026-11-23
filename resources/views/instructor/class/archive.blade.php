@@ -180,15 +180,18 @@
             @foreach($classes as $class)
                 @php
                     $semesterStart = $class->created_at;
-                    $semesterEnd = $class->archived_at;
+                    $semesterEnd = $class->semester_ends_at ?? $class->archived_at;
                 @endphp
                 <article class="cl-card">
                     <h3>{{ $class->name }}</h3>
                     <div class="cl-meta">
                         {{ $class->students_count }} students
                         · {{ $class->activities_count }} activities
-                        @if($semesterEnd)
-                            · Archived {{ $semesterEnd->diffForHumans() }}
+                        @if($class->archived_at)
+                            · Archived {{ $class->archived_at->diffForHumans() }}
+                        @endif
+                        @if($class->auto_archived)
+                            · Auto-archived
                         @endif
                     </div>
                     <div class="cl-semester">
@@ -200,9 +203,16 @@
                             <span>Semester end</span>
                             <strong>{{ $semesterEnd?->format('M j, Y') ?? '—' }}</strong>
                         </div>
+                        <div class="cl-semester-row">
+                            <span>Archived on</span>
+                            <strong>{{ $class->archived_at?->format('M j, Y') ?? '—' }}</strong>
+                        </div>
                         @if($semesterStart && $semesterEnd)
                             <div class="cl-semester-range">
                                 {{ $semesterStart->format('M j, Y') }} → {{ $semesterEnd->format('M j, Y') }}
+                                @if($class->auto_archived)
+                                    · ended automatically
+                                @endif
                             </div>
                         @endif
                     </div>

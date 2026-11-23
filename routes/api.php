@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\EventRegistrationController;
 use App\Http\Controllers\Api\AdminNotificationController;
 use App\Http\Controllers\Api\AdminProfileController;
 use App\Http\Controllers\Api\FranchiseApplicationController;
+use App\Http\Controllers\Api\MemberModuleApiController;
 use App\Http\Controllers\Api\MemberPostController;
 use App\Http\Controllers\Api\MemberPublicProfileController;
 use App\Http\Controllers\Api\MemberRepostController;
@@ -264,6 +265,8 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     });
 
     Route::prefix('working')->middleware(['auth:sanctum', 'role:working'])->group(function () {
+    Route::get('modules', [MemberModuleApiController::class, 'index']);
+    Route::get('modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
     Route::get('dashboard', [WorkingApiController::class, 'dashboard']);
     Route::get('ads', [WorkingApiController::class, 'adsIndex']);
     Route::get('ads/saved', [WorkingApiController::class, 'savedAds']);
@@ -327,6 +330,8 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
 
 // Non-working API — events, content (ads), documents + engagement
 Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->group(function () {
+    Route::get('modules', [MemberModuleApiController::class, 'index']);
+    Route::get('modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
     Route::get('events', [EventRegistrationController::class, 'eventsIndex']);
     Route::get('events/my-registrations', [EventRegistrationController::class, 'myRegistrations']);
     Route::delete('events/comments/{comment}', [EventEngagementController::class, 'destroyComment']);
@@ -375,6 +380,18 @@ Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->
     Route::post('notifications/read-all', [WorkingApiController::class, 'markAllNotificationsRead']);
 });
 
+
+// Shared member modules — guest / working / non_working / business
+Route::prefix('member')->middleware(['auth:sanctum', 'role:guest,working,non_working,business'])->group(function () {
+    Route::get('modules', [MemberModuleApiController::class, 'index']);
+    Route::get('modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
+});
+
+// Business API — Super Admin modules for business accounts
+Route::prefix('business')->middleware(['auth:sanctum', 'role:business'])->group(function () {
+    Route::get('modules', [MemberModuleApiController::class, 'index']);
+    Route::get('modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
+});
 
 require __DIR__ . '/api_expenses.php';
 
@@ -823,6 +840,8 @@ Route::prefix('chat')
 
     // Authenticated endpoints (require auth:sanctum)
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/modules', [MemberModuleApiController::class, 'index']);
+        Route::get('/modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
         Route::get('/my-downloads', [GuestApiController::class, 'myDownloads']);
         Route::get('/my-views', [GuestApiController::class, 'myViews']);
         Route::put('/notifications/{id}/read', [GuestApiController::class, 'markNotificationRead']);

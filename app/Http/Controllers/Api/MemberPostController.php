@@ -96,6 +96,7 @@ class MemberPostController extends Controller
             'body' => $validated['body'],
             'type' => $validated['type'],
             'category' => $validated['category'] ?? 'general',
+            'viewable_by' => ['all'],
             'file_path' => $filePath,
             'file_type' => $fileType,
             'created_by' => Auth::id(),

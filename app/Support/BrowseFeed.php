@@ -15,9 +15,9 @@ class BrowseFeed
      *
      * @param  array<int, string>  $documentRoles  Roles allowed in documents.viewable_by
      */
-    public static function build(array $documentRoles = ['all'], int $perType = 20, int $limit = 40): Collection
+    public static function build(array $documentRoles = ['all'], int $perType = 20, int $limit = 40, ?string $contentRole = null): Collection
     {
-        $contents = static::contents($perType)->map(function ($item) {
+        $contents = static::contents($perType, $contentRole)->map(function ($item) {
             $item->feed_type = 'content';
             $item->feed_at = $item->created_at;
 
@@ -46,7 +46,7 @@ class BrowseFeed
             ->take($limit);
     }
 
-    protected static function contents(int $limit): Collection
+    protected static function contents(int $limit, ?string $contentRole = null): Collection
     {
         $query = Content::query()
             ->where('status', 'approved')
@@ -57,6 +57,10 @@ class BrowseFeed
                 $q->whereNull('expires_at')
                     ->orWhere('expires_at', '>', now());
             });
+        }
+
+        if ($contentRole && Schema::hasColumn('contents', 'viewable_by')) {
+            $query->viewableBy($contentRole);
         }
 
         return $query->latest()->take($limit)->get();

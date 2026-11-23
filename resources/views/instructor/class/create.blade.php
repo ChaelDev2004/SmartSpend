@@ -310,6 +310,33 @@
                     >
                     <p class="cc-hint">Students will see this name when they scan the QR or enter the join code.</p>
 
+                    <label class="cc-label" for="course_code">Course code <span style="color:#e11d48;">*</span></label>
+                    <input
+                        id="course_code"
+                        type="text"
+                        name="course_code"
+                        value="{{ old('course_code') }}"
+                        required
+                        maxlength="40"
+                        pattern="[A-Za-z0-9\-_]+"
+                        class="cc-input"
+                        placeholder="e.g. ACCT-101"
+                        autocomplete="off"
+                        style="text-transform:uppercase; font-family:ui-monospace,monospace; letter-spacing:.04em;"
+                    >
+                    <p class="cc-hint">Required. Letters, numbers, dashes, or underscores only. Must be unique among active classes.</p>
+
+                    <label class="cc-label" for="semester_ends_at">Semester end date</label>
+                    <input
+                        id="semester_ends_at"
+                        type="date"
+                        name="semester_ends_at"
+                        value="{{ old('semester_ends_at') }}"
+                        min="{{ now()->toDateString() }}"
+                        class="cc-input"
+                    >
+                    <p class="cc-hint">When this date passes, the class is automatically moved to archive (you can still restore it).</p>
+
                     <div class="cc-actions">
                         <button type="submit" class="cc-btn cc-btn-primary">
                             <i class="fas fa-plus"></i> Create class
@@ -332,7 +359,12 @@
             @if($createdClass)
                 <div class="cc-kicker">Ready to share</div>
                 <h2 style="font-family:'Fraunces',serif; font-size:1.45rem; margin:0 0 6px;">{{ $createdClass->name }}</h2>
-                <p style="color:var(--muted); margin:0 0 14px; font-size:.9rem;">Students can join with this code or QR.</p>
+                @if($createdClass->course_code)
+                    <p style="margin:0 0 8px; font-size:.85rem; font-weight:800; color:var(--accent); letter-spacing:.04em;">
+                        Course code: {{ $createdClass->course_code }}
+                    </p>
+                @endif
+                <p style="color:var(--muted); margin:0 0 14px; font-size:.9rem;">Students can join with this join code or QR.</p>
 
                 <div class="cc-code">
                     <div>
