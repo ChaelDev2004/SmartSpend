@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\MailSetting;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
@@ -21,7 +22,8 @@ class SendUserCredentials extends Mailable
 
     public function build()
     {
-        return $this->subject('Your Account Credentials')
-                    ->view('emails.user-credentials');
+        return $this->from(MailSetting::fromAddress(), MailSetting::fromName())
+            ->subject('Your Account Credentials')
+            ->view('emails.user-credentials');
     }
 }

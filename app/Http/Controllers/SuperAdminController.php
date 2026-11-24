@@ -61,20 +61,27 @@ class SuperAdminController extends Controller
             'name'  => 'required|string|max:255',
             'email' => 'required|email|unique:users',
             'role'  => ['required', Rule::in(User::ROLES)],
+            'password' => ['nullable', 'confirmed', 'min:8'],
         ];
 
-        if ($request->role === 'cbma_student') {
-            $rules['student_id'] = 'nullable|unique:users';
+        if ($request->role === 'cbma_student' && Schema::hasColumn('users', 'student_id')) {
+            $rules['student_id'] = 'nullable|unique:users,student_id';
         }
 
-        if ($request->role === 'instructor_admin') {
-            $rules['employee_id'] = 'nullable|unique:users';
+        if ($request->role === 'instructor_admin' && Schema::hasColumn('users', 'employee_id')) {
+            $rules['employee_id'] = 'nullable|unique:users,employee_id';
         }
 
         $validated = $request->validate($rules);
-        $password = Str::random(10);
+        $password = filled($validated['password'] ?? null)
+            ? $validated['password']
+            : Str::random(10);
 
-        if ($request->role === 'cbma_student' && empty($validated['student_id'])) {
+        if (
+            $request->role === 'cbma_student'
+            && Schema::hasColumn('users', 'student_id')
+            && empty($validated['student_id'])
+        ) {
             $year = now()->year;
             $lastStudent = User::whereNotNull('student_id')
                 ->whereYear('created_at', $year)
@@ -88,37 +95,85 @@ class SuperAdminController extends Controller
             $validated['student_id'] = $year . str_pad($next, 4, '0', STR_PAD_LEFT);
         }
 
-        $user = User::create([
-            'name'        => $validated['name'],
-            'email'       => $validated['email'],
-            'role'        => $validated['role'],
-            'student_id'  => $validated['student_id'] ?? null,
-            'employee_id' => $validated['employee_id'] ?? null,
-            'password'    => Hash::make($password),
-            'is_active'   => true,
-        ]);
+        $payload = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'role' => $validated['role'],
+            'password' => $password,
+            'is_active' => true,
+        ];
 
+        if (Schema::hasColumn('users', 'student_id')) {
+            $payload['student_id'] = $validated['student_id'] ?? null;
+        }
+
+        if (Schema::hasColumn('users', 'employee_id')) {
+            $payload['employee_id'] = $validated['employee_id'] ?? null;
+        }
+
+        if ($request->role === 'business' && Schema::hasColumn('users', 'franchise_approved_at')) {
+            $payload['franchise_approved_at'] = now();
+        }
+
+        $user = User::create($payload);
+
+        // Admin-created accounts are trusted — mark email verified, then force-send password.
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        $emailSent = false;
+        $emailError = null;
         try {
-            Mail::to($user->email)->send(new SendUserCredentials($user, $password));
-            $emailStatus = "Login credentials sent to {$user->email}.";
+            Mail::mailer(config('mail.default'))
+                ->to($user->email)
+                ->send(new SendUserCredentials($user->fresh(), $password));
+            $emailSent = true;
         } catch (\Throwable $e) {
-            \Log::error('Credential email failed: ' . $e->getMessage());
-            $emailStatus = "Email could not be sent (check MAIL_* settings). Temporary password: {$password}";
+            $emailError = $e->getMessage();
+            \Log::error('Credential email failed for user '.$user->id.': '.$emailError);
+
+            // One forced retry before surfacing failure.
+            try {
+                Mail::mailer(config('mail.default'))
+                    ->to($user->email)
+                    ->send(new SendUserCredentials($user->fresh(), $password));
+                $emailSent = true;
+                $emailError = null;
+            } catch (\Throwable $retry) {
+                $emailError = $retry->getMessage();
+                \Log::error('Credential email retry failed for user '.$user->id.': '.$emailError);
+            }
         }
 
         $this->notifySuperAdminAboutNewUser($user, Auth::user());
 
-        $enrollNote = '';
+        $enrollNote = null;
         if ($user->role === 'cbma_student') {
             $enrolledClass = StudentAutoEnrollService::enrollInNewestActiveClass($user);
             if ($enrolledClass) {
-                $enrollNote = " Enrolled in {$enrolledClass->name}.";
+                $enrollNote = "Enrolled in {$enrolledClass->name}.";
             }
         }
 
-        return redirect()
+        $redirect = redirect()
             ->route('user-management')
-            ->with('success', "User created successfully. {$emailStatus}{$enrollNote}");
+            ->with('created_user', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => User::formatRoleLabel($user->role),
+                'password' => $password,
+                'email_sent' => $emailSent,
+                'email_verified' => true,
+                'enroll_note' => $enrollNote,
+            ]);
+
+        if ($emailSent) {
+            return $redirect->with('success', 'User created. Password was sent to '.$user->email.'.');
+        }
+
+        return $redirect->with(
+            'error',
+            'User was created and email marked verified, but the password email failed to send. Copy the password from the modal and share it, then check MAIL_* settings. '.($emailError ? '('.$emailError.')' : '')
+        );
     }
 
     /**
@@ -1367,6 +1422,32 @@ class SuperAdminController extends Controller
         return back()->with('success', 'Archive retention updated to ' . $validated['purge_after_days'] . ' days.');
     }
 
+    public function mailSettings()
+    {
+        $settings = \App\Models\MailSetting::current();
+
+        return view('superadmin.settings.mail', compact('settings'));
+    }
+
+    public function updateMailSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'from_address' => 'required|email|max:255',
+            'from_name' => 'required|string|max:255',
+        ]);
+
+        $settings = \App\Models\MailSetting::current();
+        $settings->fill([
+            'from_address' => $validated['from_address'],
+            'from_name' => $validated['from_name'],
+            'updated_by' => Auth::id(),
+        ])->save();
+
+        \App\Models\MailSetting::applyToConfig();
+
+        return back()->with('success', 'Mail sender updated. Outgoing emails will use '.$validated['from_address'].'.');
+    }
+
     public function showDeleteConfirmation(User $user)
     {
         if ($user->id === auth()->id()) {
@@ -1389,9 +1470,10 @@ class SuperAdminController extends Controller
     {
         $user = Auth::user();
         $contacts = \App\Services\ChatService::contactsFor($user);
+        $groups = \App\Services\ChatService::groupsFor($user);
         $unreadCounts = $contacts->pluck('unread_count', 'id');
 
-        return view('superadmin.chat.index', compact('contacts', 'unreadCounts'));
+        return view('superadmin.chat.index', compact('contacts', 'groups', 'unreadCounts'));
     }
 
     /**
@@ -1432,15 +1514,9 @@ class SuperAdminController extends Controller
     {
         $user = Auth::user();
 
-        $users = User::where('id', '!=', $user->id)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name', 'email', 'role', 'profile_image', 'last_login_at']);
-
-        foreach ($users as $contact) {
-            $contact->is_online = $this->isUserOnline($contact);
-            $contact->role_display = $contact->role_label;
-        }
+        $users = \App\Services\ChatService::eligibleGroupMembers($user)
+            ->sortBy('name')
+            ->values();
 
         return response()->json($users);
     }
@@ -1528,10 +1604,35 @@ class SuperAdminController extends Controller
 
         $messages = Message::where('group_id', $groupId)
             ->with(['sender', 'group'])
-            ->orderBy('created_at', 'desc')
-            ->paginate(50);
+            ->orderBy('created_at', 'asc')
+            ->limit(200)
+            ->get();
 
-        return response()->json($messages);
+        $payload = $messages->map(function ($message) {
+            return [
+                'id' => (int) $message->id,
+                'sender_id' => (int) $message->sender_id,
+                'receiver_id' => $message->receiver_id ? (int) $message->receiver_id : null,
+                'group_id' => $message->group_id ? (int) $message->group_id : null,
+                'message' => $message->message,
+                'type' => $message->type,
+                'file_path' => $message->file_path,
+                'is_read' => (bool) $message->is_read,
+                'read_at' => optional($message->read_at)->toIso8601String(),
+                'created_at' => optional($message->created_at)->toIso8601String(),
+                'updated_at' => optional($message->updated_at)->toIso8601String(),
+                'sender' => $message->sender ? [
+                    'id' => (int) $message->sender->id,
+                    'name' => $message->sender->name,
+                    'role' => $message->sender->role,
+                ] : null,
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $payload,
+        ]);
     }
 
     /**
@@ -1862,37 +1963,95 @@ private function createMessageNotification($message, $receiver, $sender)
      */
     public function createChatGroup(Request $request)
     {
+        $user = Auth::user();
+
+        if (!\App\Services\ChatService::canCreateGroup($user)) {
+            return response()->json(['error' => 'You are not allowed to create groups.'], 403);
+        }
+
+        $members = $request->input('members', []);
+        if (is_string($members)) {
+            $members = json_decode($members, true) ?: [];
+        }
+
+        $allowedRoles = $request->input('allowed_roles', []);
+        if (is_string($allowedRoles)) {
+            $allowedRoles = json_decode($allowedRoles, true) ?: [];
+        }
+        $allowedRoles = \App\Services\ChatService::normalizeRoles((array) $allowedRoles);
+
+        $request->merge([
+            'members' => array_values(array_map('intval', (array) $members)),
+            'allowed_roles' => $allowedRoles,
+        ]);
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'members' => 'required|array',
-            'members.*' => 'exists:users,id'
+            'description' => 'nullable|string|max:500',
+            'allowed_roles' => 'nullable|array',
+            'allowed_roles.*' => 'in:' . implode(',', \App\Services\ChatService::ALL_ROLES),
+            'members' => 'required|array|min:1',
+            'members.*' => 'exists:users,id',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $user = Auth::user();
+        $memberIds = collect($request->members)->unique()->values();
+        $allowedRoles = $request->allowed_roles ?: \App\Services\ChatService::creatableGroupRoles($user);
+
+        if (!\App\Services\ChatService::validateGroupCreation($user, $allowedRoles)) {
+            return response()->json(['error' => 'Invalid roles for this group.'], 422);
+        }
+
+        $memberIds = \App\Services\ChatService::filterAddableMemberIds($user, $memberIds->all(), $allowedRoles);
+
+        if ($memberIds->isEmpty()) {
+            return response()->json(['error' => 'Select at least one user to add to the group.'], 422);
+        }
+
+        $memberModels = User::whereIn('id', $memberIds)->get();
+        $allowedRoles = \App\Services\ChatService::resolveGroupAllowedRoles($user, $allowedRoles, $memberModels);
 
         $group = ChatGroup::create([
             'name' => $request->name,
             'description' => $request->description,
             'created_by' => $user->id,
-            'allowed_roles' => ['super_admin', 'admin', 'dean', 'sub_admin', 'instructor_admin', 'cbma_student']
+            'allowed_roles' => $allowedRoles,
         ]);
 
         $group->members()->attach($user->id, ['is_admin' => true]);
 
-        foreach ($request->members as $memberId) {
-            if ($memberId != $user->id) {
-                $group->members()->attach($memberId, ['is_admin' => false]);
+        $addedMembers = [];
+        foreach ($memberModels as $member) {
+            if ((int) $member->id === (int) $user->id) {
+                continue;
             }
+
+            if (!$group->isAllowedRole($member->role)) {
+                continue;
+            }
+
+            $group->members()->attach($member->id, ['is_admin' => false]);
+            $addedMembers[] = $member;
+        }
+
+        Message::create([
+            'group_id' => $group->id,
+            'sender_id' => $user->id,
+            'message' => $user->name . ' created the group'
+                . (count($addedMembers) ? ' and added ' . collect($addedMembers)->pluck('name')->join(', ') : ''),
+            'type' => 'system',
+        ]);
+
+        if (!empty($addedMembers)) {
+            \App\Services\ChatService::notifyAddedToGroup($user, $group, $addedMembers);
         }
 
         return response()->json([
             'success' => true,
-            'group' => $group->load('members')
+            'group' => $group->load(['members', 'creator']),
         ]);
     }
 
@@ -2180,69 +2339,6 @@ private function createMessageNotification($message, $receiver, $sender)
                 : 'MOP event posted. GCash details are visible to the roles you selected.');
     }
 
-    public function createContent()
-    {
-        return redirect()->route('superadmin.content.pending');
-    }
-
-    public function storeContent(Request $request)
-    {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'body' => 'required|string',
-            'type' => 'required|in:text,image,video,pdf',
-            'category' => 'nullable|string|max:255',
-            'file' => 'nullable|file|max:10240',
-            'video_url' => 'nullable|url',
-        ]);
-
-        if ($validated['type'] === 'video' && ! $request->hasFile('file') && empty($validated['video_url'])) {
-            return back()->withInput()->withErrors([
-                'video_url' => 'Add a video URL or upload a video file.',
-            ]);
-        }
-
-        $filePath = null;
-        $fileType = null;
-        if ($request->hasFile('file')) {
-            $file = $request->file('file');
-            $filePath = $validated['type'] === 'video'
-                ? $file->store('contents/videos', 'public')
-                : $file->store('contents', 'public');
-            $fileType = $file->getClientOriginalExtension();
-        }
-
-        $content = Content::create([
-            'title' => $validated['title'],
-            'body' => $validated['body'],
-            'type' => $validated['type'],
-            'category' => $validated['category'] ?? 'general',
-            'viewable_by' => ['all'],
-            'file_path' => $filePath,
-            'file_type' => $fileType,
-            'video_url' => $validated['type'] === 'video' ? ($validated['video_url'] ?? null) : null,
-            'created_by' => Auth::id(),
-            'status' => 'approved',
-            'approved_by' => Auth::id(),
-            'approved_at' => now(),
-            'view_count' => 0,
-        ]);
-
-        NotificationService::notifyRole(User::memberRoles(), 'content_published', [
-            'title' => 'New content',
-            'message' => 'Super Admin posted "' . $content->title . '".',
-            'icon' => 'file-lines',
-            'color' => 'success',
-            'link' => route('nonWorking.content.index'),
-            'action_url' => route('nonWorking.content.index'),
-            'action_text' => 'View content',
-        ]);
-
-        return redirect()
-            ->route('superadmin.content.pending')
-            ->with('success', 'Content published. Guest, working, non-working, and business users can see it now.');
-    }
-
     public function eventsToPost(Request $request)
     {
         $filter = $request->input('filter', 'all');
@@ -2450,8 +2546,10 @@ private function createMessageNotification($message, $receiver, $sender)
 
     public function eventMembers()
     {
-        $events = Event::query()
-            ->whereIn('purpose', [Event::PURPOSE_MOP, 'mop'])
+        $mopEvents = Event::query()->whereIn('purpose', [Event::PURPOSE_MOP, 'mop']);
+
+        $events = (clone $mopEvents)
+            ->with(['creator'])
             ->withCount([
                 'registrations',
                 'registrations as pending_registrations_count' => fn ($query) => $query->where('status', EventRegistration::STATUS_PENDING),
@@ -2460,7 +2558,20 @@ private function createMessageNotification($message, $receiver, $sender)
             ->latest('event_date')
             ->paginate(20);
 
-        return view('superadmin.events.members', compact('events'));
+        $eventIds = (clone $mopEvents)->pluck('id');
+        $counts = [
+            'events' => $eventIds->count(),
+            'pending' => EventRegistration::query()
+                ->whereIn('event_id', $eventIds)
+                ->where('status', EventRegistration::STATUS_PENDING)
+                ->count(),
+            'joined' => EventRegistration::query()
+                ->whereIn('event_id', $eventIds)
+                ->where('status', EventRegistration::STATUS_APPROVED)
+                ->count(),
+        ];
+
+        return view('superadmin.events.members', compact('events', 'counts'));
     }
 
     public function eventMemberShow(Event $event)
@@ -2507,11 +2618,47 @@ private function createMessageNotification($message, $receiver, $sender)
         }
     }
 
+    /**
+     * Business member posts publish immediately — clear any leftover pending rows.
+     */
+    private function autoApproveBusinessMemberPosts(): void
+    {
+        $approverId = Auth::id();
+        $now = now();
+
+        Content::query()
+            ->where('status', 'pending')
+            ->whereHas('creator', fn ($query) => $query->where('role', 'business'))
+            ->update([
+                'status' => 'approved',
+                'approved_by' => $approverId,
+                'approved_at' => $now,
+                'rejected_by' => null,
+                'rejected_at' => null,
+                'rejection_reason' => null,
+            ]);
+
+        Event::query()
+            ->whereNull('posted_at')
+            ->whereNull('cancelled_at')
+            ->where('status', '!=', 'rejected')
+            ->whereHas('creator', fn ($query) => $query->where('role', 'business'))
+            ->each(function (Event $event) use ($now) {
+                $event->update([
+                    'status' => Event::STATUS_APPROVED,
+                    'posted_by' => $event->posted_by ?? $event->created_by,
+                    'posted_at' => $now,
+                ]);
+            });
+    }
+
     public function pendingContent(Request $request)
     {
-        $filter = $request->input('filter', 'all');
+        $this->autoApproveBusinessMemberPosts();
+
+        $filter = $request->input('filter', 'pending');
         if (! in_array($filter, ['all', 'pending', 'approved', 'rejected', 'suspended'], true)) {
-            $filter = 'all';
+            $filter = 'pending';
         }
 
         $query = Content::with('creator');
@@ -2526,13 +2673,18 @@ private function createMessageNotification($message, $receiver, $sender)
             ->paginate(20)
             ->withQueryString();
 
+        $statusCounts = Content::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
         $counts = [
-            'all' => Content::count(),
-            'pending' => Content::where('status', 'pending')->count(),
-            'approved' => Content::where('status', 'approved')->count(),
-            'rejected' => Content::where('status', 'rejected')->count(),
-            'suspended' => Content::where('status', 'suspended')->count(),
+            'pending' => (int) ($statusCounts['pending'] ?? 0),
+            'approved' => (int) ($statusCounts['approved'] ?? 0),
+            'rejected' => (int) ($statusCounts['rejected'] ?? 0),
+            'suspended' => (int) ($statusCounts['suspended'] ?? 0),
         ];
+        $counts['all'] = array_sum($counts);
 
         return view('superadmin.content.pending', compact('contents', 'filter', 'counts'));
     }
@@ -2577,96 +2729,6 @@ private function createMessageNotification($message, $receiver, $sender)
         $content->load('creator');
 
         return view('superadmin.content.show', compact('content'));
-    }
-
-    public function editContent(Content $content)
-    {
-        return view('superadmin.content.edit', compact('content'));
-    }
-
-    public function updateContent(Request $request, Content $content)
-    {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'body' => 'required|string',
-            'type' => 'required|in:text,image,video,pdf',
-            'category' => 'nullable|string|max:255',
-            'file' => 'nullable|file|max:10240',
-            'video_url' => 'nullable|url',
-            'status' => 'required|in:pending,approved,rejected,suspended',
-            'remove_file' => 'nullable|boolean',
-        ]);
-
-        $willHaveFile = $request->hasFile('file')
-            || ($content->file_path && ! $request->boolean('remove_file'));
-
-        if ($validated['type'] === 'video' && ! $willHaveFile && empty($validated['video_url'])) {
-            return back()->withInput()->withErrors([
-                'video_url' => 'Add a video URL or upload a video file.',
-            ]);
-        }
-
-        $payload = [
-            'title' => $validated['title'],
-            'body' => $validated['body'],
-            'type' => $validated['type'],
-            'category' => $validated['category'] ?? 'general',
-            'status' => $validated['status'],
-            'video_url' => $validated['type'] === 'video' ? ($validated['video_url'] ?? null) : null,
-        ];
-
-        if ($request->boolean('remove_file') && $content->file_path) {
-            Storage::disk('public')->delete($content->file_path);
-            $payload['file_path'] = null;
-            $payload['file_type'] = null;
-        }
-
-        if ($request->hasFile('file')) {
-            if ($content->file_path) {
-                Storage::disk('public')->delete($content->file_path);
-            }
-            $file = $request->file('file');
-            $payload['file_path'] = $validated['type'] === 'video'
-                ? $file->store('contents/videos', 'public')
-                : $file->store('contents', 'public');
-            $payload['file_type'] = $file->getClientOriginalExtension();
-        }
-
-        if ($validated['status'] === 'approved' && $content->status !== 'approved') {
-            $payload['approved_by'] = Auth::id();
-            $payload['approved_at'] = now();
-            $payload['rejected_by'] = null;
-            $payload['rejected_at'] = null;
-            $payload['rejection_reason'] = null;
-            $payload['suspended_at'] = null;
-            $payload['suspended_by'] = null;
-            $payload['suspension_reason'] = null;
-        }
-
-        if ($validated['status'] === 'rejected' && $content->status !== 'rejected') {
-            $payload['rejected_by'] = Auth::id();
-            $payload['rejected_at'] = now();
-        }
-
-        $content->update($payload);
-
-        return redirect()
-            ->route('superadmin.content.show', $content)
-            ->with('success', 'Content updated successfully.');
-    }
-
-    public function deleteContent(Content $content)
-    {
-        if ($content->file_path) {
-            Storage::disk('public')->delete($content->file_path);
-        }
-
-        $title = $content->title;
-        $content->delete();
-
-        return redirect()
-            ->route('superadmin.content.pending')
-            ->with('success', 'Content "' . $title . '" deleted.');
     }
 
     public function applyRequests(Request $request)

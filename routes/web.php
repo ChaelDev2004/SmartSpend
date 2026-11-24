@@ -246,6 +246,9 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     Route::post('/android-app/from-path', [SuperAdminController::class, 'publishAndroidAppFromPath'])->name('superadmin.android-app.from-path');
     Route::delete('/android-app', [SuperAdminController::class, 'removeAndroidApp'])->name('superadmin.android-app.remove');
 
+    Route::get('/settings', [SuperAdminController::class, 'mailSettings'])->name('superadmin.settings');
+    Route::post('/settings/mail', [SuperAdminController::class, 'updateMailSettings'])->name('superadmin.settings.mail');
+
     Route::prefix('documents')->name('superadmin.documents.')->group(function () {
         Route::get('/', [DocumentManagementController::class, 'index'])->name('index');
         Route::get('/create', [DocumentManagementController::class, 'create'])->name('create');
@@ -276,15 +279,10 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     Route::get('/events/{event}/edit', [SuperAdminController::class, 'editEvent'])->name('superadmin.events.edit');
     Route::put('/events/{event}', [SuperAdminController::class, 'updateEvent'])->name('superadmin.events.update');
     Route::delete('/events/{event}', [SuperAdminController::class, 'deleteEvent'])->name('superadmin.events.destroy');
-    Route::get('/content/create', [SuperAdminController::class, 'createContent'])->name('superadmin.content.create');
-    Route::post('/content', [SuperAdminController::class, 'storeContent'])->name('superadmin.content.store');
     Route::get('/content/pending', [SuperAdminController::class, 'pendingContent'])->name('superadmin.content.pending');
     Route::post('/content/{content}/approve', [SuperAdminController::class, 'approveContent'])->name('superadmin.content.approve');
     Route::post('/content/{content}/reject', [SuperAdminController::class, 'rejectContent'])->name('superadmin.content.reject');
     Route::get('/content/{content}', [SuperAdminController::class, 'showContent'])->name('superadmin.content.show');
-    Route::get('/content/{content}/edit', [SuperAdminController::class, 'editContent'])->name('superadmin.content.edit');
-    Route::put('/content/{content}', [SuperAdminController::class, 'updateContent'])->name('superadmin.content.update');
-    Route::delete('/content/{content}', [SuperAdminController::class, 'deleteContent'])->name('superadmin.content.destroy');
 
     Route::get('/modules', [MemberModuleController::class, 'index'])->name('superadmin.modules.index');
     Route::get('/modules/create', [MemberModuleController::class, 'create'])->name('superadmin.modules.create');

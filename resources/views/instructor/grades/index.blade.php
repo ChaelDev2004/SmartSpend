@@ -51,8 +51,13 @@
     border-bottom: 1px solid var(--line); align-items: center;
 }
 .ig-filters input, .ig-filters select {
-    border: 1px solid var(--line); border-radius: 12px; background: #fff;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
     padding: 9px 12px; font: inherit; font-weight: 600; color: var(--ink); min-width: 0;
+    color-scheme: inherit;
+}
+.ig-filters select option {
+    background: var(--surface);
+    color: var(--ink);
 }
 .ig-filters input { flex: 1 1 180px; }
 .ig-filters select { flex: 0 1 160px; }
@@ -61,13 +66,13 @@
     padding: 9px 14px; font: inherit; font-weight: 800; cursor: pointer; text-decoration: none;
     background: var(--accent); color: #fff;
 }
-.ig-btn.is-ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.ig-btn.is-ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 
 .ig-table-wrap { overflow: auto; }
 .ig-table { width: 100%; border-collapse: collapse; min-width: 860px; }
 .ig-table th {
     text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .07em;
-    color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--line); background: #fafcfb;
+    color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2);
 }
 .ig-table td {
     padding: 13px 14px; border-bottom: 1px solid var(--line); vertical-align: middle;

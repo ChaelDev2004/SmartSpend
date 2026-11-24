@@ -22,6 +22,7 @@ class ChatService
         'guest',
         'working',
         'non_working',
+        'business',
         'sub_admin',
     ];
 
@@ -210,19 +211,38 @@ class ChatService
     }
 
     /**
+     * Super Admin / Sub Admin / Dean can see every active account.
+     */
+    public static function canMessageAllRoles(User|string|null $userOrRole): bool
+    {
+        $role = $userOrRole instanceof User
+            ? self::canonicalRole($userOrRole->role)
+            : self::canonicalRole($userOrRole);
+
+        return in_array($role, array_merge(
+            ['super_admin', 'sub_admin'],
+            User::adminEquivalentRoles()
+        ), true);
+    }
+
+    /**
      * People this user can start a chat with, plus anyone they already talk to.
      */
     public static function contactsFor(User $user): Collection
     {
-        $allowedRoles = self::getAllowedReceivers($user->role);
+        $allowedRoles = User::expandRoles(self::getAllowedReceivers($user->role));
         $threadIds = self::threadPartnerIds((int) $user->id);
+        $canMessageAll = self::canMessageAllRoles($user);
 
         $contacts = User::query()
             ->notArchived()
             ->where('id', '!=', $user->id)
-            ->where(function ($query) use ($allowedRoles, $threadIds) {
-                $query->where(function ($allowed) use ($allowedRoles) {
+            ->where(function ($query) use ($allowedRoles, $threadIds, $canMessageAll) {
+                $query->where(function ($allowed) use ($allowedRoles, $canMessageAll) {
                     $allowed->where('is_active', true);
+                    if ($canMessageAll) {
+                        return;
+                    }
                     if (!empty($allowedRoles)) {
                         $allowed->whereIn('role', $allowedRoles);
                     } else {

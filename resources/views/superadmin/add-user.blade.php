@@ -122,7 +122,7 @@
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
                         <circle cx="8" cy="8" r="6.5"/><path d="M8 7v4M8 5v.5"/>
                     </svg>
-                    A temporary password will be auto-generated and sent to the user's email.
+                    Set a password below, or leave it blank to auto-generate one. The email is marked verified and the password is force-sent to that address.
                 </div>
 
                 <form action="{{ route('superadmin.store-user') }}" method="POST">
@@ -164,6 +164,45 @@
                         @error('email')
                             <div style="font-size:12px;color:#A32D2D;margin-top:4px;">{{ $message }}</div>
                         @enderror
+                    </div>
+
+                    {{-- Password --}}
+                    <div class="au-field">
+                        <label class="au-label" for="password">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <rect x="3" y="7" width="10" height="7" rx="1.5"/>
+                                <path d="M5.5 7V5a2.5 2.5 0 015 0v2"/>
+                            </svg>
+                            Password
+                        </label>
+                        <div class="au-input-wrap">
+                            <input type="password" name="password" id="password"
+                                   class="au-input {{ $errors->has('password') ? 'error' : '' }}"
+                                   placeholder="Leave blank to auto-generate"
+                                   autocomplete="new-password"
+                                   minlength="8">
+                        </div>
+                        <div class="au-field-hint">Optional. Minimum 8 characters if you set one.</div>
+                        @error('password')
+                            <div style="font-size:12px;color:#A32D2D;margin-top:4px;">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="au-field">
+                        <label class="au-label" for="password_confirmation">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <rect x="3" y="7" width="10" height="7" rx="1.5"/>
+                                <path d="M5.5 7V5a2.5 2.5 0 015 0v2"/>
+                            </svg>
+                            Confirm password
+                        </label>
+                        <div class="au-input-wrap">
+                            <input type="password" name="password_confirmation" id="password_confirmation"
+                                   class="au-input {{ $errors->has('password_confirmation') ? 'error' : '' }}"
+                                   placeholder="Repeat password"
+                                   autocomplete="new-password"
+                                   minlength="8">
+                        </div>
                     </div>
 
                     <div class="au-divider"></div>

@@ -489,13 +489,13 @@
             pointer-events: auto;
         }
 
-        /* Arrow caret */
+        /* Arrow caret — matches dropdown header */
         .notif-dropdown::before, .chat-dropdown::before {
             content: '';
             position: absolute;
             top: -6px; right: 12px;
             width: 12px; height: 12px;
-            background: var(--surface);
+            background: var(--sidebar-bg2);
             transform: rotate(45deg);
             border-radius: 2px;
             border-left: 1px solid var(--line);
@@ -586,16 +586,16 @@
             width: 10px;
             height: 10px;
             background: #22c55e;
-            border: 2px solid white;
+            border: 2px solid var(--surface);
             border-radius: 50%;
             z-index: 2;
         }
 
-        .nd-info    { background: #dbeafe; color: #2563eb; }
-        .nd-success { background: #d1fae5; color: #059669; }
-        .nd-warning { background: #fef3c7; color: #d97706; }
-        .nd-primary { background: #ede9fe; color: #7c3aed; }
-        .nd-danger  { background: #fee2e2; color: #dc2626; }
+        .nd-info    { background: rgba(37,99,235,.14); color: #3b82f6; }
+        .nd-success { background: var(--ok-soft); color: var(--ok); }
+        .nd-warning { background: var(--warn-soft); color: var(--warn); }
+        .nd-primary { background: rgba(124,58,237,.14); color: #8b5cf6; }
+        .nd-danger  { background: var(--danger-soft); color: var(--danger); }
         .nd-default { background: var(--surface-2); color: var(--muted); }
 
         /* Content */
@@ -730,7 +730,7 @@
             position: absolute;
             top: -6px; right: 18px;
             width: 12px; height: 12px;
-            background: var(--surface);
+            background: var(--sidebar-bg2);
             transform: rotate(45deg);
             border-radius: 2px;
             border-left: 1px solid var(--line);
@@ -739,7 +739,7 @@
 
         .dd-header {
             padding: 16px 16px 14px;
-            background: linear-gradient(135deg, #0b3d36 0%, #0e4f46 100%);
+            background: linear-gradient(135deg, var(--sidebar-bg) 0%, var(--sidebar-bg2) 100%);
             display: flex;
             align-items: center;
             gap: 12px;

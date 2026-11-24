@@ -33,7 +33,7 @@
     @livewireStyles
     <link rel="stylesheet" href="{{ asset('css/theme-switch.css') }}">
     @if (Request::is('superadmin*') || str_starts_with((string) optional(request()->route())->getName(), 'superadmin.'))
-        <link rel="stylesheet" href="{{ asset('css/superadmin-forms.css') }}?v=1">
+        <link rel="stylesheet" href="{{ asset('css/superadmin-forms.css') }}?v=3">
     @endif
     <style>
         html.dark-mode body {

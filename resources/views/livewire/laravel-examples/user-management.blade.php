@@ -222,6 +222,135 @@ foreach ($facultyGroups as $key => $group) {
 
     .au-alert-close:hover { opacity: 1; }
 
+    /* ── Created-user success modal ──────────────── */
+    .au-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 1200;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(16, 32, 24, .48);
+    }
+    .au-modal.is-open { display: flex; }
+    .au-modal-panel {
+        width: min(460px, 100%);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 20px 50px rgba(16, 32, 24, .22);
+        overflow: hidden;
+        animation: auFadeUp .25s ease both;
+    }
+    .au-modal-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 18px 20px 0;
+    }
+    .au-modal-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: var(--success-bg);
+        color: var(--success);
+        display: grid;
+        place-items: center;
+        margin-bottom: 12px;
+    }
+    .au-modal-head h2 {
+        margin: 0 0 4px;
+        font-size: 1.15rem;
+        letter-spacing: -.02em;
+        color: var(--text-primary);
+    }
+    .au-modal-head p {
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: .9rem;
+        line-height: 1.45;
+    }
+    .au-modal-close {
+        border: 0;
+        background: var(--surface-alt);
+        color: var(--text-secondary);
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 1.15rem;
+        line-height: 1;
+        flex-shrink: 0;
+    }
+    .au-modal-body { padding: 16px 20px 8px; }
+    .au-modal-rows { display: grid; gap: 10px; }
+    .au-modal-row {
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 10px 12px;
+    }
+    .au-modal-row label {
+        display: block;
+        font-size: .68rem;
+        font-weight: 800;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+        margin-bottom: 4px;
+    }
+    .au-modal-row-value {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: .95rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        word-break: break-all;
+    }
+    .au-modal-row-value code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: .9rem;
+    }
+    .au-modal-copy {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 8px;
+        font-size: .72rem;
+        font-weight: 800;
+        cursor: pointer;
+        color: var(--accent);
+        flex-shrink: 0;
+    }
+    .au-modal-note {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: .84rem;
+        line-height: 1.45;
+        font-weight: 600;
+    }
+    .au-modal-note.ok {
+        background: var(--success-bg);
+        color: var(--success);
+        border: 1px solid var(--success-border);
+    }
+    .au-modal-note.warn {
+        background: var(--warning-bg);
+        color: var(--warning);
+        border: 1px solid var(--warning-border);
+    }
+    .au-modal-foot {
+        padding: 12px 20px 18px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
     /* ── Stats Row ───────────────────────────────── */
     .au-stats {
         display: grid;
@@ -899,9 +1028,8 @@ foreach ($facultyGroups as $key => $group) {
     </div>
 
     {{-- ── Alerts ───────────────────────────────────── --}}
-    @if(session('success'))
+    @if(session('success') && ! session('created_user'))
         <div class="au-alert success">
-            {{-- Check circle icon --}}
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
@@ -918,7 +1046,6 @@ foreach ($facultyGroups as $key => $group) {
 
     @if(session('error'))
         <div class="au-alert error">
-            {{-- Alert triangle icon --}}
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
@@ -931,6 +1058,74 @@ foreach ($facultyGroups as $key => $group) {
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
             </button>
+        </div>
+    @endif
+
+    @if(session('created_user'))
+        @php $created = session('created_user'); @endphp
+        <div class="au-modal is-open" id="auCreatedUserModal" role="dialog" aria-modal="true" aria-labelledby="auCreatedUserTitle">
+            <div class="au-modal-panel" role="document">
+                <div class="au-modal-head">
+                    <div>
+                        <div class="au-modal-icon" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                            </svg>
+                        </div>
+                        <h2 id="auCreatedUserTitle">User created</h2>
+                        <p>Account is ready. Save these login details before closing.</p>
+                    </div>
+                    <button type="button" class="au-modal-close" id="auCreatedUserClose" aria-label="Close">&times;</button>
+                </div>
+                <div class="au-modal-body">
+                    <div class="au-modal-rows">
+                        <div class="au-modal-row">
+                            <label>Name</label>
+                            <div class="au-modal-row-value">{{ $created['name'] ?? '—' }}</div>
+                        </div>
+                        <div class="au-modal-row">
+                            <label>Email</label>
+                            <div class="au-modal-row-value">
+                                <span>{{ $created['email'] ?? '—' }}</span>
+                                @if(! empty($created['email']))
+                                    <button type="button" class="au-modal-copy" data-copy="{{ $created['email'] }}">Copy</button>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="au-modal-row">
+                            <label>Role</label>
+                            <div class="au-modal-row-value">{{ $created['role'] ?? '—' }}</div>
+                        </div>
+                        <div class="au-modal-row">
+                            <label>Password</label>
+                            <div class="au-modal-row-value">
+                                <code id="auCreatedPassword">{{ $created['password'] ?? '—' }}</code>
+                                @if(! empty($created['password']))
+                                    <button type="button" class="au-modal-copy" data-copy="{{ $created['password'] }}">Copy</button>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    @if(! empty($created['email_verified']))
+                        <div class="au-modal-note ok">Email marked as verified.</div>
+                    @endif
+
+                    @if(! empty($created['email_sent']))
+                        <div class="au-modal-note ok">Password was sent to {{ $created['email'] }}.</div>
+                    @else
+                        <div class="au-modal-note warn">Password email failed to send. Copy the password above and share it with the user, then check mail settings.</div>
+                    @endif
+
+                    @if(! empty($created['enroll_note']))
+                        <div class="au-modal-note ok">{{ $created['enroll_note'] }}</div>
+                    @endif
+                </div>
+                <div class="au-modal-foot">
+                    <button type="button" class="au-btn au-btn-primary" id="auCreatedUserDone">Done</button>
+                </div>
+            </div>
         </div>
     @endif
 
@@ -1360,4 +1555,39 @@ foreach ($facultyGroups as $key => $group) {
 function confirmDelete(name) {
     return confirm(`Delete "${name}"?\n\nThis action cannot be undone.`);
 }
+
+(function () {
+    const modal = document.getElementById('auCreatedUserModal');
+    if (!modal) return;
+
+    function closeModal() {
+        modal.classList.remove('is-open');
+        document.body.style.overflow = '';
+    }
+
+    document.body.style.overflow = 'hidden';
+    document.getElementById('auCreatedUserClose')?.addEventListener('click', closeModal);
+    document.getElementById('auCreatedUserDone')?.addEventListener('click', closeModal);
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal();
+    });
+
+    modal.querySelectorAll('[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const value = btn.getAttribute('data-copy') || '';
+            try {
+                await navigator.clipboard.writeText(value);
+                const previous = btn.textContent;
+                btn.textContent = 'Copied';
+                setTimeout(function () { btn.textContent = previous; }, 1200);
+            } catch (err) {
+                btn.textContent = 'Failed';
+                setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
+            }
+        });
+    });
+})();
 </script>

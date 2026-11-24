@@ -3,6 +3,7 @@
 :root,
 [data-theme="light"],
 html:not(.dark-mode):not([data-theme="dark"]) {
+    color-scheme: light;
     --sidebar-w: 240px;
     --topbar-h: 64px;
     --accent: #0e7c6b;
@@ -31,6 +32,7 @@ html:not(.dark-mode):not([data-theme="dark"]) {
 html.dark-mode,
 [data-theme="dark"] {
     /* One teal-dark family for sidebar + content (no blue slate split) */
+    color-scheme: dark;
     --accent: #2dd4bf;
     --accent-2: #14b8a6;
     --accent-light: #5eead4;
@@ -158,10 +160,121 @@ html.dark-mode .page-content .ig-card,
 html.dark-mode .page-content input,
 html.dark-mode .page-content select,
 html.dark-mode .page-content textarea,
+html.dark-mode .page-content .form-select,
+html.dark-mode .page-content .form-control,
 [data-theme="dark"] .page-content input,
 [data-theme="dark"] .page-content select,
-[data-theme="dark"] .page-content textarea {
+[data-theme="dark"] .page-content textarea,
+[data-theme="dark"] .page-content .form-select,
+[data-theme="dark"] .page-content .form-control {
     background: var(--surface-2) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+    color-scheme: dark;
+}
+
+html.dark-mode .page-content select option,
+html.dark-mode .page-content .form-select option,
+[data-theme="dark"] .page-content select option,
+[data-theme="dark"] .page-content .form-select option {
+    background: var(--surface) !important;
+    color: var(--ink) !important;
+}
+
+/* Topbar dropdowns (user / notifications / chat) */
+html.dark-mode .user-dropdown,
+html.dark-mode .notif-dropdown,
+html.dark-mode .chat-dropdown,
+[data-theme="dark"] .user-dropdown,
+[data-theme="dark"] .notif-dropdown,
+[data-theme="dark"] .chat-dropdown {
+    background: var(--surface) !important;
+    border-color: var(--line) !important;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04) !important;
+    color: var(--ink);
+}
+
+html.dark-mode .user-dropdown::before,
+html.dark-mode .notif-dropdown::before,
+html.dark-mode .chat-dropdown::before,
+[data-theme="dark"] .user-dropdown::before,
+[data-theme="dark"] .notif-dropdown::before,
+[data-theme="dark"] .chat-dropdown::before {
+    background: var(--sidebar-bg2) !important;
+    border-color: var(--line) !important;
+}
+
+html.dark-mode .dd-item,
+html.dark-mode .nd-item,
+html.dark-mode .chat-item,
+[data-theme="dark"] .dd-item,
+[data-theme="dark"] .nd-item,
+[data-theme="dark"] .chat-item {
+    color: var(--ink) !important;
+}
+
+html.dark-mode .dd-item:hover,
+html.dark-mode .nd-item:hover,
+html.dark-mode .chat-item:hover,
+[data-theme="dark"] .dd-item:hover,
+[data-theme="dark"] .nd-item:hover,
+[data-theme="dark"] .chat-item:hover {
+    background: var(--surface-2) !important;
+}
+
+html.dark-mode .dd-label-sub,
+html.dark-mode .nd-msg,
+html.dark-mode .nd-time,
+html.dark-mode .chat-preview,
+html.dark-mode .chat-time,
+[data-theme="dark"] .dd-label-sub,
+[data-theme="dark"] .nd-msg,
+[data-theme="dark"] .nd-time,
+[data-theme="dark"] .chat-preview,
+[data-theme="dark"] .chat-time {
+    color: var(--muted) !important;
+}
+
+html.dark-mode .dd-divider,
+html.dark-mode .nd-footer,
+html.dark-mode .chat-footer,
+[data-theme="dark"] .dd-divider,
+[data-theme="dark"] .nd-footer,
+[data-theme="dark"] .chat-footer {
+    border-color: var(--line) !important;
+    background: transparent;
+}
+
+html.dark-mode .nd-info,
+[data-theme="dark"] .nd-info { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+html.dark-mode .nd-success,
+[data-theme="dark"] .nd-success { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+html.dark-mode .nd-warning,
+[data-theme="dark"] .nd-warning { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+html.dark-mode .nd-primary,
+[data-theme="dark"] .nd-primary { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
+html.dark-mode .nd-danger,
+[data-theme="dark"] .nd-danger { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }
+
+html.dark-mode .online-indicator,
+[data-theme="dark"] .online-indicator {
+    border-color: var(--surface) !important;
+}
+
+html.dark-mode .ig-filters,
+[data-theme="dark"] .ig-filters {
+    background: var(--surface-2) !important;
+}
+
+html.dark-mode .ig-filters input,
+html.dark-mode .ig-filters select,
+html.dark-mode .ig-btn.is-ghost,
+html.dark-mode .ig-table th,
+[data-theme="dark"] .ig-filters input,
+[data-theme="dark"] .ig-filters select,
+[data-theme="dark"] .ig-btn.is-ghost,
+[data-theme="dark"] .ig-table th {
+    background: var(--surface) !important;
     color: var(--ink) !important;
     border-color: var(--line) !important;
 }

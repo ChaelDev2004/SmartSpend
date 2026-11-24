@@ -12,6 +12,20 @@ class FacultyChatService
     public const SYSTEM_KEY = 'all_faculty';
     public const GROUP_NAME = 'All Faculty';
 
+    /**
+     * Roles allowed in the All Faculty group chat.
+     * Students are intentionally excluded.
+     *
+     * @return array<int, string>
+     */
+    public static function allowedRoles(): array
+    {
+        return array_values(array_unique(array_merge(
+            ['admin', 'super_admin', 'sub_admin', 'secretary'],
+            User::instructorRoles()
+        )));
+    }
+
     public static function isFaculty(User $user): bool
     {
         if (! $user->is_active) {
@@ -26,21 +40,33 @@ class FacultyChatService
             return false;
         }
 
-        return in_array($user->role, User::facultyRoles(), true);
+        return in_array((string) $user->role, self::allowedRoles(), true);
     }
 
     public static function ensureForUser(User $user): ?ChatGroup
     {
-        if (! self::isFaculty($user)) {
-            return null;
-        }
-
         if (! Schema::hasColumn('chat_groups', 'system_key')) {
             return null;
         }
 
-        $group = self::ensureGroup($user);
-        self::syncMembership($group);
+        // Always prune ineligible members (e.g. students) when anyone loads chat.
+        $existing = ChatGroup::query()
+            ->where('system_key', self::SYSTEM_KEY)
+            ->first();
+
+        if ($existing) {
+            self::refreshMeta($existing);
+            self::syncMembership($existing);
+        }
+
+        if (! self::isFaculty($user)) {
+            return null;
+        }
+
+        $group = $existing ?: self::ensureGroup($user);
+        if (! $existing) {
+            self::syncMembership($group);
+        }
 
         return $group;
     }
@@ -70,11 +96,12 @@ class FacultyChatService
             }
 
             $creatorId = self::resolveCreatorId($actor);
+            $roles = self::allowedRoles();
 
             $group = ChatGroup::create([
                 'name' => self::GROUP_NAME,
-                'description' => 'Campus-wide chat for all faculty (instructors, students, sub admins, and secretaries).',
-                'allowed_roles' => User::facultyRoles(),
+                'description' => 'Campus-wide chat for faculty (admins, sub admins, instructors, and secretaries).',
+                'allowed_roles' => $roles,
                 'created_by' => $creatorId,
                 'class_room_id' => null,
                 'system_key' => self::SYSTEM_KEY,
@@ -92,10 +119,12 @@ class FacultyChatService
 
     public static function syncMembership(ChatGroup $group): void
     {
+        $roles = self::allowedRoles();
+
         $desired = User::query()
             ->when(method_exists(User::class, 'scopeNotArchived'), fn ($q) => $q->notArchived())
             ->where('is_active', true)
-            ->whereIn('role', User::facultyRoles())
+            ->whereIn('role', $roles)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->unique()
@@ -134,11 +163,17 @@ class FacultyChatService
 
     private static function refreshMeta(ChatGroup $group): void
     {
-        $roles = User::facultyRoles();
+        $roles = self::allowedRoles();
         $dirty = false;
 
         if ($group->name !== self::GROUP_NAME) {
             $group->name = self::GROUP_NAME;
+            $dirty = true;
+        }
+
+        $desiredDescription = 'Campus-wide chat for faculty (admins, sub admins, instructors, and secretaries).';
+        if ((string) ($group->description ?? '') !== $desiredDescription) {
+            $group->description = $desiredDescription;
             $dirty = true;
         }
 
@@ -177,7 +212,7 @@ class FacultyChatService
         $anyFaculty = User::query()
             ->when(method_exists(User::class, 'scopeNotArchived'), fn ($q) => $q->notArchived())
             ->where('is_active', true)
-            ->whereIn('role', User::facultyRoles())
+            ->whereIn('role', self::allowedRoles())
             ->orderBy('id')
             ->value('id');
 

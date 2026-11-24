@@ -165,6 +165,11 @@
     font-weight: 600;
     color: var(--ink);
     cursor: pointer;
+    color-scheme: inherit;
+}
+.ia-select option {
+    background: var(--surface);
+    color: var(--ink);
 }
 .ia-select:focus {
     outline: none;

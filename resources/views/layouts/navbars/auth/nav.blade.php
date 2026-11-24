@@ -293,7 +293,7 @@
 
             <!-- Settings -->
             <li class="dropdown-item">
-              <a href="{{ route('profile') }}" class="dropdown-link">
+              <a href="{{ route('superadmin.settings') }}" class="dropdown-link">
                 <span class="dropdown-icon">
                   <i class="fa-solid fa-gear"></i>
                 </span>
@@ -474,43 +474,37 @@
 .search-wrapper {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
+  align-items: center;
   width: 100%;
   transition: all 0.3s ease;
-  border-radius: 0.5rem;
 }
 
 .search-icon {
-  font-size: 0.875rem;
-  line-height: 1.5;
   position: absolute;
-  z-index: 50;
-  left: 0;
+  left: 0.875rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
   display: flex;
-  height: 100%;
   align-items: center;
-  white-space: nowrap;
-  padding: 0.5rem 0.625rem;
-  border-radius: 0.5rem;
-  border: 1px solid transparent;
-  background: transparent;
-  text-align: center;
+  justify-content: center;
+  pointer-events: none;
   color: #6b7280;
-  transition: all 0.2s;
+  line-height: 1;
 }
 
 .search-svg {
   width: 1rem;
   height: 1rem;
   fill: currentColor;
+  display: block;
 }
 
-.search-input {
+.search-wrapper .search-input {
+  box-sizing: border-box;
   font-size: 0.875rem;
   line-height: 1.5;
-  padding-left: 2.5rem;
-  padding-right: 0.75rem;
+  padding: 0.5rem 0.875rem 0.5rem 2.75rem;
   width: 100%;
   min-width: 0;
   flex: 1 1 auto;
@@ -522,13 +516,13 @@
   height: 2.5rem;
 }
 
-.search-input:focus {
+.search-wrapper .search-input:focus {
   outline: none;
   border-color: #a855f7;
   box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.1);
 }
 
-.search-input::placeholder {
+.search-wrapper .search-input::placeholder {
   color: #9ca3af;
 }
 
@@ -1283,17 +1277,17 @@
   color: #f9fafb;
 }
 
-.dark-mode .search-input {
+.dark-mode .search-wrapper .search-input {
   background-color: #374151;
   border-color: #4b5563;
   color: #f9fafb;
 }
 
-.dark-mode .search-input::placeholder {
+.dark-mode .search-wrapper .search-input::placeholder {
   color: #9ca3af;
 }
 
-.dark-mode .search-input:focus {
+.dark-mode .search-wrapper .search-input:focus {
   border-color: #a855f7;
 }
 
@@ -1477,7 +1471,7 @@
     margin-top: 0;
   }
 
-  .search-input {
+  .search-wrapper .search-input {
     width: 16rem;
   }
 
@@ -1521,7 +1515,7 @@
 }
 
 /* Focus Styles */
-.search-input:focus,
+.search-wrapper .search-input:focus,
 .modal-button:focus,
 .modal-close:focus {
   outline: 2px solid #a855f7;

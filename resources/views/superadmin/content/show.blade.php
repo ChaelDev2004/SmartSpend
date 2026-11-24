@@ -22,7 +22,7 @@
     @endif
 
     <div style="margin-bottom:14px;">
-        <a class="cp-btn cp-btn-ghost" href="{{ route('superadmin.content.pending') }}">Back to content</a>
+        <a class="cp-btn cp-btn-ghost" href="{{ route('superadmin.content.pending', ['filter' => 'pending']) }}">Back to content</a>
     </div>
 
     <article class="cp-card">
@@ -44,16 +44,16 @@
             · {{ optional($content->created_at)->format('M d, Y g:i A') }}
         </div>
         <div style="margin-bottom:14px;">
-            <span class="cp-chip {{ $content->status }}">{{ ucfirst($content->status) }}</span>
-            @if($content->approved_at)
+            @if($content->status === 'approved' && $content->approved_at)
                 <span class="cp-chip approved">Approved {{ $content->approved_at->format('M d, Y') }}</span>
+            @else
+                <span class="cp-chip {{ $content->status }}">{{ ucfirst($content->status) }}</span>
             @endif
         </div>
 
         <div class="cp-body">{{ $content->body }}</div>
 
         <div class="cp-actions">
-            <a class="cp-btn" href="{{ route('superadmin.content.edit', $content) }}">Edit</a>
             @if($content->status === 'pending')
                 <form method="POST" action="{{ route('superadmin.content.approve', $content) }}">
                     @csrf
@@ -64,11 +64,6 @@
                     <button type="submit" class="cp-btn cp-btn-danger">Reject</button>
                 </form>
             @endif
-            <form method="POST" action="{{ route('superadmin.content.destroy', $content) }}" onsubmit="return confirm('Delete this content permanently?');">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="cp-btn cp-btn-danger">Delete</button>
-            </form>
         </div>
     </article>
 </div>

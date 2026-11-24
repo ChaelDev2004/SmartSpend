@@ -285,7 +285,7 @@ html[data-theme="dark"] .sa-main .au-select {
   cursor: pointer;
 }
 
-/* ----- Search fields in filters ----- */
+/* ----- Search fields in filters (CSS background icon) ----- */
 .sa-main input[type="search"],
 .sa-main input[name="search"],
 .sa-main #sn-search {
@@ -293,6 +293,45 @@ html[data-theme="dark"] .sa-main .au-select {
   background-repeat: no-repeat;
   background-position: left 0.85rem center;
   padding-left: 2.35rem;
+}
+
+/*
+ * Icon-prefixed search inputs (HTML/SVG icon overlay).
+ * Beat the blanket .sa-main input padding rule so the glyph
+ * does not sit on top of the placeholder.
+ */
+.sa-main .search-wrapper .search-input,
+.sa-main .search-wrapper input,
+.sa-main #globalSearch,
+.sa-main .sa-chat-search input,
+.sa-main #searchContacts {
+  padding-left: 2.75rem !important;
+  background-image: none !important;
+}
+
+.sa-main .sa-chat-search input,
+.sa-main #searchContacts {
+  border-radius: 999px !important;
+}
+
+/* Chat create-group modal — don't force full-width form chrome */
+.sa-main .sa-modal input:not([type="checkbox"]):not([type="radio"]),
+.sa-main .sa-modal textarea {
+  width: auto;
+  max-width: 100%;
+  box-shadow: none;
+}
+
+.sa-main .sa-modal .sa-field input:not([type="checkbox"]):not([type="radio"]),
+.sa-main .sa-modal .sa-field textarea {
+  width: 100%;
+}
+
+.sa-main .sa-modal .sa-member-toolbar #memberSearch {
+  width: auto !important;
+  flex: 1 1 160px;
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
 }
 
 /* ----- Placeholder ----- */

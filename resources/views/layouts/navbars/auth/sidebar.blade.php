@@ -46,6 +46,19 @@
         transition: background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
     }
 
+    /* Keep icon tiles square (prevents stretched/oval icons on active items) */
+    #sidenav-main ul a > div {
+        flex: 0 0 2rem !important;
+        width: 2rem !important;
+        height: 2rem !important;
+        min-width: 2rem !important;
+        min-height: 2rem !important;
+        max-width: 2rem !important;
+        max-height: 2rem !important;
+        aspect-ratio: 1 / 1;
+        overflow: hidden;
+    }
+
     #sidenav-main ul a:hover {
         background-color: rgba(203, 12, 159, .08);
         color: #344767;
@@ -72,8 +85,17 @@
         color: #fff;
     }
 
+    html.dark-mode #sidenav-main {
+        background-color: #111827 !important;
+        border-color: #1f2937 !important;
+    }
+
     html.dark-mode #sidenav-main ul a {
         color: #cbd5e1;
+    }
+
+    html.dark-mode #sidenav-main ul a > span {
+        color: inherit;
     }
 
     html.dark-mode #sidenav-main ul a:hover {
@@ -81,9 +103,41 @@
         color: #f8fafc;
     }
 
-    html.dark-mode #sidenav-main ul a.shadow-soft-xl:hover {
-        background-color: #1f2937;
-        color: #e2e8f0;
+    /* Active item: dark surface + readable text (fixes white pill + light text) */
+    html.dark-mode #sidenav-main ul a.shadow-soft-xl,
+    html.dark-mode #sidenav-main ul a.bg-white {
+        background-color: #1f2937 !important;
+        color: #f1f5f9 !important;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, .35) !important;
+    }
+
+    html.dark-mode #sidenav-main ul a.shadow-soft-xl > span,
+    html.dark-mode #sidenav-main ul a.bg-white > span {
+        color: #f1f5f9 !important;
+    }
+
+    html.dark-mode #sidenav-main ul a.shadow-soft-xl:hover,
+    html.dark-mode #sidenav-main ul a.bg-white:hover {
+        background-color: #273449 !important;
+        color: #f8fafc !important;
+        transform: none;
+    }
+
+    /* Inactive icon tiles in dark mode */
+    html.dark-mode #sidenav-main ul a > div.bg-white {
+        background-color: #374151 !important;
+    }
+
+    html.dark-mode #sidenav-main ul a > div.bg-white i,
+    html.dark-mode #sidenav-main ul a > div.bg-white svg,
+    html.dark-mode #sidenav-main ul a > div.bg-white .text-dark {
+        color: #e2e8f0 !important;
+    }
+
+    /* Active gradient icon stays fuchsia with white glyph */
+    html.dark-mode #sidenav-main ul a.shadow-soft-xl > div.bg-gradient-fuchsia i,
+    html.dark-mode #sidenav-main ul a.shadow-soft-xl > div.bg-gradient-fuchsia svg {
+        color: #fff !important;
     }
 
     .sa-sidenav-toggle {
@@ -333,11 +387,11 @@
 </li>
 <li class="mt-0.5 w-full">
   <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.content.*') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
-    href="{{ route('superadmin.content.pending') }}">
+    href="{{ route('superadmin.content.pending', ['filter' => 'pending']) }}">
     <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.content.*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
       <i class="fa-solid fa-file-circle-check text-sm {{ request()->routeIs('superadmin.content.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
     </div>
-    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content</span>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content Review</span>
   </a>
 </li>
 <li class="mt-0.5 w-full">
@@ -346,7 +400,7 @@
     <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.modules.*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
       <i class="fa-solid fa-book-open text-sm {{ request()->routeIs('superadmin.modules.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
     </div>
-    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Modules</span>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Member Modules</span>
   </a>
 </li>
 @endif
@@ -383,14 +437,18 @@
   </h6>
 </li>
 
+@php
+  $deanContentReviewActive = request()->routeIs('franchisingAdmin.pending', 'franchising.content.pending', 'franchisingAdmin.content.index', 'franchising.content.index')
+    && ! request()->routeIs('franchisingAdmin.content.create', 'franchising.content.create');
+@endphp
 <li class="mt-0.5 w-full">
   <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
-    {{ request()->routeIs('franchisingAdmin.content.index', 'franchising.content.index') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
-    href="{{ route('franchisingAdmin.content.index') }}">
-    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchisingAdmin.content.index', 'franchising.content.index') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
-      <i class="fa-solid fa-file-lines text-sm {{ request()->routeIs('franchisingAdmin.content.index', 'franchising.content.index') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
+    {{ $deanContentReviewActive ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('franchisingAdmin.pending') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ $deanContentReviewActive ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-file-circle-check text-sm {{ $deanContentReviewActive ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
     </div>
-    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content</span>
+    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content Review</span>
   </a>
 </li>
 
@@ -402,17 +460,6 @@
       <i class="fa-solid fa-plus text-sm {{ request()->routeIs('franchisingAdmin.content.create', 'franchising.content.create') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
     </div>
     <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Create Content</span>
-  </a>
-</li>
-
-<li class="mt-0.5 w-full">
-  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
-    {{ request()->routeIs('franchisingAdmin.pending', 'franchising.content.pending') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
-    href="{{ route('franchisingAdmin.pending') }}">
-    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('franchisingAdmin.pending', 'franchising.content.pending') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
-      <i class="fa-solid fa-clock text-sm {{ request()->routeIs('franchisingAdmin.pending', 'franchising.content.pending') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}"></i>
-    </div>
-    <span class="{{ Request::is('rtl') ? 'mr-1' : 'ml-1' }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Pending Approval</span>
   </a>
 </li>
 
@@ -602,46 +649,6 @@
           </a>
         </li> --}}
 
-        <li class="w-full mt-4">
-          <h6
-            class="{{ (Request::is('rtl') ? 'pr-6 mr-2' : 'pl-6 ml-2') }} font-bold leading-tight uppercase text-size-xs opacity-60 dark-mode:text-gray-500">
-            Account pages</h6>
-        </li>
-{{--
-        <li class="mt-0.5 w-full">
-          <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors
-              {{ (Request::is('profile') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400') }}"
-            href="{{ url('profile') }}">
-            <div
-              class="{{ (Request::is('profile') ? ' bg-gradient-fuchsia' : 'dark-mode:bg-gray-700') }} shadow-soft-2xl mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white bg-center stroke-0 text-center xl:p-2.5">
-
-              <svg width="12px" height="12px" viewBox="0 0 46 42" version="1.1" xmlns="http://www.w3.org/2000/svg"
-                xmlns:xlink="http://www.w3.org/1999/xlink">
-                <title>customer-support</title>
-                <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
-                  <g transform="translate(-1717.000000, -291.000000)" fill="#FFFFFF" fill-rule="nonzero">
-                    <g transform="translate(1716.000000, 291.000000)">
-                      <g transform="translate(1.000000, 0.000000)">
-                        <path class="{{ (Request::is('profile') ? '' : 'fill-slate-800 dark-mode:fill-gray-300') }}"
-                          d="M45,0 L26,0 C25.447,0 25,0.447 25,1 L25,20 C25,20.379 25.214,20.725 25.553,20.895 C25.694,20.965 25.848,21 26,21 C26.212,21 26.424,20.933 26.6,20.8 L34.333,15 L45,15 C45.553,15 46,14.553 46,14 L46,1 C46,0.447 45.553,0 45,0 Z">
-                        </path>
-                        <path class="{{ (Request::is('profile') ? '' : 'fill-slate-800 dark-mode:fill-gray-300') }}"
-                          d="M22.883,32.86 C20.761,32.012 17.324,31 13,31 C8.676,31 5.239,32.012 3.116,32.86 C1.224,33.619 0,35.438 0,37.494 L0,41 C0,41.553 0.447,42 1,42 L25,42 C25.553,42 26,41.553 26,41 L26,37.494 C26,35.438 24.776,33.619 22.883,32.86 Z">
-                        </path>
-                        <path class="{{ (Request::is('profile') ? '' : 'fill-slate-800 dark-mode:fill-gray-300') }}"
-                          d="M13,28 C17.432,28 21,22.529 21,18 C21,13.589 17.411,10 13,10 C8.589,10 5,13.589 5,18 C5,22.529 8.568,28 13,28 Z">
-                        </path>
-                      </g>
-                    </g>
-                  </g>
-                </g>
-              </svg>
-
-            </div>
-            <span
-              class="{{ (Request::is('rtl') ? 'mr-1' : 'ml-1') }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Profile</span>
-          </a>
-        </li> --}}
 <li class="mt-0.5 w-full">
   <a
     class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors

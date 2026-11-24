@@ -200,7 +200,7 @@
     <p class="sa-lead">Overview of events, content, and franchise applications.</p>
 
     <div class="sa-stats">
-        <a class="sa-stat warn" href="{{ route('superadmin.content.pending') }}">
+        <a class="sa-stat warn" href="{{ route('superadmin.content.pending', ['filter' => 'pending']) }}">
             <span class="sa-stat-label">Pending Content</span>
             <div class="sa-stat-value">{{ number_format($pendingContent) }}</div>
             <div class="sa-stat-meta">{{ number_format($approvedContent) }} approved · {{ number_format($suspendedContent) }} suspended</div>
@@ -354,7 +354,7 @@
         <section class="sa-card">
             <div class="sa-card-head">
                 <h2>Pending Content</h2>
-                <a href="{{ route('superadmin.content.pending') }}">View all</a>
+                <a href="{{ route('superadmin.content.pending', ['filter' => 'pending']) }}">View all</a>
             </div>
             @forelse($recentPendingContent as $content)
                 <div class="sa-item">

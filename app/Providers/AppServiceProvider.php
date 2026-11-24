@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Auth;
 use App\Models\ClassRoom;
+use App\Models\MailSetting;
 use App\Models\User;
 use App\Services\StudentAlertService;
 
@@ -29,6 +30,12 @@ class AppServiceProvider extends ServiceProvider
                     URL::forceScheme('https');
                 }
             }
+        }
+
+        try {
+            MailSetting::applyToConfig();
+        } catch (\Throwable $e) {
+            // Table may not exist yet during migrate.
         }
 
         // Instructor layout data

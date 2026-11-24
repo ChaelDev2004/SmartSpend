@@ -27,7 +27,8 @@
 .im-card-head { padding:16px 18px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .im-card-head h2 { margin:0; font-size:1rem; font-weight:800; }
 .im-card-body { padding:16px 18px; }
-.im-select, .im-input, .im-textarea { width:100%; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font:inherit; background:#fff; color:var(--ink); }
+.im-select, .im-input, .im-textarea { width:100%; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font:inherit; background:var(--surface); color:var(--ink); color-scheme:inherit; }
+.im-select option { background:var(--surface); color:var(--ink); }
 .im-field { margin-bottom:12px; }
 .im-field label { display:block; font-size:.75rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:6px; }
 .im-flash { margin-bottom:14px; padding:12px 14px; border-radius:12px; font-weight:700; font-size:.875rem; }
