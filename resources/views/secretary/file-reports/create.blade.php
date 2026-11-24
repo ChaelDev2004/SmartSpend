@@ -6,9 +6,8 @@
 
 @section('content')
 @php
-    use App\Services\DocumentManagementService;
-    $accept = DocumentManagementService::acceptAttribute();
-    $formats = DocumentManagementService::allowedFormatsLabel();
+    $accept = \App\Services\DocumentManagementService::acceptAttribute();
+    $formats = \App\Services\DocumentManagementService::allowedFormatsLabel();
 @endphp
 <style>
     .panel { background: #fff; border: 1px solid #d7e4df; border-radius: 16px; padding: 1.1rem 1.2rem 1.3rem; max-width: 720px; }

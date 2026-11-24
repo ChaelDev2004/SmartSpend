@@ -6,8 +6,7 @@
 
 @section('content')
 @php
-    use App\Services\DocumentManagementService;
-    $accept = DocumentManagementService::acceptAttribute();
+    $accept = \App\Services\DocumentManagementService::acceptAttribute();
 @endphp
 <style>
     .panel { background: #fff; border: 1px solid #d7e4df; border-radius: 16px; padding: 1.1rem 1.2rem 1.3rem; margin-bottom: 1rem; max-width: 820px; }

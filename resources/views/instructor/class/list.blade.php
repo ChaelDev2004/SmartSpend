@@ -717,6 +717,14 @@ a.cl-kpi:hover {
                                 <i class="fas fa-eye"></i> View & manage
                             </span>
 
+                            <a href="{{ route('instructor.class.export', $class->id) }}"
+                               class="cl-btn cl-btn-ghost"
+                               title="Export class roster and scores"
+                               data-stop
+                               onclick="event.stopPropagation();">
+                                <i class="fas fa-download"></i> Export
+                            </a>
+
                             @if($hasQr)
                                 <button type="button"
                                         class="cl-btn cl-btn-ghost cl-btn-qr"

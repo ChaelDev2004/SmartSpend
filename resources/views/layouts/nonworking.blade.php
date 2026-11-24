@@ -1016,10 +1016,17 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->routeIs('nonWorking.expenses.*') ? 'active' : '' }}"
+                    <a class="nav-link {{ request()->routeIs('nonWorking.expenses.*') && request('tab') !== 'goals' ? 'active' : '' }}"
                        href="{{ route('nonWorking.expenses.index') }}" data-tip="Expenses">
                         <span class="nav-ico"><i class="fas fa-wallet"></i></span>
                         <span class="nav-label">Expenses</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('nonWorking.expenses.*') && request('tab') === 'goals' ? 'active' : '' }}"
+                       href="{{ route('nonWorking.expenses.index', ['tab' => 'goals']) }}" data-tip="Financial Milestone">
+                        <span class="nav-ico"><i class="fas fa-bullseye"></i></span>
+                        <span class="nav-label">Milestones</span>
                     </a>
                 </li>
                 <li class="nav-item">

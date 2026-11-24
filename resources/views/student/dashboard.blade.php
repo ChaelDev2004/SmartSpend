@@ -329,6 +329,10 @@
                 <span class="sd-qicon"><i class="fas fa-bell"></i></span>
                 <span>Notifications</span>
             </a>
+            <a class="sd-qlink" href="{{ route('student.expenses.index', ['tab' => 'goals']) }}">
+                <span class="sd-qicon"><i class="fas fa-bullseye"></i></span>
+                <span>Financial Milestone</span>
+            </a>
         </div>
     </div>
 

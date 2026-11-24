@@ -57,6 +57,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('instructor')->name('api.instructor.')->group(function () {
         // Dashboard
         Route::get('dashboard', [InstructorDashboardController::class, 'index'])->name('dashboard');
+        Route::get('dashboard/export', [InstructorDashboardController::class, 'exportAllClasses'])->name('dashboard.export');
 
         // Guest mode: browse events + franchise apply (earn via MOP after approval/provision)
         Route::get('guest-mode', [InstructorGuestModeController::class, 'status'])->name('guest-mode.status');
@@ -78,6 +79,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
             Route::get('/permissions', [ChatController::class, 'permissions'])->name('permissions');
             Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
             Route::get('/groups', [ChatController::class, 'getGroups'])->name('groups');
+            Route::get('/faculty-group', [ChatController::class, 'facultyGroup'])->name('faculty-group');
             Route::get('/groups/{groupId}', [ChatController::class, 'showGroup'])->name('groups.show');
             Route::get('/eligible-members', [ChatController::class, 'eligibleGroupMembers'])->name('eligible-members');
             Route::post('/groups', [ChatController::class, 'createGroup'])->name('groups.create');
@@ -114,6 +116,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
         // Class Students
         Route::get('classes/{classId}/students', [InstructorDashboardController::class, 'students'])->name('classes.students');
         Route::delete('classes/{classId}/students/{studentId}', [InstructorDashboardController::class, 'removeStudent'])->name('classes.students.remove');
+        Route::get('classes/{classId}/export', [InstructorDashboardController::class, 'exportClassData'])->name('classes.export');
 
         // QR Code Regeneration
         Route::post('classes/{classId}/regenerate-qr', [InstructorDashboardController::class, 'regenerateClassQrCode'])->name('classes.regenerate-qr');
@@ -610,6 +613,16 @@ Route::prefix('secretary')
             Route::post('/{id}/read', [ApiSecretaryNotificationController::class, 'markRead']);
             Route::delete('/{id}', [ApiSecretaryNotificationController::class, 'destroy']);
         });
+
+        // All Faculty group chat
+        Route::prefix('chat')->group(function () {
+            Route::get('/faculty-group', [ChatController::class, 'facultyGroup']);
+            Route::get('/groups', [ChatController::class, 'getGroups']);
+            Route::get('/messages/group/{groupId}', [ChatController::class, 'getGroupMessages']);
+            Route::post('/send', [ChatController::class, 'sendMessage']);
+            Route::post('/mark-read', [ChatController::class, 'markAsRead']);
+            Route::get('/unread-count', [ChatController::class, 'getUnreadCount']);
+        });
     });
 
 // Admin / Super Admin notifications (mobile AppBar bell)
@@ -789,6 +802,7 @@ Route::prefix('chat')
         // Contacts & groups
         Route::get('/contacts', [ChatController::class, 'getContacts']);
         Route::get('/groups',   [ChatController::class, 'getGroups']);
+        Route::get('/faculty-group', [ChatController::class, 'facultyGroup']);
         Route::get('/groups/{groupId}', [ChatController::class, 'showGroup']);
         Route::get('/permissions', [ChatController::class, 'permissions']);
         Route::get('/group/eligible-members', [ChatController::class, 'eligibleGroupMembers']);

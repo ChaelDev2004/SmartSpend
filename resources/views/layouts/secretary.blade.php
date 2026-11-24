@@ -78,15 +78,23 @@
                 <i class="fas fa-folder-open" aria-hidden="true"></i>
                 <span class="sec-nav-text">Documents</span>
             </a>
+            <a href="{{ route('secretary.chat') }}" class="{{ request()->routeIs('secretary.chat*') ? 'active' : '' }}" title="Chat">
+                <i class="fas fa-comments" aria-hidden="true"></i>
+                <span class="sec-nav-text">Chat</span>
+            </a>
 
             <div class="sec-nav-label">Account</div>
             <a href="{{ route('secretary.notifications.index') }}" class="{{ request()->routeIs('secretary.notifications.*') ? 'active' : '' }}" title="Notifications">
                 <i class="fas fa-bell" aria-hidden="true"></i>
                 <span class="sec-nav-text">Notifications</span>
             </a>
-            <a href="{{ route('staff.expenses.index') }}" class="{{ request()->routeIs('staff.expenses.*') ? 'active' : '' }}" title="Expenses">
+            <a href="{{ route('staff.expenses.index') }}" class="{{ request()->routeIs('staff.expenses.*') && request('tab') !== 'goals' ? 'active' : '' }}" title="Expenses">
                 <i class="fas fa-wallet" aria-hidden="true"></i>
                 <span class="sec-nav-text">Expenses</span>
+            </a>
+            <a href="{{ route('staff.expenses.index', ['tab' => 'goals']) }}" class="{{ request()->routeIs('staff.expenses.*') && request('tab') === 'goals' ? 'active' : '' }}" title="Financial Milestone">
+                <i class="fas fa-bullseye" aria-hidden="true"></i>
+                <span class="sec-nav-text">Milestones</span>
             </a>
         </nav>
     </aside>

@@ -3,10 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Expense;
+use App\Support\ExpenseValidation;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ExpenseController extends Controller
 {
@@ -14,12 +15,13 @@ class ExpenseController extends Controller
     const ALLOWED_ROLES = [
         'cbma_student',
         'instructor_admin',
+        'instructor',
         'super_admin',
         'guest',
         'working',
         'non_working',
+        'business',
         'sub_admin',
-        'super_admin',
         'admin',
         'secretary',
     ];
@@ -84,19 +86,18 @@ class ExpenseController extends Controller
     {
         $this->authorizeRole();
 
-        $validated = $request->validate([
-            'type'             => ['required', Rule::in(['expense', 'income'])],
-            'amount'           => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-            'category'         => ['required', 'string', 'max:100'],
-            'notes'            => ['nullable', 'string', 'max:500'],
-            'transaction_date' => ['required', 'date'],
-        ]);
-
-        // Validate category belongs to the correct type
-        if (! Expense::isValidCategory($validated['type'], $validated['category'])) {
+        try {
+            $validated = ExpenseValidation::assertValidCategory(
+                $request->validate(
+                    ExpenseValidation::transactionRules(),
+                    ExpenseValidation::transactionMessages()
+                )
+            );
+        } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid category for transaction type.',
+                'message' => collect($e->errors())->flatten()->first() ?: 'Validation failed.',
+                'errors' => $e->errors(),
             ], 422);
         }
 
@@ -141,22 +142,20 @@ class ExpenseController extends Controller
 
         $expense = Expense::forUser(Auth::id())->findOrFail($id);
 
-        $validated = $request->validate([
-            'type'             => ['sometimes', Rule::in(['expense', 'income'])],
-            'amount'           => ['sometimes', 'numeric', 'min:0.01', 'max:99999999.99'],
-            'category'         => ['sometimes', 'string', 'max:100'],
-            'notes'            => ['nullable', 'string', 'max:500'],
-            'transaction_date' => ['sometimes', 'date'],
-        ]);
-
-        // Re-validate category if type or category changes
-        $type = $validated['type'] ?? $expense->type;
-        $category = $validated['category'] ?? $expense->category;
-
-        if (! Expense::isValidCategory($type, $category)) {
+        try {
+            $validated = ExpenseValidation::assertValidCategory(
+                $request->validate(
+                    ExpenseValidation::transactionRules(partial: true),
+                    ExpenseValidation::transactionMessages()
+                ),
+                $expense->type,
+                $expense->category
+            );
+        } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid category for transaction type.',
+                'message' => collect($e->errors())->flatten()->first() ?: 'Validation failed.',
+                'errors' => $e->errors(),
             ], 422);
         }
 

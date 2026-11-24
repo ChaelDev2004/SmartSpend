@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\BusinessAccountProvisionService;
 use App\Services\EventRegistrationService;
 use App\Services\NotificationService;
+use App\Services\StudentAutoEnrollService;
 use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -107,9 +108,17 @@ class SuperAdminController extends Controller
 
         $this->notifySuperAdminAboutNewUser($user, Auth::user());
 
+        $enrollNote = '';
+        if ($user->role === 'cbma_student') {
+            $enrolledClass = StudentAutoEnrollService::enrollInNewestActiveClass($user);
+            if ($enrolledClass) {
+                $enrollNote = " Enrolled in {$enrolledClass->name}.";
+            }
+        }
+
         return redirect()
             ->route('user-management')
-            ->with('success', "User created successfully. {$emailStatus}");
+            ->with('success', "User created successfully. {$emailStatus}{$enrollNote}");
     }
 
     /**

@@ -5,11 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\SavingGoal;
 use App\Models\SpendingLimit;
+use App\Support\ExpenseValidation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ExpensePlanController extends Controller
 {
@@ -35,10 +36,14 @@ class ExpensePlanController extends Controller
 
     public function storeLimit(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'category' => ['nullable', 'string', Rule::in(Expense::EXPENSE_CATEGORIES)],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-        ]);
+        try {
+            $validated = $request->validate(
+                ExpenseValidation::limitRules(),
+                ExpenseValidation::limitMessages()
+            );
+        } catch (ValidationException $e) {
+            return $this->validationError($e);
+        }
 
         $limit = SpendingLimit::updateOrCreate(
             [
@@ -59,10 +64,14 @@ class ExpensePlanController extends Controller
     {
         $limit = $this->findLimit($id);
 
-        $validated = $request->validate([
-            'category' => ['sometimes', 'nullable', 'string', Rule::in(Expense::EXPENSE_CATEGORIES)],
-            'amount' => ['sometimes', 'numeric', 'min:0.01', 'max:99999999.99'],
-        ]);
+        try {
+            $validated = $request->validate(
+                ExpenseValidation::limitRules(partial: true),
+                ExpenseValidation::limitMessages()
+            );
+        } catch (ValidationException $e) {
+            return $this->validationError($e);
+        }
 
         $category = array_key_exists('category', $validated)
             ? ($validated['category'] ?? '')
@@ -117,7 +126,13 @@ class ExpensePlanController extends Controller
 
     public function storeGoal(Request $request): JsonResponse
     {
-        $validated = $this->validateGoal($request);
+        try {
+            $validated = ExpenseValidation::assertGoalAmounts(
+                $request->validate(ExpenseValidation::goalRules(), ExpenseValidation::goalMessages())
+            );
+        } catch (ValidationException $e) {
+            return $this->validationError($e);
+        }
 
         $goal = SavingGoal::create([
             'user_id' => Auth::id(),
@@ -129,7 +144,7 @@ class ExpensePlanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Saving goal saved.',
+            'message' => 'Financial milestone saved.',
             'data' => $this->goalPayload($goal),
         ], 201);
     }
@@ -137,13 +152,24 @@ class ExpensePlanController extends Controller
     public function updateGoal(Request $request, int $id): JsonResponse
     {
         $goal = $this->findGoal($id);
-        $validated = $this->validateGoal($request, partial: true);
+
+        try {
+            $validated = ExpenseValidation::assertGoalAmounts(
+                $request->validate(
+                    ExpenseValidation::goalRules(partial: true),
+                    ExpenseValidation::goalMessages()
+                ),
+                $goal
+            );
+        } catch (ValidationException $e) {
+            return $this->validationError($e);
+        }
 
         $goal->update($validated);
 
         return response()->json([
             'success' => true,
-            'message' => 'Saving goal updated.',
+            'message' => 'Financial milestone updated.',
             'data' => $this->goalPayload($goal->fresh()),
         ]);
     }
@@ -152,13 +178,24 @@ class ExpensePlanController extends Controller
     {
         $goal = $this->findGoal($id);
 
-        $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-        ]);
+        try {
+            $validated = $request->validate([
+                'amount' => ExpenseValidation::moneyRules(),
+            ], ExpenseValidation::moneyMessages());
+        } catch (ValidationException $e) {
+            return $this->validationError($e);
+        }
 
-        $goal->update([
-            'saved_amount' => min(99999999.99, (float) $goal->saved_amount + (float) $validated['amount']),
-        ]);
+        $next = min(99999999.99, (float) $goal->saved_amount + (float) $validated['amount']);
+        if ($next > (float) $goal->target_amount) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Added amount would exceed the milestone target.',
+                'errors' => ['amount' => ['Added amount would exceed the milestone target.']],
+            ], 422);
+        }
+
+        $goal->update(['saved_amount' => $next]);
 
         return response()->json([
             'success' => true,
@@ -173,7 +210,7 @@ class ExpensePlanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Saving goal removed.',
+            'message' => 'Financial milestone removed.',
         ]);
     }
 
@@ -187,16 +224,13 @@ class ExpensePlanController extends Controller
         return SavingGoal::forUser(Auth::id())->findOrFail($id);
     }
 
-    private function validateGoal(Request $request, bool $partial = false): array
+    private function validationError(ValidationException $e): JsonResponse
     {
-        $required = $partial ? 'sometimes' : 'required';
-
-        return $request->validate([
-            'name' => [$required, 'string', 'max:80'],
-            'target_amount' => [$required, 'numeric', 'min:0.01', 'max:99999999.99'],
-            'saved_amount' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
-            'target_date' => ['nullable', 'date'],
-        ]);
+        return response()->json([
+            'success' => false,
+            'message' => collect($e->errors())->flatten()->first() ?: 'Validation failed.',
+            'errors' => $e->errors(),
+        ], 422);
     }
 
     private function monthSpentByCategory(): Collection
@@ -235,6 +269,7 @@ class ExpensePlanController extends Controller
     {
         $target = (float) $goal->target_amount;
         $saved = (float) $goal->saved_amount;
+        $ratio = $target > 0 ? $saved / $target : 0;
 
         return [
             'id' => $goal->id,
@@ -242,8 +277,8 @@ class ExpensePlanController extends Controller
             'target_amount' => round($target, 2),
             'saved_amount' => round($saved, 2),
             'remaining' => round(max(0, $target - $saved), 2),
-            'progress_percent' => $goal->progressPercent(),
-            'target_date' => optional($goal->target_date)->toDateString(),
+            'progress_percent' => (int) min(100, round($ratio * 100)),
+            'target_date' => optional($goal->target_date)?->toDateString(),
             'created_at' => $goal->created_at,
             'updated_at' => $goal->updated_at,
         ];

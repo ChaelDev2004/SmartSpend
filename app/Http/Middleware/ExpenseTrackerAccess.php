@@ -12,15 +12,15 @@ class ExpenseTrackerAccess
     const ALLOWED_ROLES = [
         'cbma_student',
         'instructor_admin',
+        'instructor',
         'super_admin',
         'guest',
         'working',
         'non_working',
-        'super_admin',
+        'business',
         'sub_admin',
         'admin',
         'secretary',
-
     ];
 
     public function handle(Request $request, Closure $next): Response

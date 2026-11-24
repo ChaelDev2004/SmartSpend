@@ -989,9 +989,14 @@
             <div class="sb-section-label" style="margin-top:8px;">Tools</div>
 
             <a href="{{ route('instructor.expenses.index') }}"
-               class="sb-item {{ request()->routeIs('instructor.expenses.*') ? 'active' : '' }}">
+               class="sb-item {{ request()->routeIs('instructor.expenses.*') && request('tab') !== 'goals' ? 'active' : '' }}">
                 <span class="sb-item-icon"><i class="ri-wallet-3-line"></i></span>
                 Expenses
+            </a>
+            <a href="{{ route('instructor.expenses.index', ['tab' => 'goals']) }}"
+               class="sb-item {{ request()->routeIs('instructor.expenses.*') && request('tab') === 'goals' ? 'active' : '' }}">
+                <span class="sb-item-icon"><i class="ri-bullseye-line"></i></span>
+                Financial Milestone
             </a>
 
             <form method="POST" action="{{ route('instructor.guest-mode.enter') }}" style="margin:0;">

@@ -417,6 +417,17 @@ Route::middleware(['auth', 'role:secretary'])->prefix('secretary')->name('secret
         Route::get('/{id}/read', [SecretaryNotificationController::class, 'markRead'])->name('read');
         Route::delete('/{id}', [SecretaryNotificationController::class, 'destroy'])->name('destroy');
     });
+
+    Route::get('/chat', [ChatController::class, 'SecretaryIndex'])->name('chat');
+    Route::prefix('chat')->name('chat.')->group(function () {
+        Route::get('/contacts', [ChatController::class, 'getContacts'])->name('contacts');
+        Route::get('/messages/{userId}', [ChatController::class, 'getMessages'])->name('messages');
+        Route::get('/group/messages/{groupId}', [ChatController::class, 'getGroupMessages'])->name('group.messages');
+        Route::post('/send', [ChatController::class, 'sendMessage'])->name('send');
+        Route::post('/mark-read', [ChatController::class, 'markAsRead'])->name('mark.read');
+        Route::delete('/message/{messageId}', [ChatController::class, 'deleteMessage'])->name('delete');
+        Route::get('/unread-count', [ChatController::class, 'getUnreadCount'])->name('unread');
+    });
 });
 
 Route::middleware(['auth', 'role:instructor_admin,instructor'])->prefix('instructor')->name('instructor.')->group(function () {
@@ -577,6 +588,10 @@ Route::middleware(['auth', 'role:instructor_admin'])
             [InstructorDashboardController::class, 'students']
         )->name('class.students');
 
+        Route::get('/class/{classId}/export',
+            [InstructorDashboardController::class, 'exportClassData']
+        )->name('class.export');
+
         Route::get('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'index'])->name('expenses.index');
         Route::post('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'store'])->name('expenses.store');
         Route::post('/expenses/limits', [\App\Http\Controllers\MemberExpenseController::class, 'storeLimit'])->name('expenses.limits.store');
@@ -642,6 +657,16 @@ Route::middleware(['auth', 'role:cbma_student'])
 
         Route::get('/modules/{module}/attachments/{attachmentId}/download', [StudentModuleController::class, 'downloadAttachment'])
             ->name('modules.download-attachment');
+
+        Route::get('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'index'])->name('expenses.index');
+        Route::post('/expenses', [\App\Http\Controllers\MemberExpenseController::class, 'store'])->name('expenses.store');
+        Route::post('/expenses/limits', [\App\Http\Controllers\MemberExpenseController::class, 'storeLimit'])->name('expenses.limits.store');
+        Route::delete('/expenses/limits/{spendingLimit}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyLimit'])->name('expenses.limits.destroy');
+        Route::post('/expenses/goals', [\App\Http\Controllers\MemberExpenseController::class, 'storeGoal'])->name('expenses.goals.store');
+        Route::post('/expenses/goals/{savingGoal}/add', [\App\Http\Controllers\MemberExpenseController::class, 'addToGoal'])->name('expenses.goals.add');
+        Route::delete('/expenses/goals/{savingGoal}', [\App\Http\Controllers\MemberExpenseController::class, 'destroyGoal'])->name('expenses.goals.destroy');
+        Route::put('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'update'])->name('expenses.update');
+        Route::delete('/expenses/{expense}', [\App\Http\Controllers\MemberExpenseController::class, 'destroy'])->name('expenses.destroy');
     });
 
 

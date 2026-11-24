@@ -18,6 +18,7 @@ class ChatService
         'instructor',
         'instructor_admin',
         'super_admin',
+        'secretary',
         'guest',
         'working',
         'non_working',
@@ -102,7 +103,7 @@ class ChatService
                 return in_array($receiverRole, ['instructor_admin', 'sub_admin', 'super_admin', 'admin', 'dean']);
 
             case 'instructor_admin':
-                // Can message Superadmin, dean/admin, sub admin, and own CBMA students
+                // Can message Superadmin, dean/admin, sub admin, secretary, peers, and own CBMA students
                 if (!in_array($receiverRole, [
                     'super_admin',
                     'admin',
@@ -110,7 +111,8 @@ class ChatService
                     'instructor_admin',
                     'cbma_student',
                     'student',
-                    'sub_admin'
+                    'sub_admin',
+                    'secretary',
                 ], true)) {
                     return false;
                 }
@@ -120,6 +122,15 @@ class ChatService
                 }
 
                 return true;
+
+            case 'secretary':
+                return in_array($receiverRole, [
+                    'super_admin',
+                    'admin',
+                    'sub_admin',
+                    'instructor_admin',
+                    'secretary',
+                ], true);
 
             default:
                 return false;
@@ -149,7 +160,10 @@ class ChatService
                 return ['instructor_admin', 'sub_admin', 'super_admin', 'admin', 'dean'];
 
             case 'instructor_admin':
-                return ['super_admin', 'admin', 'dean', 'instructor_admin', 'cbma_student', 'sub_admin'];
+                return ['super_admin', 'admin', 'dean', 'instructor_admin', 'cbma_student', 'sub_admin', 'secretary'];
+
+            case 'secretary':
+                return ['super_admin', 'admin', 'sub_admin', 'instructor_admin', 'secretary'];
 
             default:
                 return [];
@@ -334,6 +348,12 @@ class ChatService
 
     public static function groupsFor(User $user): Collection
     {
+        try {
+            FacultyChatService::ensureForUser($user);
+        } catch (\Throwable $e) {
+            \Log::warning('Faculty chat ensure failed: ' . $e->getMessage());
+        }
+
         $groups = ChatGroup::whereHas('members', function ($query) use ($user) {
                 $query->where('user_id', $user->id);
             })
@@ -419,10 +439,11 @@ class ChatService
     public static function chatUrlForUser(User $user, $openUserId = null): string
     {
         try {
-            $url = match ($user->role) {
+            $url = match (self::canonicalRole($user->role)) {
                 'super_admin' => route('superadmin.chat.index'),
                 'sub_admin' => route('subadmin.chat'),
                 'instructor_admin' => route('instructor.chat'),
+                'secretary' => route('secretary.chat'),
                 'working' => route('working.chat'),
                 'cbma_student' => route('student.chat'),
                 'non_working' => route('nonWorking.chat'),

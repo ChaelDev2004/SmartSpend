@@ -105,7 +105,7 @@
         <a href="{{ route($expenseRoute.'.index', array_merge($filters, ['tab' => 'goals'])) }}"
            class="{{ $tab === 'goals' ? 'is-active' : '' }}"
            @if ($tab === 'goals') aria-current="page" @endif>
-            <i class="fas fa-bullseye" aria-hidden="true"></i> Goals
+            <i class="fas fa-bullseye" aria-hidden="true"></i> Financial Milestones
             @if ($savingGoals->isNotEmpty())
                 <span>{{ $savingGoals->count() }}</span>
             @endif
@@ -142,7 +142,8 @@
                     <div class="spend-amount-input">
                         <span aria-hidden="true">₱</span>
                         <input type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required
-                               value="{{ old('amount', optional($editing)->amount) }}" inputmode="decimal" placeholder="0.00">
+                               value="{{ old('amount', optional($editing)->amount) }}" inputmode="decimal"
+                               placeholder="0.00" data-money-input>
                     </div>
                 </label>
                 @error('amount') <p class="spend-error">{{ $message }}</p> @enderror
@@ -159,7 +160,8 @@
 
                 <label class="spend-field">
                     <span>Date</span>
-                    <input type="date" name="transaction_date" required value="{{ $formDate }}">
+                    <input type="date" name="transaction_date" required value="{{ $formDate }}"
+                           min="2000-01-01" max="{{ now()->format('Y-m-d') }}">
                 </label>
                 @error('transaction_date') <p class="spend-error">{{ $message }}</p> @enderror
 
@@ -316,6 +318,39 @@
 
         const checked = document.querySelector('input[name="type"]:checked');
         fill(checked ? checked.value : 'expense');
+
+        function sanitizeMoney(value) {
+            var cleaned = String(value || '').replace(/[^\d.]/g, '');
+            var parts = cleaned.split('.');
+            if (parts.length > 2) {
+                cleaned = parts[0] + '.' + parts.slice(1).join('');
+            }
+            parts = cleaned.split('.');
+            if (parts[1] !== undefined) {
+                cleaned = parts[0] + '.' + parts[1].slice(0, 2);
+            }
+            return cleaned;
+        }
+
+        document.querySelectorAll('[data-money-input], input[name="amount"], input[name="target_amount"], input[name="saved_amount"]').forEach(function (input) {
+            input.setAttribute('inputmode', 'decimal');
+            input.addEventListener('keydown', function (event) {
+                if (event.ctrlKey || event.metaKey || event.altKey) return;
+                var key = event.key;
+                if (key.length === 1 && !/[0-9.]/.test(key)) {
+                    event.preventDefault();
+                }
+            });
+            input.addEventListener('input', function () {
+                var next = sanitizeMoney(input.value);
+                if (input.value !== next) input.value = next;
+            });
+            input.addEventListener('paste', function (event) {
+                event.preventDefault();
+                var text = (event.clipboardData || window.clipboardData).getData('text');
+                input.value = sanitizeMoney(text);
+            });
+        });
     })();
 </script>
 @endpush

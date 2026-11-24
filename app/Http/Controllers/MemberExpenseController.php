@@ -5,10 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\SavingGoal;
 use App\Models\SpendingLimit;
+use App\Support\ExpenseValidation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class MemberExpenseController extends Controller
 {
@@ -127,10 +126,10 @@ class MemberExpenseController extends Controller
 
     public function storeLimit(Request $request)
     {
-        $validated = $request->validate([
-            'category' => ['nullable', 'string', Rule::in(Expense::EXPENSE_CATEGORIES)],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-        ]);
+        $validated = $request->validate(
+            ExpenseValidation::limitRules(),
+            ExpenseValidation::limitMessages()
+        );
 
         SpendingLimit::updateOrCreate(
             [
@@ -155,12 +154,9 @@ class MemberExpenseController extends Controller
 
     public function storeGoal(Request $request)
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'target_amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-            'saved_amount' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
-            'target_date' => ['nullable', 'date'],
-        ]);
+        $validated = ExpenseValidation::assertGoalAmounts(
+            $request->validate(ExpenseValidation::goalRules(), ExpenseValidation::goalMessages())
+        );
 
         SavingGoal::create([
             'user_id' => Auth::id(),
@@ -171,7 +167,7 @@ class MemberExpenseController extends Controller
         ]);
 
         return $this->backToExpenses($request, 'goals')
-            ->with('success', 'Saving goal saved.');
+            ->with('success', 'Financial milestone saved.');
     }
 
     public function addToGoal(Request $request, SavingGoal $savingGoal)
@@ -179,15 +175,19 @@ class MemberExpenseController extends Controller
         $this->authorizeRecord($savingGoal);
 
         $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-        ]);
+            'amount' => ExpenseValidation::moneyRules(),
+        ], ExpenseValidation::moneyMessages());
 
-        $savingGoal->update([
-            'saved_amount' => min(99999999.99, (float) $savingGoal->saved_amount + (float) $validated['amount']),
-        ]);
+        $next = min(99999999.99, (float) $savingGoal->saved_amount + (float) $validated['amount']);
+        if ($next > (float) $savingGoal->target_amount) {
+            return $this->backToExpenses($request, 'goals')
+                ->withErrors(['amount' => 'Added amount would exceed the milestone target.']);
+        }
+
+        $savingGoal->update(['saved_amount' => $next]);
 
         return $this->backToExpenses($request, 'goals')
-            ->with('success', 'Savings added to '.$savingGoal->name.'.');
+            ->with('success', 'Amount added to '.$savingGoal->name.'.');
     }
 
     public function destroyGoal(Request $request, SavingGoal $savingGoal)
@@ -196,7 +196,7 @@ class MemberExpenseController extends Controller
         $savingGoal->delete();
 
         return $this->backToExpenses($request, 'goals')
-            ->with('success', 'Saving goal removed.');
+            ->with('success', 'Financial milestone removed.');
     }
 
     public function destroy(Request $request, Expense $expense)
@@ -233,10 +233,19 @@ class MemberExpenseController extends Controller
         return in_array(Auth::user()->role, \App\Models\User::expandRoles(['instructor_admin']), true);
     }
 
+    private function usesStudentTracker(): bool
+    {
+        return Auth::user()->role === 'cbma_student';
+    }
+
     private function expenseRoutePrefix(): string
     {
         if ($this->usesInstructorTracker()) {
             return 'instructor.expenses';
+        }
+
+        if ($this->usesStudentTracker()) {
+            return 'student.expenses';
         }
 
         return $this->usesStaffTracker() ? 'staff.expenses' : 'nonWorking.expenses';
@@ -246,6 +255,10 @@ class MemberExpenseController extends Controller
     {
         if ($this->usesInstructorTracker()) {
             return 'layouts.instructor';
+        }
+
+        if ($this->usesStudentTracker()) {
+            return 'layouts.student';
         }
 
         return match (Auth::user()->role) {
@@ -296,20 +309,11 @@ class MemberExpenseController extends Controller
 
     private function validateTransaction(Request $request): array
     {
-        $validated = $request->validate([
-            'type' => ['required', Rule::in(['expense', 'income'])],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-            'category' => ['required', 'string', 'max:100'],
-            'notes' => ['nullable', 'string', 'max:500'],
-            'transaction_date' => ['required', 'date'],
-        ]);
+        $validated = $request->validate(
+            ExpenseValidation::transactionRules(),
+            ExpenseValidation::transactionMessages()
+        );
 
-        if (! Expense::isValidCategory($validated['type'], $validated['category'])) {
-            throw ValidationException::withMessages([
-                'category' => 'Choose a category that matches this transaction type.',
-            ]);
-        }
-
-        return $validated;
+        return ExpenseValidation::assertValidCategory($validated);
     }
 }

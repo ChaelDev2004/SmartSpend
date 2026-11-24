@@ -351,6 +351,11 @@
                     <strong>Documents</strong>
                     <span>Shared library</span>
                 </a>
+                <a class="quick-link" href="{{ route('staff.expenses.index', ['tab' => 'goals']) }}">
+                    <i class="fas fa-bullseye" aria-hidden="true"></i>
+                    <strong>Financial Milestone</strong>
+                    <span>Money goals tracker</span>
+                </a>
             </div>
         </section>
     </div>

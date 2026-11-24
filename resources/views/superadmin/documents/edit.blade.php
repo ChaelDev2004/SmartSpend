@@ -1,7 +1,6 @@
 <x-layouts.app>
 @php
-    use App\Services\DocumentManagementService;
-    $accept = DocumentManagementService::acceptAttribute();
+    $accept = \App\Services\DocumentManagementService::acceptAttribute();
     $viewable = old('viewable_by', is_array($document->viewable_by) ? $document->viewable_by : (json_decode($document->viewable_by ?? '[]', true) ?: []));
 @endphp
 <style>

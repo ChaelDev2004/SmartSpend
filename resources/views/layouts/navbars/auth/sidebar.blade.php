@@ -679,7 +679,7 @@
               <i class="fa-solid fa-wallet text-sm {{ request()->routeIs('staff.expenses.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
             </div>
             <span
-              class="{{ (Request::is('rtl') ? 'mr-1' : 'ml-1') }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Expenses</span>
+              class="{{ (Request::is('rtl') ? 'mr-1' : 'ml-1') }} duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Expenses / Milestones</span>
           </a>
         </li>
 

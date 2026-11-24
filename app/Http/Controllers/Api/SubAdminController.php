@@ -13,6 +13,7 @@ use App\Models\Event;
 use App\Models\FranchiseApplication;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\StudentAutoEnrollService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -848,11 +849,25 @@ class SubAdminController extends Controller
             Log::warning('User created notification failed: ' . $e->getMessage());
         }
 
+        $enrolledClass = null;
+        if ($user->role === 'cbma_student') {
+            $enrolledClass = StudentAutoEnrollService::enrollInNewestActiveClass($user);
+        }
+
+        $message = 'User created successfully.';
+        if ($enrolledClass) {
+            $message .= " Enrolled in {$enrolledClass->name}.";
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'User created successfully.',
+            'message' => $message,
             'email_status' => $emailStatus,
             'temporary_password' => $request->boolean('send_credentials', true) ? null : $password,
+            'enrolled_class' => $enrolledClass ? [
+                'id' => $enrolledClass->id,
+                'name' => $enrolledClass->name,
+            ] : null,
             'data' => new UserResource($user),
         ], 201);
     }

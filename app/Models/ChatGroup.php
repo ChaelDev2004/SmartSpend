@@ -15,7 +15,13 @@ class ChatGroup extends Model
         'allowed_roles',
         'created_by',
         'class_room_id',
+        'system_key',
     ];
+
+    public function isSystemGroup(): bool
+    {
+        return filled($this->system_key);
+    }
 
     protected $casts = [
         'allowed_roles' => 'array'

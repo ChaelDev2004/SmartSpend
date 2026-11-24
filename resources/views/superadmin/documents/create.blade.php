@@ -1,8 +1,7 @@
 <x-layouts.app>
 @php
-    use App\Services\DocumentManagementService;
-    $accept = DocumentManagementService::acceptAttribute();
-    $formats = DocumentManagementService::allowedFormatsLabel();
+    $accept = \App\Services\DocumentManagementService::acceptAttribute();
+    $formats = \App\Services\DocumentManagementService::allowedFormatsLabel();
 @endphp
 <style>
 .dm-wrap { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; color: #14332e; font-family: Manrope, sans-serif; }

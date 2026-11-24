@@ -56,6 +56,11 @@ class ChatController extends Controller
         ]);
     }
 
+    public function SecretaryIndex()
+    {
+        return $this->roleChatView('layouts.secretary', '/secretary/chat');
+    }
+
     private function roleChatView(string $layout, string $apiBase)
     {
         $inbox = $this->chatInbox();

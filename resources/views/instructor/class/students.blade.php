@@ -379,6 +379,9 @@ a.cs-item:hover {
                 <a href="{{ route('instructor.class.list') }}" class="cs-btn cs-btn-ghost">
                     <i class="fas fa-arrow-left"></i> Classes
                 </a>
+                <a href="{{ route('instructor.class.export', $class->id) }}" class="cs-btn cs-btn-ghost" title="Download roster and activity scores">
+                    <i class="fas fa-download"></i> Export data
+                </a>
                 <button type="button" class="cs-btn cs-btn-primary" onclick="openCsModal('editSubjectModal')">
                     <i class="fas fa-pen"></i> Edit subject
                 </button>

@@ -223,6 +223,12 @@
             <div class="sa-stat-value">{{ number_format($pendingEventMembers) }}</div>
             <div class="sa-stat-meta">Event registration approvals</div>
         </a>
+
+        <a class="sa-stat accent" href="{{ route('staff.expenses.index', ['tab' => 'goals']) }}">
+            <span class="sa-stat-label">Financial Milestone</span>
+            <div class="sa-stat-value"><i class="fa-solid fa-bullseye" style="font-size:1.35rem;"></i></div>
+            <div class="sa-stat-meta">Your money goals tracker</div>
+        </a>
     </div>
 
     <div class="sa-charts-2">

@@ -174,6 +174,23 @@
         border-bottom: 1px solid var(--line, #e2e8f0);
         background: var(--surface-2, #f8fafc);
     }
+    .class-chart-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+    }
+    .qa-btn.ghost {
+        background: var(--surface, #fff);
+        color: var(--ink, #0f172a);
+        border: 1px solid var(--line, #e2e8f0);
+        box-shadow: none;
+    }
+    .qa-btn.ghost:hover {
+        border-color: var(--dash-accent);
+        color: var(--dash-accent);
+        box-shadow: 0 4px 12px rgba(14,124,107,.12);
+    }
     .class-chart-head h3 {
         margin: 0 0 4px;
         font-family: 'Fraunces', serif;
@@ -323,7 +340,31 @@
     $firstClass = $classes->first();
     $activitiesCount = collect($activitiesPerClass ?? [])->sum();
 @endphp
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 gap-block">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 gap-block">
+
+    <a href="{{ route('instructor.class.list') }}" class="stat-card amber fade-up d1" title="View classes">
+        <div class="flex items-start justify-between">
+            <div class="flex-1">
+                <div class="stat-label">Total Classes</div>
+                <div class="stat-value">{{ $myClassesCount ?? $classes->count() }}</div>
+                <div class="stat-sub">View all classes</div>
+                <span class="stat-trend up"><i class="ri-arrow-right-line"></i> Open</span>
+            </div>
+            <div class="stat-icon amber"><i class="ri-school-line"></i></div>
+        </div>
+    </a>
+
+    <a href="{{ route('instructor.expenses.index', ['tab' => 'goals']) }}" class="stat-card amber fade-up d1" title="Financial milestones">
+        <div class="flex items-start justify-between">
+            <div class="flex-1">
+                <div class="stat-label">Financial Milestone</div>
+                <div class="stat-value">{{ $financialMilestonesCount ?? 0 }}</div>
+                <div class="stat-sub">Track money goals</div>
+                <span class="stat-trend up"><i class="ri-arrow-right-line"></i> Open</span>
+            </div>
+            <div class="stat-icon amber"><i class="ri-bullseye-line"></i></div>
+        </div>
+    </a>
 
     <a href="{{ route('instructor.modules.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="stat-card teal fade-up d1" title="View modules">
         <div class="flex items-start justify-between">
@@ -563,6 +604,7 @@
     <div style="padding:16px 20px 20px;display:flex;flex-wrap:wrap;gap:10px;">
         <a href="{{ route('instructor.class.list') }}" class="qa-btn teal"><i class="ri-add-circle-line"></i> Create New Class</a>
         <a href="{{ route('instructor.expenses.index') }}" class="qa-btn amber"><i class="ri-wallet-3-line"></i> Track Expenses</a>
+        <a href="{{ route('instructor.expenses.index', ['tab' => 'goals']) }}" class="qa-btn amber"><i class="ri-bullseye-line"></i> Financial Milestone</a>
         <a href="{{ route('attendance.scanner') }}" class="qa-btn emerald"><i class="ri-qr-scan-2-line"></i> Scan attendance</a>
         <a href="{{ route('instructor.class.list') }}" class="qa-btn sky"><i class="ri-list-check-3"></i> All Classes</a>
     </div>
@@ -584,9 +626,14 @@
                         <div class="class-chart-code">{{ $chart['course_code'] }}</div>
                     @endif
                 </div>
-                <a href="{{ $chart['url'] }}" class="qa-btn teal" style="padding:7px 12px;font-size:12px;">
-                    Open <i class="ri-arrow-right-line"></i>
-                </a>
+                <div class="class-chart-actions">
+                    <a href="{{ $chart['export_url'] }}" class="qa-btn ghost" style="padding:7px 12px;font-size:12px;" title="Export class roster and scores">
+                        <i class="ri-download-2-line"></i> Export data
+                    </a>
+                    <a href="{{ $chart['url'] }}" class="qa-btn teal" style="padding:7px 12px;font-size:12px;">
+                        Open <i class="ri-arrow-right-line"></i>
+                    </a>
+                </div>
             </div>
             <div class="class-chart-meta">
                 <span class="class-chart-pill"><i class="ri-user-line"></i> {{ $chart['students'] }} students</span>

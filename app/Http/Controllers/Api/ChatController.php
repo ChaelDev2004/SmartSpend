@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Message;
 use App\Models\ChatGroup;
 use App\Services\ChatService;
+use App\Services\FacultyChatService;
 use App\Services\NotificationService;
 use App\Events\MessageSent;
 use App\Http\Resources\MessageResource;
@@ -84,6 +85,54 @@ class ChatController extends Controller
             'data' => [
                 'contacts' => $this->mapContactsForApi($contacts),
                 'total' => $contacts->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * Get (or create/sync) the campus-wide All Faculty chat group.
+     *
+     * GET /api/chat/faculty-group
+     * GET /api/instructor/chat/faculty-group
+     */
+    public function facultyGroup()
+    {
+        $user = Auth::user();
+
+        if (! FacultyChatService::isFaculty($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only faculty members can access the All Faculty chat.',
+            ], 403);
+        }
+
+        try {
+            $group = FacultyChatService::ensureForUser($user);
+        } catch (\Throwable $e) {
+            \Log::warning('Faculty chat API ensure failed: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to open the All Faculty chat right now.',
+            ], 500);
+        }
+
+        if (! $group) {
+            return response()->json([
+                'success' => false,
+                'message' => 'All Faculty chat is not available.',
+            ], 404);
+        }
+
+        $group->loadMissing(['members', 'creator']);
+        $mapped = $this->mapGroupsForApi(collect([$group]), $user)->first();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'system_key' => FacultyChatService::SYSTEM_KEY,
+                'chat_group_id' => $group->id,
+                'chat_group' => $mapped,
             ],
         ]);
     }
@@ -863,6 +912,13 @@ class ChatController extends Controller
         $user = Auth::user();
         $group = ChatGroup::findOrFail($groupId);
 
+        if (filled($group->system_key)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Members cannot leave or be removed from system faculty chats.',
+            ], 403);
+        }
+
         // Check if user is admin
         $isAdmin = $group->members()
             ->where('user_id', $user->id)
@@ -1221,6 +1277,8 @@ class ChatController extends Controller
                 'creator_name' => $group->creator->name ?? null,
                 'class_room_id' => $group->class_room_id,
                 'is_class_group' => !is_null($group->class_room_id),
+                'system_key' => $group->system_key ?? null,
+                'is_system_group' => filled($group->system_key ?? null),
                 'allowed_roles' => $group->allowed_roles,
                 'unread_count' => (int) ($group->unread_count ?? 0),
                 'member_count' => (int) ($group->member_count ?? $group->members_count ?? 0),

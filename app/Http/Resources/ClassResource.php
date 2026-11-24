@@ -19,6 +19,8 @@ class ClassResource extends JsonResource
             'join_code' => $this->join_code,
             'qr_code_url' => $this->qr_code_path ? asset($this->qr_code_path) : null,
             'students_count' => $this->when(isset($this->students_count), $this->students_count),
+            'modules_count' => $this->when(isset($this->modules_count), $this->modules_count),
+            'activities_count' => $this->when(isset($this->activities_count), $this->activities_count),
             'semester_ends_at' => optional($this->semester_ends_at)?->toDateString(),
             'semester_ending_soon' => $this->semesterEndsSoon(),
             'auto_archived' => (bool) $this->auto_archived,
@@ -30,6 +32,9 @@ class ClassResource extends JsonResource
                 'name' => $chatGroup->name,
                 'description' => $chatGroup->description,
             ] : null,
+            'export_url' => url("/api/instructor/classes/{$this->id}/export"),
+            'export_csv_url' => url("/api/instructor/classes/{$this->id}/export?format=csv"),
+            'export_json_url' => url("/api/instructor/classes/{$this->id}/export?format=json"),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

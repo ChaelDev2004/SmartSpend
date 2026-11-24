@@ -7,15 +7,20 @@ use Illuminate\Support\Facades\Auth;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use App\Models\Activity;
+use App\Models\ActivitySubmission;
 use App\Models\ClassRoom;
 use App\Models\ClassModule;
 use App\Models\User;
 use Illuminate\Support\Str;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use App\Http\Resources\ClassResource;
 use App\Http\Resources\StudentResource;
 use App\Http\Requests\CreateClassRequest;
 use App\Services\ClassChatService;
+use App\Services\ClassExportService;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InstructorDashboardController extends Controller
 {
@@ -25,38 +30,150 @@ class InstructorDashboardController extends Controller
     }
 
     /**
-     * Get instructor dashboard statistics
-     *
-     * @return \Illuminate\Http\JsonResponse
+     * Get instructor dashboard statistics (API mirror of web dashboard).
      */
-    public function index()
+    public function index(): JsonResponse
     {
         $instructor = auth()->user();
 
-        // Count instructor's classes
-        $myClassesCount = $instructor->taughtClasses()->count();
-        $classes = $instructor->taughtClasses()->withCount(['students', 'modules', 'activities'])->get();
+        $classes = $instructor->taughtClasses()
+            ->withCount(['students', 'modules', 'activities'])
+            ->latest()
+            ->get();
         $classIds = $classes->pluck('id');
+        $activityIds = Activity::whereIn('class_id', $classIds)->pluck('id');
 
-        // Count all enrolled students across all classes
         $studentsCount = $classes->sum('students_count');
         $modulesCount = ClassModule::whereIn('class_id', $classIds)->count();
         $modulesViewCount = (int) ClassModule::whereIn('class_id', $classIds)->sum('view_count');
+        $pendingTasks = ActivitySubmission::whereIn('activity_id', $activityIds)
+            ->where('status', 'submitted')
+            ->count();
 
-        // Placeholder for pending tasks (replace with actual logic later)
-        $pendingTasks = 0;
+        $submissionStats = ActivitySubmission::whereIn('activity_id', $activityIds)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $activitiesPerClass = Activity::whereIn('class_id', $classIds)
+            ->selectRaw('class_id, COUNT(*) as total')
+            ->groupBy('class_id')
+            ->pluck('total', 'class_id');
+
+        $monthKeys = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $monthKeys[] = now()->subMonths($i)->format('Y-m');
+        }
+
+        $monthlySubmissions = ActivitySubmission::whereIn('activity_id', $activityIds)
+            ->where('created_at', '>=', now()->subMonths(6)->startOfMonth())
+            ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as total")
+            ->groupBy('month')
+            ->orderBy('month')
+            ->pluck('total', 'month');
+
+        $months = [];
+        foreach ($monthKeys as $key) {
+            $months[$key] = (int) ($monthlySubmissions[$key] ?? 0);
+        }
+
+        $statusByClass = ActivitySubmission::query()
+            ->join('activities', 'activities.id', '=', 'activity_submissions.activity_id')
+            ->whereIn('activities.class_id', $classIds)
+            ->selectRaw('activities.class_id, activity_submissions.status, COUNT(*) as total')
+            ->groupBy('activities.class_id', 'activity_submissions.status')
+            ->get()
+            ->groupBy('class_id');
+
+        $classCharts = [];
+        foreach ($classes as $class) {
+            $rows = $statusByClass->get($class->id, collect());
+            $graded = (int) optional($rows->firstWhere('status', 'graded'))->total;
+            $submitted = (int) optional($rows->firstWhere('status', 'submitted'))->total;
+            $reviewing = (int) optional($rows->firstWhere('status', 'reviewing'))->total;
+            $total = (int) $rows->sum('total');
+
+            $classCharts[] = [
+                'id' => $class->id,
+                'name' => $class->name,
+                'course_code' => $class->course_code,
+                'students' => (int) ($class->students_count ?? 0),
+                'modules' => (int) ($class->modules_count ?? 0),
+                'activities' => (int) ($class->activities_count ?? 0),
+                'graded' => $graded,
+                'pending' => max(0, $total - $graded),
+                'submitted' => $submitted,
+                'reviewing' => $reviewing,
+                'export_url' => url("/api/instructor/classes/{$class->id}/export"),
+                'export_csv_url' => url("/api/instructor/classes/{$class->id}/export?format=csv"),
+                'export_json_url' => url("/api/instructor/classes/{$class->id}/export?format=json"),
+            ];
+        }
 
         return response()->json([
             'success' => true,
             'data' => [
-                'my_classes_count' => $myClassesCount,
+                'my_classes_count' => $classes->count(),
                 'students_count' => $studentsCount,
                 'modules_count' => $modulesCount,
                 'modules_view_count' => $modulesViewCount,
                 'pending_tasks' => $pendingTasks,
-                'classes' => ClassResource::collection($classes)
-            ]
+                'submission_stats' => $submissionStats,
+                'activities_per_class' => $activitiesPerClass,
+                'monthly_submissions' => $months,
+                'classes' => ClassResource::collection($classes),
+                'class_charts' => $classCharts,
+                'exports' => [
+                    'all_classes' => url('/api/instructor/dashboard/export'),
+                    'all_classes_csv' => url('/api/instructor/dashboard/export?format=csv'),
+                    'all_classes_json' => url('/api/instructor/dashboard/export?format=json'),
+                ],
+            ],
         ]);
+    }
+
+    /**
+     * Export one class (CSV download or JSON payload).
+     * Query: ?format=csv|json  (default csv)
+     */
+    public function exportClassData(Request $request, $classId, ClassExportService $export)
+    {
+        $class = ClassRoom::where('id', $classId)
+            ->where('instructor_id', Auth::id())
+            ->firstOrFail();
+
+        $format = strtolower((string) $request->query('format', 'csv'));
+
+        if ($format === 'json') {
+            return response()->json([
+                'success' => true,
+                'data' => $export->buildPayload($class),
+            ]);
+        }
+
+        return $export->streamCsv($class);
+    }
+
+    /**
+     * Export all instructor classes (CSV download or JSON payload).
+     * Query: ?format=csv|json  (default csv)
+     */
+    public function exportAllClasses(Request $request, ClassExportService $export)
+    {
+        $classes = ClassRoom::where('instructor_id', Auth::id())
+            ->orderBy('name')
+            ->get();
+
+        $format = strtolower((string) $request->query('format', 'csv'));
+
+        if ($format === 'json') {
+            return response()->json([
+                'success' => true,
+                'data' => $export->buildPayload($classes),
+            ]);
+        }
+
+        return $export->streamCsv($classes);
     }
 
     /**

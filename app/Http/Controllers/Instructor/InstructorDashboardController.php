@@ -12,12 +12,16 @@ use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Models\Activity;
 use App\Models\ActivitySubmission;
+use App\Models\SavingGoal;
 use App\Models\User;
 use App\Models\Notification;
 use App\Services\ClassChatService;
+use App\Services\ClassExportService;
 use App\Services\ClassSemesterArchiveService;
 use App\Services\StudentAlertService;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
 class InstructorDashboardController extends Controller
 {
     public function __construct()
@@ -39,6 +43,7 @@ class InstructorDashboardController extends Controller
         $classIds = $classes->pluck('id');
         $modulesCount = ClassModule::whereIn('class_id', $classIds)->count();
         $modulesViewCount = (int) ClassModule::whereIn('class_id', $classIds)->sum('view_count');
+        $financialMilestonesCount = SavingGoal::forUser($instructorId)->count();
 
         // Pending = submissions with status 'submitted' (not yet graded)
         $activityIds  = Activity::whereIn('class_id', $classIds)->pluck('id');
@@ -142,6 +147,7 @@ class InstructorDashboardController extends Controller
                 'months' => array_values($classMonths),
                 'month_labels' => $monthKeys,
                 'url' => route('instructor.class.students', $class->id),
+                'export_url' => route('instructor.class.export', $class->id),
             ];
         }
 
@@ -156,6 +162,7 @@ class InstructorDashboardController extends Controller
             'myClassesCount',
             'modulesCount',
             'modulesViewCount',
+            'financialMilestonesCount',
             'pendingTasks',
             'submissionStats',
             'activitiesPerClass',
@@ -292,6 +299,18 @@ public function students($classId)
         ->firstOrFail();
 
     return view('instructor.class.students', compact('class'));
+}
+
+/**
+ * Export class roster + activity scores as CSV.
+ */
+public function exportClassData($classId, ClassExportService $export): StreamedResponse
+{
+    $class = ClassRoom::where('id', $classId)
+        ->where('instructor_id', Auth::id())
+        ->firstOrFail();
+
+    return $export->streamCsv($class);
 }
 
 public function updateClass(Request $request, ClassRoom $class)

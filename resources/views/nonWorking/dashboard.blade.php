@@ -1270,6 +1270,19 @@
                             </div>
                         </a>
 
+                        <a href="{{ route('nonWorking.expenses.index', ['tab' => 'goals']) }}" class="quick-action-card">
+                            <div class="quick-action-icon bg-warning">
+                                <i class="fas fa-bullseye"></i>
+                            </div>
+                            <div class="quick-action-text">
+                                <h6>Financial Milestone</h6>
+                                <p>Set and track money goals</p>
+                            </div>
+                            <div class="quick-action-arrow">
+                                <i class="fas fa-chevron-right"></i>
+                            </div>
+                        </a>
+
                         <a href="{{ route('nonWorking.content.index') }}" class="quick-action-card">
                             <div class="quick-action-icon bg-primary">
                                 <i class="fas fa-newspaper"></i>

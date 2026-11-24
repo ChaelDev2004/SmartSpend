@@ -70,7 +70,7 @@
                 <label class="spend-field">
                     <span>Monthly limit</span>
                     <input type="number" name="amount" min="0.01" max="99999999.99" step="0.01" required
-                           value="{{ old('amount') }}" inputmode="decimal" placeholder="0.00">
+                           value="{{ old('amount') }}" inputmode="decimal" placeholder="0.00" data-money-input>
                 </label>
                 <button type="submit" class="spend-btn"><i class="fas fa-check" aria-hidden="true"></i> Save limit</button>
             </form>
@@ -81,11 +81,11 @@
 
     @if ($panel === 'goals')
     <section class="spend-card">
-        <h3><i class="fas fa-bullseye" aria-hidden="true"></i> Saving goals</h3>
-        <p class="spend-note">A target, then the amount you have put aside.</p>
+        <h3><i class="fas fa-bullseye" aria-hidden="true"></i> Financial milestones</h3>
+        <p class="spend-note">Set a money target, then track how much you have put aside.</p>
 
         @if ($savingGoals->isEmpty())
-            <p class="spend-note">No saving goal yet.</p>
+            <p class="spend-note">No financial milestone yet.</p>
         @else
             <ul class="spend-bars">
                 @foreach ($savingGoals as $goal)
@@ -107,12 +107,12 @@
                                 <input type="hidden" name="period" value="{{ $period }}">
                                 <label>
                                     <span class="visually-hidden">Amount to add to {{ $goal->name }}</span>
-                                    <input type="number" name="amount" min="0.01" step="0.01" required inputmode="decimal" placeholder="Add amount">
+                                    <input type="number" name="amount" min="0.01" step="0.01" required inputmode="decimal" placeholder="Add amount" data-money-input>
                                 </label>
                                 <button type="submit" class="spend-btn spend-btn-ghost">Add</button>
                             </form>
                         </div>
-                        <form method="POST" action="{{ route($expenseRoute.'.goals.destroy', $goal) }}" onsubmit="return confirm('Remove this saving goal?');">
+                        <form method="POST" action="{{ route($expenseRoute.'.goals.destroy', $goal) }}" onsubmit="return confirm('Remove this financial milestone?');">
                             @csrf
                             @method('DELETE')
                             <input type="hidden" name="period" value="{{ $period }}">
@@ -126,29 +126,29 @@
         @endif
 
         <details class="spend-disclosure" {{ $savingGoals->isEmpty() || $errors->has('name') || $errors->has('target_amount') ? 'open' : '' }}>
-            <summary><i class="fas fa-plus" aria-hidden="true"></i> Add a goal</summary>
+            <summary><i class="fas fa-plus" aria-hidden="true"></i> Add a milestone</summary>
             <form method="POST" action="{{ route($expenseRoute.'.goals.store') }}" class="spend-plan-form">
                 @csrf
                 <input type="hidden" name="period" value="{{ $period }}">
                 <div class="spend-plan-grid">
                     <label class="spend-field is-wide">
-                        <span>Goal</span>
+                        <span>Milestone</span>
                         <input type="text" name="name" maxlength="80" required value="{{ old('name') }}" placeholder="Emergency fund">
                     </label>
                     <label class="spend-field">
                         <span>Target</span>
-                        <input type="number" name="target_amount" min="0.01" max="99999999.99" step="0.01" required inputmode="decimal" placeholder="0.00">
+                        <input type="number" name="target_amount" min="0.01" max="99999999.99" step="0.01" required inputmode="decimal" placeholder="0.00" data-money-input>
                     </label>
                     <label class="spend-field">
                         <span>Already saved</span>
-                        <input type="number" name="saved_amount" min="0" max="99999999.99" step="0.01" value="{{ old('saved_amount', '0') }}" inputmode="decimal">
+                        <input type="number" name="saved_amount" min="0" max="99999999.99" step="0.01" value="{{ old('saved_amount', '0') }}" inputmode="decimal" data-money-input>
                     </label>
                     <label class="spend-field is-wide">
                         <span>Target date</span>
-                        <input type="date" name="target_date" value="{{ old('target_date') }}">
+                        <input type="date" name="target_date" value="{{ old('target_date') }}" min="{{ now()->format('Y-m-d') }}">
                     </label>
                 </div>
-                <button type="submit" class="spend-btn"><i class="fas fa-plus" aria-hidden="true"></i> Add goal</button>
+                <button type="submit" class="spend-btn"><i class="fas fa-plus" aria-hidden="true"></i> Add milestone</button>
             </form>
             @error('name') <p class="spend-error">{{ $message }}</p> @enderror
             @error('target_amount') <p class="spend-error">{{ $message }}</p> @enderror

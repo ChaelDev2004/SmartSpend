@@ -23,6 +23,7 @@ use App\Models\Document;
 use App\Services\NotificationService;
 use App\Models\Notification;
 use App\Services\ChatService;
+use App\Services\StudentAutoEnrollService;
 use App\Models\ChatGroup;
 use App\Support\AndroidApp;
 class SubAdminController extends Controller
@@ -880,9 +881,18 @@ public function cancelEvent(Request $request, Event $event)
             $emailStatus = "User created but email sending failed.";
         }
       NotificationService::notifyUserCreated($user, Auth::user());
+
+        $enrollNote = '';
+        if ($user->role === 'cbma_student') {
+            $enrolledClass = StudentAutoEnrollService::enrollInNewestActiveClass($user);
+            if ($enrolledClass) {
+                $enrollNote = " Enrolled in {$enrolledClass->name}.";
+            }
+        }
+
         return redirect()
             ->route('subadmin.users.index')
-            ->with('success', "User created successfully. {$emailStatus}");
+            ->with('success', "User created successfully. {$emailStatus}{$enrollNote}");
     }
 
     /**

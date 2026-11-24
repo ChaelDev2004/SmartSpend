@@ -5,9 +5,8 @@
 
 @section('content')
 @php
-    use App\Services\DocumentManagementService;
-    $accept = DocumentManagementService::acceptAttribute();
-    $formats = DocumentManagementService::allowedFormatsLabel();
+    $accept = \App\Services\DocumentManagementService::acceptAttribute();
+    $formats = \App\Services\DocumentManagementService::allowedFormatsLabel();
 @endphp
 <style>
     .fr-panel { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:1.2rem; max-width:720px; box-shadow:0 2px 8px rgba(0,0,0,.04); }
