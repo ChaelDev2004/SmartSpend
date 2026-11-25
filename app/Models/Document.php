@@ -60,20 +60,29 @@ class Document extends Model
     }
 
     /**
+     * Roles that may view this document (always an array).
+     */
+    public function viewableRoles(): array
+    {
+        $viewableBy = $this->viewable_by;
+
+        if (is_string($viewableBy)) {
+            $viewableBy = json_decode($viewableBy, true);
+        }
+
+        return is_array($viewableBy) ? $viewableBy : [];
+    }
+
+    /**
      * Check if a role can view this document.
      * ONLY ONE VERSION OF THIS METHOD SHOULD EXIST
      */
     public function isViewableBy($role)
     {
-        $viewableBy = $this->viewable_by;
-
-        // If it's a string, decode it
-        if (is_string($viewableBy)) {
-            $viewableBy = json_decode($viewableBy, true);
-        }
+        $viewableBy = $this->viewableRoles();
 
         // If it's null or empty, return false
-        if (empty($viewableBy) || !is_array($viewableBy)) {
+        if (empty($viewableBy)) {
             return false;
         }
 

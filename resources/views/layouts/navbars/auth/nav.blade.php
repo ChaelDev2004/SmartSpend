@@ -37,44 +37,43 @@
         <!-- Notifications Dropdown for SUPER ADMIN -->
         <li class="nav-notifications">
           <div class="dropdown-hidden"></div>
-          <a href="javascript:void(0);" class="notifications-toggle" aria-expanded="false" id="notificationsToggle">
+          @php
+            $unreadCount = auth()->user()->unreadNotificationsCount();
+            $recentNotifications = auth()->user()->notifications()->take(10)->get();
+          @endphp
+          <a href="javascript:void(0);" class="notifications-toggle" aria-expanded="false" aria-controls="notificationsDropdown" id="notificationsToggle" title="Notifications">
             <div class="notifications-info">
-              <!-- Notification Bell -->
-              <div class="notifications-bell">
-                <svg class="bell-svg" viewBox="0 0 24 24">
+              <div class="notifications-bell {{ $unreadCount > 0 ? 'has-unread' : '' }}">
+                <svg class="bell-svg" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M22 20H2V18H3V11.031C3 6.043 7.03 2 12 2C16.97 2 21 6.043 21 11.031V18H22V20ZM5 18H19V11.031C19 7.148 15.866 4 12 4C8.134 4 5 7.148 5 11.031V18ZM9.5 21H14.5C14.5 22.1 13.6 23 12.5 23H11.5C10.4 23 9.5 22.1 9.5 21Z"/>
                 </svg>
-                @php
-                  $unreadCount = auth()->user()->unreadNotificationsCount();
-                  $recentNotifications = auth()->user()->notifications()->take(10)->get();
-                @endphp
-                @if($unreadCount > 0)
-                  <span class="notifications-badge" id="notificationBadge">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
-                @endif
+                <span class="notifications-badge" id="notificationBadge" @if($unreadCount < 1) style="display:none" @endif>
+                  {{ $unreadCount > 99 ? '99+' : $unreadCount }}
+                </span>
               </div>
-              <!-- Notification Count -->
               <span class="notifications-count" id="notificationCountText">
                 @if($unreadCount > 0)
                   {{ $unreadCount }} new
                 @endif
               </span>
-              <span class="notifications-arrow">▼</span>
             </div>
           </a>
 
-          <!-- Notifications Dropdown Menu -->
-          <ul class="notifications-dropdown" id="notificationsDropdown">
-            <!-- Header -->
+          <ul class="notifications-dropdown" id="notificationsDropdown" role="menu" aria-label="Notifications">
             <li class="dropdown-header">
               <div class="notifications-header">
-                <h6 class="notifications-title">Notifications</h6>
-                @if($unreadCount > 0)
-                  <button class="mark-all-read-btn" id="markAllReadBtn">Mark all as read</button>
-                @endif
+                <div class="notifications-header-left">
+                  <h6 class="notifications-title">Notifications</h6>
+                  <span class="notifications-unread-pill" id="notificationsUnreadPill" @if($unreadCount < 1) hidden @endif>
+                    {{ $unreadCount }} unread
+                  </span>
+                </div>
+                <button type="button" class="mark-all-read-btn" id="markAllReadBtn" @if($unreadCount < 1) hidden @endif>
+                  Mark all read
+                </button>
               </div>
             </li>
 
-            <!-- Notifications List -->
             <li class="notifications-list-container">
               <div id="notificationsList" class="notifications-list">
                 @forelse($recentNotifications as $notification)
@@ -82,39 +81,33 @@
                     $data = $notification->data ?? [];
                     $type = $notification->type ?? 'system';
 
-                    // Define icons and colors
                     $icons = [
                       'content_approved' => 'fa-circle-check',
                       'content_rejected' => 'fa-circle-xmark',
-
                       'user_account_created' => 'fa-user-plus',
                       'user_account_updated' => 'fa-user-pen',
                       'user_account_deleted' => 'fa-user-xmark',
                       'user_role_changed' => 'fa-user-tag',
                       'user_profile_updated' => 'fa-user-gear',
                       'user_password_changed' => 'fa-key',
-
                       'event_created' => 'fa-calendar-plus',
                       'event_updated' => 'fa-calendar-pen',
                       'event_deleted' => 'fa-calendar-xmark',
-
                       'franchise_application_approved' => 'fa-circle-check',
                       'franchise_application_rejected' => 'fa-circle-xmark',
                       'franchise_application_under_review' => 'fa-hourglass-half',
-
                       'document_uploaded' => 'fa-file-arrow-up',
                       'document_updated' => 'fa-file-pen',
                       'document_deleted' => 'fa-file-xmark',
-
                       'announcement_published' => 'fa-bullhorn',
                       'announcement_updated' => 'fa-bullhorn',
-
                       'faq_published' => 'fa-circle-question',
                       'faq_updated' => 'fa-circle-question',
-
                       'system_notification' => 'fa-gear',
                       'admin_notification' => 'fa-crown',
                       'new_message' => 'fa-comment',
+                      'post_removed' => 'fa-trash',
+                      'added_to_group' => 'fa-users',
                     ];
 
                     $colors = [
@@ -142,6 +135,8 @@
                       'system_notification' => 'secondary',
                       'admin_notification' => 'dark',
                       'new_message' => 'primary',
+                      'post_removed' => 'danger',
+                      'added_to_group' => 'success',
                     ];
 
                     $icon = $icons[$type] ?? 'fa-bell';
@@ -149,30 +144,34 @@
                     $isRead = !is_null($notification->read_at);
                     $notifUrl = $data['action_url'] ?? $data['link'] ?? null;
                     $senderId = $data['sender_id'] ?? null;
+                    $title = $data['title'] ?? null;
+                    $message = $data['message'] ?? $title ?? 'New notification';
                   @endphp
-                  <div class="notification-item {{ $isRead ? '' : 'unread' }}"
+                  <div class="notification-item {{ $isRead ? 'is-read' : 'unread' }}"
                        data-id="{{ $notification->id }}"
                        data-url="{{ $notifUrl }}"
                        data-sender-id="{{ $senderId }}"
-                       role="button"
+                       role="menuitem"
                        tabindex="0">
+                    <span class="notification-unread-dot" aria-hidden="true"></span>
                     <div class="notification-icon bg-{{ $color }}-light">
                       <i class="fas {{ $icon }} text-{{ $color }}"></i>
                     </div>
                     <div class="notification-content">
-                      <div class="notification-message">
-                        {{ $data['message'] ?? $data['title'] ?? 'New notification' }}
-                      </div>
-                      <div class="notification-time">
-                        {{ $notification->created_at->diffForHumans() }}
-                      </div>
-                      @if($notifUrl)
-                        <a href="{{ $notifUrl }}" class="notification-link">View details</a>
+                      @if($title && $title !== $message)
+                        <div class="notification-heading">{{ $title }}</div>
                       @endif
+                      <div class="notification-message">{{ $message }}</div>
+                      <div class="notification-meta">
+                        <span class="notification-time">{{ $notification->created_at->diffForHumans() }}</span>
+                        @if($notifUrl)
+                          <span class="notification-link-hint">Open</span>
+                        @endif
+                      </div>
                     </div>
                     @if(!$isRead)
-                      <button class="notification-mark-read" data-id="{{ $notification->id }}" title="Mark as read">
-                        <svg class="check-svg" viewBox="0 0 24 24">
+                      <button type="button" class="notification-mark-read" data-id="{{ $notification->id }}" title="Mark as read" aria-label="Mark as read">
+                        <svg class="check-svg" viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
                         </svg>
                       </button>
@@ -180,19 +179,18 @@
                   </div>
                 @empty
                   <div class="notification-empty">
-                    <div class="empty-icon">
-                      <i class="fas fa-bell text-muted"></i>
-                    </div>
-                    <p class="empty-text">No notifications yet</p>
+                    <div class="empty-icon"><i class="fas fa-bell-slash"></i></div>
+                    <p class="empty-title">You're all caught up</p>
+                    <p class="empty-text">New alerts will show up here.</p>
                   </div>
                 @endforelse
               </div>
             </li>
 
-            <!-- Footer -->
             <li class="notifications-footer">
               <a href="{{ route('superadmin.notifications.index') }}" class="view-all-notifications">
-                <i class="fas fa-list mr-1"></i> View all notifications
+                View all notifications
+                <i class="fas fa-arrow-right" aria-hidden="true"></i>
               </a>
             </li>
           </ul>
@@ -542,7 +540,7 @@
   z-index: 40;
   display: flex;
   align-items: center;
-  margin-right: 1rem;
+  margin-right: 0.75rem;
 }
 
 .notifications-toggle {
@@ -550,7 +548,7 @@
   padding: 0;
   transition: all 0.2s ease;
   font-size: 0.875rem;
-  color: #6b7280;
+  color: #5a736e;
   text-decoration: none;
   cursor: pointer;
 }
@@ -558,170 +556,228 @@
 .notifications-info {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .notifications-bell {
   position: relative;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f3f4f6;
-  transition: all 0.2s;
+  background: #eef5f3;
+  border: 1px solid #d7e4e1;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
 }
 
-.notifications-toggle:hover .notifications-bell {
-  background: #e5e7eb;
+.notifications-toggle:hover .notifications-bell,
+.nav-notifications.open .notifications-bell {
+  background: #e0f2ed;
+  border-color: #b8d5cd;
+}
+
+.notifications-bell.has-unread {
+  background: rgba(14, 124, 107, 0.12);
+  border-color: rgba(14, 124, 107, 0.28);
 }
 
 .bell-svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  fill: #4b5563;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: #0e7c6b;
 }
 
 .notifications-badge {
   position: absolute;
-  top: -0.25rem;
-  right: -0.25rem;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 50%;
-  background: #ef4444;
-  color: white;
-  font-size: 0.75rem;
-  font-weight: 600;
+  top: -0.35rem;
+  right: -0.35rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  background: #c0392b;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid white;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  line-height: 1;
+}
+
+.notifications-badge.pulse {
+  animation: notifBadgePulse 0.6s ease;
+}
+
+@keyframes notifBadgePulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.2); }
+  100% { transform: scale(1); }
 }
 
 .notifications-count {
   display: none;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #374151;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #102018;
 }
 
-.notifications-arrow {
-  font-size: 0.625rem;
-  color: #6b7280;
-}
-
-/* Notifications Dropdown */
+/* Notifications Dropdown — click to open only */
 .notifications-dropdown {
   font-size: 0.875rem;
   pointer-events: none;
   position: absolute;
   right: 0;
-  top: 100%;
+  top: calc(100% + 10px);
   z-index: 1000;
-  min-width: 320px;
-  max-width: 400px;
+  width: min(400px, calc(100vw - 24px));
   list-style: none;
-  border-radius: 0.75rem;
-  border: 1px solid #e5e7eb;
-  background: white;
+  margin: 0;
+  border-radius: 16px;
+  border: 1px solid #d7e4e1;
+  background: #fff;
   padding: 0;
   text-align: left;
-  color: #6b7280;
+  color: #5a736e;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(10px);
-  transition: all 0.25s ease;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  transform: translateY(8px) scale(0.98);
+  transform-origin: top right;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+  box-shadow: 0 22px 48px rgba(16, 32, 24, 0.14);
   overflow: hidden;
 }
 
-.nav-notifications:hover .notifications-dropdown,
 .nav-notifications.open .notifications-dropdown {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
 }
 
 .notifications-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid #f3f4f6;
-  background: white;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e7efec;
+  background: linear-gradient(180deg, #f7fbfa 0%, #fff 100%);
+}
+
+.notifications-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .notifications-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #111827;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #102018;
   margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.notifications-unread-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(14, 124, 107, 0.12);
+  color: #0e7c6b;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .mark-all-read-btn {
-  font-size: 0.75rem;
-  padding: 0.25rem 0.5rem;
-  background: transparent;
-  border: 1px solid #d1d5db;
-  border-radius: 0.375rem;
-  color: #6b7280;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px solid #d7e4e1;
+  border-radius: 999px;
+  color: #0e7c6b;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  white-space: nowrap;
 }
 
 .mark-all-read-btn:hover {
-  background: #f3f4f6;
-  color: #374151;
+  background: rgba(14, 124, 107, 0.08);
+  border-color: #0e7c6b;
 }
 
 .notifications-list-container {
-  max-height: 400px;
+  max-height: min(420px, 55vh);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .notifications-list {
-  padding: 0;
+  padding: 6px;
 }
 
 .notification-item {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid #f9fafb;
-  transition: all 0.2s;
+  gap: 0.7rem;
+  padding: 12px 12px 12px 14px;
+  border-radius: 12px;
+  transition: background 0.15s ease;
   position: relative;
   cursor: pointer;
+  outline: none;
 }
 
-.notification-item:hover {
-  background: #f9fafb;
+.notification-item + .notification-item {
+  margin-top: 2px;
+}
+
+.notification-item:hover,
+.notification-item:focus-visible {
+  background: #f4faf8;
 }
 
 .notification-item.unread {
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.3) 0%, transparent 100%);
+  background: rgba(14, 124, 107, 0.06);
 }
 
-.notification-item.unread:hover {
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.5) 0%, #f9fafb 100%);
+.notification-item.unread:hover,
+.notification-item.unread:focus-visible {
+  background: rgba(14, 124, 107, 0.1);
+}
+
+.notification-unread-dot {
+  display: none;
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0e7c6b;
+}
+
+.notification-item.unread .notification-unread-dot {
+  display: block;
 }
 
 .notification-icon {
   flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.875rem;
-}
-
-.notification-icon i {
-  font-size: 0.875rem;
+  font-size: 0.85rem;
 }
 
 .notification-content {
@@ -729,92 +785,141 @@
   min-width: 0;
 }
 
+.notification-heading {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0e7c6b;
+  margin-bottom: 2px;
+  line-height: 1.25;
+}
+
 .notification-message {
-  font-size: 0.875rem;
-  color: #374151;
-  margin-bottom: 0.25rem;
+  font-size: 0.84rem;
+  color: #183029;
+  margin-bottom: 4px;
   line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.notification-item.unread .notification-message {
+  font-weight: 650;
+}
+
+.notification-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .notification-time {
-  font-size: 0.75rem;
-  color: #9ca3af;
-  margin-bottom: 0.25rem;
+  font-size: 0.7rem;
+  color: #7a908a;
+  font-weight: 600;
 }
 
-.notification-link {
-  font-size: 0.75rem;
-  color: #8b5cf6;
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.notification-link:hover {
-  text-decoration: underline;
+.notification-link-hint {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #0e7c6b;
+  letter-spacing: 0.02em;
 }
 
 .notification-mark-read {
   flex-shrink: 0;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  border: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
   background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   opacity: 0;
-  transition: all 0.2s;
+  transition: opacity 0.15s, background 0.15s, border-color 0.15s;
 }
 
-.notification-item:hover .notification-mark-read {
+.notification-item:hover .notification-mark-read,
+.notification-item:focus-within .notification-mark-read {
   opacity: 1;
 }
 
 .notification-mark-read:hover {
-  background: #f3f4f6;
+  background: #fff;
+  border-color: #d7e4e1;
 }
 
 .check-svg {
-  width: 1rem;
-  height: 1rem;
-  fill: #6b7280;
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: #0e7c6b;
 }
 
 .notification-empty {
-  padding: 2rem 1.25rem;
+  padding: 2.25rem 1.25rem;
   text-align: center;
 }
 
 .empty-icon {
-  font-size: 2rem;
-  margin-bottom: 0.5rem;
-  opacity: 0.5;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: #eef5f3;
+  color: #0e7c6b;
+  font-size: 1.15rem;
+}
+
+.empty-title {
+  margin: 0 0 4px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #102018;
 }
 
 .empty-text {
-  font-size: 0.875rem;
-  color: #9ca3af;
+  font-size: 0.8rem;
+  color: #7a908a;
   margin: 0;
 }
 
 .notifications-footer {
-  padding: 0.75rem 1.25rem;
-  border-top: 1px solid #f3f4f6;
-  text-align: center;
-  background: white;
+  padding: 10px 12px;
+  border-top: 1px solid #e7efec;
+  background: #f7fbfa;
 }
 
 .view-all-notifications {
-  font-size: 0.875rem;
-  color: #8b5cf6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 11px;
+  font-size: 0.82rem;
+  color: #fff;
+  background: #0e7c6b;
   text-decoration: none;
-  font-weight: 500;
+  font-weight: 750;
+  transition: background 0.15s, transform 0.15s;
 }
 
 .view-all-notifications:hover {
-  text-decoration: underline;
+  background: #0b5f52;
+  color: #fff;
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.view-all-notifications i {
+  font-size: 0.72rem;
 }
 
 /* User Profile Styles */
@@ -1292,84 +1397,132 @@
 }
 
 .dark-mode .notifications-bell {
-  background: #4b5563;
+  background: #1a2924;
+  border-color: #2a3d36;
 }
 
-.dark-mode .notifications-toggle:hover .notifications-bell {
-  background: #6b7280;
+.dark-mode .notifications-toggle:hover .notifications-bell,
+.dark-mode .nav-notifications.open .notifications-bell {
+  background: #21332d;
+  border-color: #3a5249;
+}
+
+.dark-mode .notifications-bell.has-unread {
+  background: rgba(61, 184, 159, 0.16);
+  border-color: rgba(61, 184, 159, 0.35);
 }
 
 .dark-mode .bell-svg {
-  fill: #d1d5db;
+  fill: #3db89f;
+}
+
+.dark-mode .notifications-badge {
+  border-color: #14201c;
 }
 
 .dark-mode .notifications-count {
-  color: #f9fafb;
-}
-
-.dark-mode .notifications-arrow {
-  color: #9ca3af;
+  color: #e8f2ee;
 }
 
 .dark-mode .notifications-dropdown {
-  background-color: #374151;
-  border-color: #4b5563;
+  background-color: #14201c;
+  border-color: #2a3d36;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
 }
 
 .dark-mode .notifications-header {
-  background-color: #374151;
-  border-bottom-color: #4b5563;
+  background: linear-gradient(180deg, #1a2924 0%, #14201c 100%);
+  border-bottom-color: #2a3d36;
 }
 
 .dark-mode .notifications-title {
-  color: #f9fafb;
+  color: #e8f2ee;
+}
+
+.dark-mode .notifications-unread-pill {
+  background: rgba(61, 184, 159, 0.16);
+  color: #3db89f;
 }
 
 .dark-mode .mark-all-read-btn {
-  border-color: #6b7280;
-  color: #9ca3af;
+  background: #1a2924;
+  border-color: #2a3d36;
+  color: #3db89f;
 }
 
 .dark-mode .mark-all-read-btn:hover {
-  background: #4b5563;
-  color: #d1d5db;
+  background: rgba(61, 184, 159, 0.12);
+  border-color: #3db89f;
+  color: #5eead4;
 }
 
-.dark-mode .notification-item:hover {
-  background: #4b5563;
+.dark-mode .notification-item:hover,
+.dark-mode .notification-item:focus-visible {
+  background: #1a2924;
 }
 
 .dark-mode .notification-item.unread {
-  background: linear-gradient(90deg, rgba(59, 130, 246, 0.3) 0%, transparent 100%);
+  background: rgba(61, 184, 159, 0.1);
 }
 
-.dark-mode .notification-item.unread:hover {
-  background: linear-gradient(90deg, rgba(59, 130, 246, 0.5) 0%, #4b5563 100%);
+.dark-mode .notification-item.unread:hover,
+.dark-mode .notification-item.unread:focus-visible {
+  background: rgba(61, 184, 159, 0.16);
+}
+
+.dark-mode .notification-unread-dot {
+  background: #3db89f;
+}
+
+.dark-mode .notification-heading {
+  color: #3db89f;
 }
 
 .dark-mode .notification-message {
-  color: #f9fafb;
+  color: #e8f2ee;
 }
 
 .dark-mode .notification-time {
-  color: #9ca3af;
+  color: #9bb0a8;
+}
+
+.dark-mode .notification-link-hint {
+  color: #3db89f;
 }
 
 .dark-mode .notification-mark-read:hover {
-  background: #4b5563;
+  background: #21332d;
+  border-color: #2a3d36;
 }
 
 .dark-mode .check-svg {
-  fill: #d1d5db;
+  fill: #3db89f;
+}
+
+.dark-mode .empty-icon {
+  background: #1a2924;
+  color: #3db89f;
+}
+
+.dark-mode .empty-title {
+  color: #e8f2ee;
 }
 
 .dark-mode .empty-text {
-  color: #9ca3af;
+  color: #9bb0a8;
 }
 
 .dark-mode .notifications-footer {
-  background-color: #374151;
-  border-top-color: #4b5563;
+  background-color: #1a2924;
+  border-top-color: #2a3d36;
+}
+
+.dark-mode .view-all-notifications {
+  background: #0e7c6b;
+}
+
+.dark-mode .view-all-notifications:hover {
+  background: #14a38b;
 }
 
 .dark-mode .user-name {
@@ -1476,7 +1629,7 @@
   }
 
   .notifications-dropdown {
-    min-width: 360px;
+    width: 400px;
   }
 }
 
@@ -1587,18 +1740,8 @@
   opacity: 0.7;
 }
 
-.notifications-dropdown {
-  min-width: 380px;
-}
-
-@media (min-width: 768px) {
-  .notifications-dropdown {
-    min-width: 420px;
-  }
-}
-
 .notification-content {
-  padding-right: 10px;
+  padding-right: 4px;
 }
 </style>
 
@@ -1903,18 +2046,14 @@ function markNotificationAsRead(notificationId) {
       const notificationItem = document.querySelector(`.notification-item[data-id="${notificationId}"]`);
       if (notificationItem) {
         notificationItem.classList.remove('unread');
-        // Remove mark as read button
+        notificationItem.classList.add('is-read');
         const markReadBtn = notificationItem.querySelector('.notification-mark-read');
         if (markReadBtn) {
           markReadBtn.remove();
         }
       }
 
-      // Update badge count
       updateNotificationBadge(data.unread_count || 0);
-
-      // Show success message
-      showToast('success', 'Notification marked as read');
     } else {
       showToast('error', data.message || 'Failed to mark as read');
     }
@@ -1953,17 +2092,14 @@ function markAllNotificationsAsRead() {
       // Remove unread class from all notifications
       document.querySelectorAll('.notification-item.unread').forEach(item => {
         item.classList.remove('unread');
-        // Remove mark as read buttons
+        item.classList.add('is-read');
         const markReadBtn = item.querySelector('.notification-mark-read');
         if (markReadBtn) {
           markReadBtn.remove();
         }
       });
 
-      // Update badge count to 0
       updateNotificationBadge(0);
-
-      // Show success message
       showToast('success', 'All notifications marked as read');
     } else {
       showToast('error', data.message || 'Failed to mark all as read');
@@ -2020,10 +2156,9 @@ function updateNotificationsList(notifications) {
   if (notifications.length === 0) {
     notificationsList.innerHTML = `
       <div class="notification-empty">
-        <div class="empty-icon">
-          <i class="fas fa-bell text-muted"></i>
-        </div>
-        <p class="empty-text">No notifications yet</p>
+        <div class="empty-icon"><i class="fas fa-bell-slash"></i></div>
+        <p class="empty-title">You're all caught up</p>
+        <p class="empty-text">New alerts will show up here.</p>
       </div>
     `;
     return;
@@ -2034,31 +2169,34 @@ function updateNotificationsList(notifications) {
     const rawIcon = notification.icon || 'bell';
     const icon = rawIcon.startsWith('fa-') ? rawIcon : `fa-${rawIcon}`;
     const color = notification.color || 'secondary';
+    const title = notification.title || notification.data?.title || '';
+    const message = notification.message || title || 'New notification';
+    const url = notification.data?.action_url || notification.data?.link || '';
+    const senderId = notification.data?.sender_id || '';
+    const isRead = !!notification.is_read;
 
     html += `
-      <div class="notification-item ${notification.is_read ? '' : 'unread'}"
-           data-id="${notification.id}"
-           data-url="${escapeSearchHtml(notification.data?.action_url || notification.data?.link || '')}"
-           data-sender-id="${escapeSearchHtml(notification.data?.sender_id || '')}"
-           role="button"
+      <div class="notification-item ${isRead ? 'is-read' : 'unread'}"
+           data-id="${escapeSearchHtml(String(notification.id || ''))}"
+           data-url="${escapeSearchHtml(String(url))}"
+           data-sender-id="${escapeSearchHtml(String(senderId))}"
+           role="menuitem"
            tabindex="0">
-        <div class="notification-icon bg-${color}-light">
-          <i class="fas ${icon} text-${color}"></i>
+        <span class="notification-unread-dot" aria-hidden="true"></span>
+        <div class="notification-icon bg-${escapeSearchHtml(color)}-light">
+          <i class="fas ${escapeSearchHtml(icon)} text-${escapeSearchHtml(color)}"></i>
         </div>
         <div class="notification-content">
-          <div class="notification-message">
-            ${notification.message || notification.title || 'New notification'}
+          ${title && title !== message ? `<div class="notification-heading">${escapeSearchHtml(title)}</div>` : ''}
+          <div class="notification-message">${escapeSearchHtml(message)}</div>
+          <div class="notification-meta">
+            <span class="notification-time">${escapeSearchHtml(notification.time || 'Just now')}</span>
+            ${url ? '<span class="notification-link-hint">Open</span>' : ''}
           </div>
-          <div class="notification-time">
-            ${notification.time || 'Just now'}
-          </div>
-          ${notification.data?.link ? `
-            <a href="${notification.data.link}" class="notification-link">View details</a>
-          ` : ''}
         </div>
-        ${!notification.is_read ? `
-          <button class="notification-mark-read" data-id="${notification.id}" title="Mark as read">
-            <svg class="check-svg" viewBox="0 0 24 24">
+        ${!isRead ? `
+          <button type="button" class="notification-mark-read" data-id="${escapeSearchHtml(String(notification.id || ''))}" title="Mark as read" aria-label="Mark as read">
+            <svg class="check-svg" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
             </svg>
           </button>
@@ -2073,30 +2211,39 @@ function updateNotificationsList(notifications) {
 function updateNotificationBadge(count) {
   const badge = document.getElementById('notificationBadge');
   const countText = document.getElementById('notificationCountText');
+  const unreadPill = document.getElementById('notificationsUnreadPill');
+  const markAllBtn = document.getElementById('markAllReadBtn');
+  const bell = document.querySelector('.notifications-bell');
+  const safeCount = Math.max(0, Number(count) || 0);
 
   if (badge) {
-    if (count > 0) {
-      badge.textContent = count > 99 ? '99+' : count;
+    if (safeCount > 0) {
+      badge.textContent = safeCount > 99 ? '99+' : String(safeCount);
       badge.style.display = 'flex';
       badge.classList.add('pulse');
-
-      // Remove pulse animation after 2 seconds
-      setTimeout(() => {
-        badge.classList.remove('pulse');
-      }, 2000);
-
-      if (countText) {
-        countText.textContent = `${count} new`;
-        countText.style.display = 'inline';
-      }
+      setTimeout(() => badge.classList.remove('pulse'), 2000);
     } else {
       badge.style.display = 'none';
       badge.classList.remove('pulse');
-      if (countText) {
-        countText.textContent = '';
-        countText.style.display = 'none';
-      }
     }
+  }
+
+  if (countText) {
+    countText.textContent = safeCount > 0 ? `${safeCount} new` : '';
+    countText.style.display = safeCount > 0 ? 'inline' : 'none';
+  }
+
+  if (unreadPill) {
+    unreadPill.hidden = safeCount < 1;
+    unreadPill.textContent = `${safeCount} unread`;
+  }
+
+  if (markAllBtn) {
+    markAllBtn.hidden = safeCount < 1;
+  }
+
+  if (bell) {
+    bell.classList.toggle('has-unread', safeCount > 0);
   }
 }
 
@@ -2332,9 +2479,8 @@ style.textContent = `
     min-width: 300px;
   }
 
-  /* Focus styles for accessibility */
-  .notification-item:focus {
-    outline: 2px solid #8b5cf6;
+  .notification-item:focus-visible {
+    outline: 2px solid #0e7c6b;
     outline-offset: 2px;
   }
 

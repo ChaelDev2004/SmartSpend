@@ -464,6 +464,14 @@ html.dark-mode .sa-cp,
                                 </button>
                             </form>
                         @endif
+                        <form method="POST" action="{{ route('superadmin.content.destroy', $content) }}" onsubmit="return confirm('Delete this content permanently? This cannot be undone.');">
+                            @csrf
+                            @method('DELETE')
+                            <input type="hidden" name="filter" value="{{ $filter }}">
+                            <button type="submit" class="sa-cp-btn sa-cp-btn-danger" style="width:100%;">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </form>
                     </div>
                 </article>
             @endforeach

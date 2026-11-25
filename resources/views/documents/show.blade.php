@@ -142,7 +142,7 @@
                                         <tr>
                                             <th width="40%">Viewable By:</th>
                                             <td>
-                                                @foreach(json_decode($document->viewable_by) as $role)
+                                                @foreach($document->viewableRoles() as $role)
                                                     <span class="badge bg-info me-1 mb-1">{{ ucfirst(str_replace('_', ' ', $role)) }}</span>
                                                 @endforeach
                                             </td>

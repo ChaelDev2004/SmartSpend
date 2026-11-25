@@ -29,7 +29,7 @@
             <p><strong>Status:</strong> {{ $document->is_published ? 'Published' : 'Draft' }}{{ $document->is_featured ? ' · Featured' : '' }}</p>
             <p><strong>Views / Downloads:</strong> {{ $document->view_count ?? 0 }} / {{ $document->download_count }}</p>
             <p><strong>Viewable by:</strong>
-                @php $roles = is_array($document->viewable_by) ? $document->viewable_by : (json_decode($document->viewable_by ?? '[]', true) ?: []); @endphp
+                @php $roles = $document->viewableRoles(); @endphp
                 {{ collect($roles)->map(fn ($r) => $r === 'all' ? 'All users' : ucfirst(str_replace('_', ' ', $r)))->join(', ') }}
             </p>
         </div>

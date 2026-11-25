@@ -32,13 +32,15 @@
         --brand-muted: rgba(99,102,241,.10);
         --brand-glow:  rgba(99,102,241,.25);
 
-        /* topbar / sidebar chrome — stays dark in both modes */
+        /* topbar / sidebar chrome (light keeps dark brand bar) */
         --chrome:      #0f1117;
         --chrome-bdr:  rgba(255,255,255,.07);
         --chrome-txt:  #94a3b8;
         --chrome-btn:  rgba(255,255,255,.06);
         --chrome-bnb:  rgba(255,255,255,.09);
         --chrome-hov:  rgba(255,255,255,.10);
+        --chrome-title:#f1f5f9;
+        --chrome-shadow: 0 2px 20px rgba(0,0,0,.35);
 
         /* content */
         --pg:     #f2f4fa;
@@ -109,10 +111,10 @@
 
     /* ═══════════════════════════════════════════
        SECTION 2 — DARK MODE OVERRIDES
+       Sidebar + topbar share the same surface as page content
     ═══════════════════════════════════════════ */
-    [data-theme="dark"] {
-        --chrome: #080b14;
-
+    [data-theme="dark"],
+    html.dark-mode {
         --pg:    #0e1120;
         --surf:  #161929;
         --surf2: #1c2038;
@@ -121,6 +123,16 @@
         --t1:    #e8eaf6;
         --t2:    #8b92b8;
         --t3:    #525a7a;
+
+        /* Match content — no black chrome strip */
+        --chrome:        #0e1120;
+        --chrome-bdr:    rgba(255,255,255,.08);
+        --chrome-txt:    #8b92b8;
+        --chrome-btn:    rgba(255,255,255,.06);
+        --chrome-bnb:    rgba(255,255,255,.08);
+        --chrome-hov:    rgba(255,255,255,.07);
+        --chrome-title:  #e8eaf6;
+        --chrome-shadow: none;
 
         --sh-xs: 0 1px 2px rgba(0,0,0,.25);
         --sh-sm: 0 2px 8px rgba(0,0,0,.35);
@@ -189,11 +201,11 @@
         height: var(--tbh);
         background: var(--chrome);
         border-bottom: 1px solid var(--chrome-bdr);
-        box-shadow: 0 2px 20px rgba(0,0,0,.4);
+        box-shadow: var(--chrome-shadow);
         display: flex; align-items: center;
         padding: 0 1.25rem 0 0;
         z-index: 1040;
-        transition: background .28s var(--ease);
+        transition: background .28s var(--ease), border-color .28s var(--ease), box-shadow .28s var(--ease);
     }
     .brand-block img {
         border: 1px solid #fff;
@@ -212,7 +224,7 @@
     [data-sidebar="collapsed"] .brand-text  { display: none; }
 
     .brand-block img  { height: 28px; width: auto; object-fit: contain; flex-shrink: 0; }
-    .brand-name       { font-size: .95rem; font-weight: 700; color: #f1f5f9; letter-spacing: -.3px; white-space: nowrap; }
+    .brand-name       { font-size: .95rem; font-weight: 700; color: var(--chrome-title); letter-spacing: -.3px; white-space: nowrap; }
 
     .topbar-right {
         flex: 1; display: flex; align-items: center;
@@ -222,9 +234,9 @@
 
     .topbar-ctx { display: flex; align-items: center; gap: 7px; font-size: .78rem; color: var(--chrome-txt); }
     .topbar-ctx a { color: var(--chrome-txt); text-decoration: none; }
-    .topbar-ctx a:hover { color: #f1f5f9; }
-    .topbar-ctx .sep { color: rgba(255,255,255,.15); }
-    .topbar-ctx .cur { color: rgba(255,255,255,.65); font-weight: 500; }
+    .topbar-ctx a:hover { color: var(--chrome-title); }
+    .topbar-ctx .sep { color: var(--chrome-bdr); }
+    .topbar-ctx .cur { color: var(--chrome-title); opacity: .72; font-weight: 500; }
 
     .tb-actions { display: flex; align-items: center; gap: 5px; }
 
@@ -239,7 +251,7 @@
         transition: all .15s var(--ease);
         position: relative; text-decoration: none; flex-shrink: 0;
     }
-    .tb-btn:hover   { background: var(--chrome-hov); color: #f1f5f9; }
+    .tb-btn:hover   { background: var(--chrome-hov); color: var(--chrome-title); }
     .tb-btn.active  { background: rgba(99,102,241,.25); border-color: rgba(99,102,241,.4); color: var(--brand-lt); }
 
     .tb-div { width: 1px; height: 22px; background: var(--chrome-bdr); margin: 0 3px; }
@@ -258,9 +270,9 @@
         padding: 4px 10px 4px 4px; border-radius: 99px;
         background: var(--chrome-btn); border: 1px solid var(--chrome-bnb);
         cursor: pointer; transition: background .15s var(--ease);
-        color: #f1f5f9; text-decoration: none;
+        color: var(--chrome-title); text-decoration: none;
     }
-    .user-pill:hover { background: var(--chrome-hov); color: #f1f5f9; }
+    .user-pill:hover { background: var(--chrome-hov); color: var(--chrome-title); }
 
     .u-avatar {
         width: 28px; height: 28px; border-radius: 50%;
@@ -332,10 +344,55 @@
         transition: background .15s var(--ease), color .15s var(--ease);
         position: relative; margin-bottom: 1px; white-space: nowrap;
     }
-    .nav-link:hover { background: var(--chrome-hov); color: #e2e8f0; }
+    .nav-link:hover { background: var(--chrome-hov); color: var(--chrome-title); }
     .nav-link.active {
         background: linear-gradient(90deg,rgba(99,102,241,.2) 0%,rgba(99,102,241,.07) 100%);
         color: #c7d2fe; font-weight: 600;
+    }
+
+    [data-theme="dark"] #topbar,
+    [data-theme="dark"] #sidebar,
+    html.dark-mode #topbar,
+    html.dark-mode #sidebar {
+        background: var(--pg);
+        border-color: var(--bdr);
+    }
+
+    [data-theme="dark"] #main,
+    html.dark-mode #main {
+        background: var(--pg);
+    }
+
+    [data-theme="dark"] .nav-sec,
+    html.dark-mode .nav-sec {
+        color: var(--t3);
+    }
+
+    [data-theme="dark"] .ni,
+    html.dark-mode .ni {
+        background: rgba(255,255,255,.05);
+        color: var(--t3);
+    }
+
+    [data-theme="dark"] .sb-stats,
+    html.dark-mode .sb-stats {
+        background: var(--surf);
+        border-color: var(--bdr);
+    }
+
+    [data-theme="dark"] .sb-lbl,
+    html.dark-mode .sb-lbl {
+        color: var(--t3);
+    }
+
+    [data-theme="dark"] .sb-val,
+    html.dark-mode .sb-val {
+        color: var(--t1);
+    }
+
+    [data-theme="dark"] .sb-bar,
+    html.dark-mode .sb-bar {
+        background: rgba(255,255,255,.08);
     }
     .nav-link.active::before {
         content: ''; position: absolute; left: 0; top: 20%; bottom: 20%;

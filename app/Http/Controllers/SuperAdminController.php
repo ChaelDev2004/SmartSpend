@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Content;
+use App\Models\ContentReport;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\FranchiseApplication;
@@ -2729,6 +2730,55 @@ private function createMessageNotification($message, $receiver, $sender)
         $content->load('creator');
 
         return view('superadmin.content.show', compact('content'));
+    }
+
+    public function deleteContent(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:1000',
+        ]);
+
+        $title = $content->title;
+        $author = $content->creator;
+
+        try {
+            ContentReport::where('content_id', $content->id)
+                ->where('status', ContentReport::STATUS_PENDING)
+                ->update([
+                    'status' => ContentReport::STATUS_REVIEWED,
+                    'reviewed_by' => Auth::id(),
+                    'reviewed_at' => now(),
+                    'admin_notes' => 'Post removed' . (! empty($validated['reason']) ? ': ' . $validated['reason'] : ''),
+                ]);
+
+            if ($content->file_path && Storage::disk('public')->exists($content->file_path)) {
+                Storage::disk('public')->delete($content->file_path);
+            }
+
+            $content->delete();
+
+            if ($author) {
+                try {
+                    NotificationService::send($author, 'post_removed', [
+                        'title' => 'Your post was removed',
+                        'message' => 'Admin removed "' . $title . '"'
+                            . (! empty($validated['reason']) ? ': ' . $validated['reason'] : '.'),
+                        'icon' => 'trash',
+                        'color' => 'danger',
+                    ]);
+                } catch (\Throwable $e) {
+                    \Log::warning('Failed to notify author of content deletion: ' . $e->getMessage());
+                }
+            }
+
+            return redirect()
+                ->route('superadmin.content.pending', ['filter' => $request->input('filter', 'all')])
+                ->with('success', 'Content deleted.');
+        } catch (\Throwable $e) {
+            \Log::error('Super admin content deletion failed: ' . $e->getMessage());
+
+            return back()->with('error', 'Failed to delete content. Please try again.');
+        }
     }
 
     public function applyRequests(Request $request)

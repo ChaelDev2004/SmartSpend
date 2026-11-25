@@ -2306,7 +2306,7 @@ public function showDocument(Document $document)
 
     // Get role access statistics
     $roleAccess = [];
-    $viewableRoles = json_decode($document->viewable_by, true) ?? [];
+    $viewableRoles = $document->viewableRoles();
     foreach ($viewableRoles as $role) {
         if ($role === 'all') {
             $roleAccess['all'] = 'All Users';
@@ -2592,17 +2592,17 @@ public function bulkDocumentActions(Request $request)
 
         case 'change_role':
             $documents->get()->each(function ($doc) use ($validated) {
-                $viewableBy = json_decode($doc->viewable_by, true) ?? [];
+                $viewableBy = $doc->viewableRoles();
 
                 if ($validated['add_remove'] === 'add') {
-                    if (!in_array($validated['role'], $viewableBy)) {
+                    if (!in_array($validated['role'], $viewableBy, true)) {
                         $viewableBy[] = $validated['role'];
                     }
                 } else {
-                    $viewableBy = array_diff($viewableBy, [$validated['role']]);
+                    $viewableBy = array_values(array_diff($viewableBy, [$validated['role']]));
                 }
 
-                $doc->update(['viewable_by' => json_encode(array_unique($viewableBy))]);
+                $doc->update(['viewable_by' => array_values(array_unique($viewableBy))]);
             });
             $action = $validated['add_remove'] === 'add' ? 'added to' : 'removed from';
             $message = "{$count} document(s) {$action} role '{$validated['role']}'.";
@@ -2825,8 +2825,8 @@ public function exportDocuments(Request $request)
 
         // Data rows
         foreach ($documents as $doc) {
-            $viewableBy = json_decode($doc->viewable_by, true);
-            $viewableByStr = is_array($viewableBy) ? implode(', ', $viewableBy) : $viewableBy;
+            $viewableBy = $doc->viewableRoles();
+            $viewableByStr = implode(', ', $viewableBy);
 
             fputcsv($file, [
                 $doc->id,

@@ -64,6 +64,11 @@
                     <button type="submit" class="cp-btn cp-btn-danger">Reject</button>
                 </form>
             @endif
+            <form method="POST" action="{{ route('superadmin.content.destroy', $content) }}" onsubmit="return confirm('Delete this content permanently? This cannot be undone.');">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="cp-btn cp-btn-danger">Delete</button>
+            </form>
         </div>
     </article>
 </div>

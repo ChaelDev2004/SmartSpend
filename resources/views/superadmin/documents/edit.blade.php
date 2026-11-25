@@ -1,7 +1,7 @@
 <x-layouts.app>
 @php
     $accept = \App\Services\DocumentManagementService::acceptAttribute();
-    $viewable = old('viewable_by', is_array($document->viewable_by) ? $document->viewable_by : (json_decode($document->viewable_by ?? '[]', true) ?: []));
+    $viewable = old('viewable_by', $document->viewableRoles());
 @endphp
 <style>
 .dm-wrap { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; color: #14332e; font-family: Manrope, sans-serif; }

@@ -179,7 +179,7 @@
                                 </td>
                                 <td>{{ $document->category ?? 'Uncategorized' }}</td>
                                 <td>
-                                    @foreach(json_decode($document->viewable_by) as $role)
+                                    @foreach($document->viewableRoles() as $role)
                                         <span class="badge bg-info">{{ $role }}</span>
                                     @endforeach
                                 </td>

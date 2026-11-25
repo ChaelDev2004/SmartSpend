@@ -282,6 +282,7 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     Route::get('/content/pending', [SuperAdminController::class, 'pendingContent'])->name('superadmin.content.pending');
     Route::post('/content/{content}/approve', [SuperAdminController::class, 'approveContent'])->name('superadmin.content.approve');
     Route::post('/content/{content}/reject', [SuperAdminController::class, 'rejectContent'])->name('superadmin.content.reject');
+    Route::delete('/content/{content}', [SuperAdminController::class, 'deleteContent'])->name('superadmin.content.destroy');
     Route::get('/content/{content}', [SuperAdminController::class, 'showContent'])->name('superadmin.content.show');
 
     Route::get('/modules', [MemberModuleController::class, 'index'])->name('superadmin.modules.index');

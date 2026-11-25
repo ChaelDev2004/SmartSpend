@@ -57,7 +57,7 @@
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" value="all"
                                                id="view_all" name="viewable_by[]"
-                                               {{ isset($document) && in_array('all', json_decode($document->viewable_by ?? '[]')) ? 'checked' : '' }}>
+                                               {{ isset($document) && in_array('all', $document->viewableRoles(), true) ? 'checked' : '' }}>
                                         <label class="form-check-label" for="view_all">
                                             All Users
                                         </label>
@@ -67,7 +67,7 @@
                                             <div class="form-check">
                                                 <input class="form-check-input" type="checkbox" value="{{ $role }}"
                                                        id="view_{{ $role }}" name="viewable_by[]"
-                                                       {{ isset($document) && in_array($role, json_decode($document->viewable_by ?? '[]')) ? 'checked' : '' }}>
+                                                       {{ isset($document) && in_array($role, $document->viewableRoles(), true) ? 'checked' : '' }}>
                                                 <label class="form-check-label" for="view_{{ $role }}">
                                                     {{ ucfirst(str_replace('_', ' ', $role)) }}
                                                 </label>

@@ -116,7 +116,7 @@
                                 <!-- Role Access Badges -->
                                 <div class="mt-2">
                                     @php
-                                        $viewableRoles = json_decode($document->viewable_by, true) ?? [];
+                                        $viewableRoles = $document->viewableRoles();
                                         $roleCount = count($viewableRoles);
                                     @endphp
                                     @if(in_array('all', $viewableRoles))

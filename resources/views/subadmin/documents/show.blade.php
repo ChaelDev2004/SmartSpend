@@ -54,7 +54,7 @@
                                 <tr>
                                     <th>Viewable By:</th>
                                     <td>
-                                        @foreach(json_decode($document->viewable_by) as $role)
+                                        @foreach($document->viewableRoles() as $role)
                                             <span class="badge bg-info me-1">{{ $role }}</span>
                                         @endforeach
                                     </td>
