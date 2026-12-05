@@ -185,22 +185,22 @@
                         {{ $attendancesPaginated->firstItem() + $i }}
                     </td>
                     <td style="font-weight:600;color:#0f172a;">
-                        {{ \Carbon\Carbon::parse($record->date)->format('F j, Y') }}
+                        {{ $record->dateFormatted('F j, Y') }}
                     </td>
                     <td style="color:#64748b;">
-                        {{ \Carbon\Carbon::parse($record->date)->format('l') }}
+                        {{ $record->dateFormatted('l') }}
                     </td>
                     <td>
-                        @if($record->time)
+                        @if($record->timeFormatted())
                             <span style="font-family:monospace;font-size:13px;font-weight:600;color:#374151;">
-                                {{ \Carbon\Carbon::parse($record->time)->format('g:i A') }}
+                                {{ $record->timeFormatted() }}
                             </span>
                         @else
                             <span style="color:#94a3b8;">—</span>
                         @endif
                     </td>
                     <td>
-                        @if(\Carbon\Carbon::parse($record->date)->isToday())
+                        @if($record->date?->isToday())
                             <span class="badge badge-today">
                                 <i class="ri-radio-button-line" style="font-size:10px;"></i> Today
                             </span>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\SavingGoal;
 use App\Models\SpendingLimit;
+use App\Support\ExpenseBalance;
 use App\Support\ExpenseValidation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,8 +27,10 @@ class MemberExpenseController extends Controller
             ? $request->get('tab')
             : 'transactions';
 
-        $type = in_array($request->get('type'), ['expense', 'income'], true)
-            ? $request->get('type')
+        // Prefer tx_type (filter form); keep legacy ?type= support.
+        $typeParam = $request->get('tx_type', $request->get('type'));
+        $type = in_array($typeParam, ['expense', 'income'], true)
+            ? $typeParam
             : null;
 
         $category = $request->filled('category') ? (string) $request->get('category') : null;
@@ -63,7 +66,13 @@ class MemberExpenseController extends Controller
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->paginate(12)
-            ->appends($request->only(['period', 'type', 'category', 'search', 'tab']));
+            ->appends(array_filter([
+                'period' => $request->get('period'),
+                'tx_type' => $type,
+                'category' => $category,
+                'search' => $search !== '' ? $search : null,
+                'tab' => $tab,
+            ], fn ($v) => $v !== null && $v !== ''));
 
         $editing = null;
         if ($request->filled('edit')) {
@@ -77,6 +86,11 @@ class MemberExpenseController extends Controller
             ->groupBy('category')
             ->pluck('total', 'category');
         $monthSpent = round((float) $monthByCategory->sum(), 2);
+        $lifetimeIncome = ExpenseBalance::lifetimeIncome();
+        $hasIncome = $lifetimeIncome > 0;
+        $availableBalance = ExpenseBalance::availableBalance();
+        $reservedForLimits = ExpenseBalance::reservedForLimits();
+        $freeToSpend = ExpenseBalance::freeToSpend();
 
         return view('nonWorking.expenses.index', [
             'layout' => $this->layoutName(),
@@ -92,6 +106,11 @@ class MemberExpenseController extends Controller
             'category' => $category,
             'search' => $search,
             'editing' => $editing,
+            'hasIncome' => $hasIncome,
+            'lifetimeIncome' => round($lifetimeIncome, 2),
+            'availableBalance' => $availableBalance,
+            'reservedForLimits' => $reservedForLimits,
+            'freeToSpend' => $freeToSpend,
             'expenseCategories' => Expense::EXPENSE_CATEGORIES,
             'incomeCategories' => Expense::INCOME_CATEGORIES,
             'spendingLimits' => SpendingLimit::forUser(Auth::id())->orderBy('category')->get(),
@@ -105,19 +124,31 @@ class MemberExpenseController extends Controller
     {
         $validated = $this->validateTransaction($request);
 
+        if (($validated['type'] ?? '') === 'expense') {
+            ExpenseBalance::assertCanSpend((float) $validated['amount'], null, 'amount');
+        }
+
         Expense::create([
             ...$validated,
             'user_id' => Auth::id(),
         ]);
 
+        $message = ucfirst($validated['type']).' saved.';
+        if (($validated['type'] ?? '') === 'expense') {
+            $limitMsg = ExpenseBalance::limitReachMessage((string) $validated['category']);
+            if ($limitMsg) {
+                $message .= ' '.$limitMsg;
+            }
+        }
+
         return $this->backToExpenses($request, 'transactions', $validated['transaction_date'])
-            ->with('success', ucfirst($validated['type']).' saved.');
+            ->with('success', $message);
     }
 
     public function update(Request $request, Expense $expense)
     {
         $this->authorizeOwner($expense);
-        $validated = $this->validateTransaction($request);
+        $validated = $this->validateTransaction($request, $expense);
         $expense->update($validated);
 
         return $this->backToExpenses($request, 'transactions', $validated['transaction_date'])
@@ -131,16 +162,32 @@ class MemberExpenseController extends Controller
             ExpenseValidation::limitMessages()
         );
 
+        $category = $validated['category'] ?? '';
+        $existing = SpendingLimit::forUser(Auth::id())
+            ->where('category', $category)
+            ->first();
+
+        ExpenseBalance::assertCanReserveLimit(
+            (float) $validated['amount'],
+            $category,
+            $existing
+        );
+
         SpendingLimit::updateOrCreate(
             [
                 'user_id' => Auth::id(),
-                'category' => $validated['category'] ?? '',
+                'category' => $category,
             ],
             ['amount' => $validated['amount']]
         );
 
+        $label = $category === '' ? 'All spending' : $category;
+
         return $this->backToExpenses($request, 'limits')
-            ->with('success', 'Spending limit saved.');
+            ->with(
+                'success',
+                $label.' limit saved. Unspent budget is reserved from your available income until you spend it.'
+            );
     }
 
     public function destroyLimit(Request $request, SpendingLimit $spendingLimit)
@@ -158,16 +205,38 @@ class MemberExpenseController extends Controller
             $request->validate(ExpenseValidation::goalRules(), ExpenseValidation::goalMessages())
         );
 
-        SavingGoal::create([
+        ExpenseBalance::assertHasIncome();
+
+        $initialSaved = round((float) ($validated['saved_amount'] ?? 0), 2);
+        if ($initialSaved > 0) {
+            ExpenseBalance::assertCanUseAmount($initialSaved, null, 'saved_amount');
+        }
+
+        $goal = SavingGoal::create([
             'user_id' => Auth::id(),
             'name' => $validated['name'],
             'target_amount' => $validated['target_amount'],
-            'saved_amount' => $validated['saved_amount'] ?? 0,
+            'saved_amount' => 0,
             'target_date' => $validated['target_date'] ?? null,
         ]);
 
-        return $this->backToExpenses($request, 'goals')
-            ->with('success', 'Financial milestone saved.');
+        if ($initialSaved > 0) {
+            ExpenseBalance::fundGoal($goal, $initialSaved);
+            $goal->refresh();
+        }
+
+        $redirect = $this->backToExpenses($request, 'goals')
+            ->with(
+                'success',
+                'Achievement goal created: '.$goal->name.'.'
+                .($initialSaved > 0 ? ' ₱'.number_format($initialSaved, 2).' moved from available income into Savings.' : '')
+            );
+
+        if ($goal->isAchieved()) {
+            return $redirect->with('achievement', $this->achievementFlash($goal));
+        }
+
+        return $redirect;
     }
 
     public function addToGoal(Request $request, SavingGoal $savingGoal)
@@ -178,16 +247,35 @@ class MemberExpenseController extends Controller
             'amount' => ExpenseValidation::moneyRules(),
         ], ExpenseValidation::moneyMessages());
 
-        $next = min(99999999.99, (float) $savingGoal->saved_amount + (float) $validated['amount']);
-        if ($next > (float) $savingGoal->target_amount) {
+        if ($savingGoal->isAchieved()) {
             return $this->backToExpenses($request, 'goals')
-                ->withErrors(['amount' => 'Added amount would exceed the milestone target.']);
+                ->with('success', $savingGoal->name.' is already unlocked. Congrats again!');
         }
 
-        $savingGoal->update(['saved_amount' => $next]);
+        $applied = ExpenseBalance::fundGoal($savingGoal, (float) $validated['amount']);
+        $savingGoal->refresh();
 
-        return $this->backToExpenses($request, 'goals')
-            ->with('success', 'Amount added to '.$savingGoal->name.'.');
+        $redirect = $this->backToExpenses($request, 'goals');
+
+        if ($savingGoal->isAchieved()) {
+            return $redirect
+                ->with(
+                    'success',
+                    'Achievement unlocked! ₱'.number_format($applied, 2).' decreased from your available income.'
+                )
+                ->with('achievement', $this->achievementFlash($savingGoal));
+        }
+
+        $filled = '₱'.number_format((float) $savingGoal->saved_amount, 2);
+        $goalAmount = '₱'.number_format((float) $savingGoal->target_amount, 2);
+        $remaining = $savingGoal->remainingAmount();
+
+        return $redirect->with(
+            'success',
+            'Filled '.$filled.' of '.$goalAmount.
+            ' — ₱'.number_format($applied, 2).' decreased from available income.'.
+            ($remaining > 0 ? ' Need ₱'.number_format($remaining, 2).' more to unlock.' : '')
+        );
     }
 
     public function destroyGoal(Request $request, SavingGoal $savingGoal)
@@ -196,7 +284,19 @@ class MemberExpenseController extends Controller
         $savingGoal->delete();
 
         return $this->backToExpenses($request, 'goals')
-            ->with('success', 'Financial milestone removed.');
+            ->with('success', 'Achievement goal removed.');
+    }
+
+    private function achievementFlash(SavingGoal $goal): array
+    {
+        $amount = '₱'.number_format((float) $goal->target_amount, 2);
+
+        return [
+            'title' => 'Congrats!',
+            'name' => $goal->name,
+            'amount' => $amount,
+            'message' => 'Goal filled! You reached '.$amount.' for "'.$goal->name.'" — achievement unlocked!',
+        ];
     }
 
     public function destroy(Request $request, Expense $expense)
@@ -307,13 +407,20 @@ class MemberExpenseController extends Controller
         abort_unless((int) $record->user_id === (int) Auth::id(), 403);
     }
 
-    private function validateTransaction(Request $request): array
+    private function validateTransaction(Request $request, ?Expense $existing = null): array
     {
         $validated = $request->validate(
             ExpenseValidation::transactionRules(),
             ExpenseValidation::transactionMessages()
         );
 
-        return ExpenseValidation::assertValidCategory($validated);
+        $validated = ExpenseValidation::assertValidCategory($validated);
+
+        return ExpenseValidation::assertExpenseRequiresIncome(
+            $validated,
+            null,
+            null,
+            $existing !== null && $existing->type === 'expense'
+        );
     }
 }

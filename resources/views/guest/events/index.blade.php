@@ -11,7 +11,7 @@
 <form method="GET" class="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
     <input type="search" name="search" value="{{ request('search') }}" placeholder="Search events…"
            class="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none">
-    <select name="filter" class="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none">
+    <select name="filter" class="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none text-gray-900">
         <option value="">All dates</option>
         <option value="upcoming" @selected(request('filter') === 'upcoming')>Upcoming</option>
         <option value="past" @selected(request('filter') === 'past')>Past</option>

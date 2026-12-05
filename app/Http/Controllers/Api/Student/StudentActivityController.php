@@ -97,9 +97,8 @@ class StudentActivityController extends Controller
             ->where('user_id', $studentId)
             ->first();
 
-        $isPastDue = $activity->due_date
-            ? now()->greaterThan($activity->due_date)
-            : false;
+        $due = $activity->dueDatePayload();
+        $isPastDue = $due['is_past_due'];
 
         // First submit / draft edit while due date has not passed
         $canSubmit = !$isPastDue && (!$submission || $submission->status === 'draft');
@@ -112,13 +111,12 @@ class StudentActivityController extends Controller
         $attachments = [];
         if ($activity->attachments) {
             foreach ($activity->attachments as $attachment) {
-                $attachments[] = [
-                    'id' => $attachment['id'] ?? Str::uuid(),
-                    'original_name' => $attachment['original_name'],
-                    'file_url' => $attachment['path'] ? asset('storage/' . $attachment['path']) : null,
-                    'type' => $attachment['type'],
-                    'size' => $attachment['size'],
-                ];
+                $payload = \App\Support\FilePreview::attachmentPayload((array) $attachment);
+                $payload['id'] = $attachment['id'] ?? (string) Str::uuid();
+                $payload['file_url'] = ! empty($attachment['path'])
+                    ? asset('storage/'.$attachment['path'])
+                    : null;
+                $attachments[] = $payload;
             }
         }
 
@@ -132,7 +130,10 @@ class StudentActivityController extends Controller
                 'type' => $activity->type,
                 'points' => $activity->points,
                 'max_points' => $activity->maxPoints(),
-                'due_date' => $activity->due_date?->format('Y-m-d H:i:s'),
+                'due_date' => $due['due_date'],
+                'due_at' => $due['due_at'],
+                'due_date_display' => $due['due_date_display'],
+                'timezone' => $due['timezone'],
                 'class_id' => $activity->class_id,
                 'class_name' => $activity->classRoom->name,
                 'attachments' => $attachments,
@@ -140,16 +141,18 @@ class StudentActivityController extends Controller
                     'id' => $submission->id,
                     'status' => $submission->status,
                     'comment' => $submission->comment,
-                    'submitted_at' => $submission->submitted_at?->format('Y-m-d H:i:s'),
+                    'submitted_at' => $submission->submitted_at?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
                     'score' => $submission->score,
                     'feedback' => $submission->instructor_feedback,
-                    'graded_at' => $submission->graded_at?->format('Y-m-d H:i:s'),
+                    'graded_at' => $submission->graded_at?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
                     'attachments' => $submission->attachments,
                 ] : null,
                 'is_past_due' => $isPastDue,
                 'can_submit' => $canSubmit,
                 'can_resubmit' => $canResubmit,
-                'created_at' => $activity->created_at->format('Y-m-d H:i:s'),
+                'created_at' => $activity->created_at->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
+                'server_time' => now()->format('Y-m-d H:i:s'),
+                'server_time_iso' => now()->toIso8601String(),
             ]
         ]);
     }
@@ -200,14 +203,15 @@ class StudentActivityController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'activity' => [
+                'activity' => array_merge([
                     'id' => $activity->id,
                     'title' => $activity->title,
                     'instructions' => $activity->instructions,
                     'points' => $activity->points,
                     'max_points' => $activity->maxPoints(),
-                    'due_date' => $activity->due_date?->format('Y-m-d H:i:s'),
-                ],
+                ], $activity->dueDatePayload()),
+                'server_time' => now()->format('Y-m-d H:i:s'),
+                'server_time_iso' => now()->toIso8601String(),
                 'existing_submission' => $existingSubmission ? new SubmissionResource($existingSubmission) : null,
                 'can_submit' => !$existingSubmission || $existingSubmission->status === 'draft',
                 'can_resubmit' => (bool) $canResubmit,
@@ -779,8 +783,11 @@ class StudentActivityController extends Controller
                     'id' => $activity->id,
                     'title' => $activity->title,
                     'class_name' => $activity->classRoom->name,
-                    'start' => $activity->due_date?->format('Y-m-d\TH:i:s'),
-                    'end' => $activity->due_date?->copy()->addHours(1)->format('Y-m-d\TH:i:s'),
+                    'start' => $activity->dueDateLocal()?->format('Y-m-d\TH:i:s'),
+                    'end' => $activity->dueDateLocal()?->copy()->addHours(1)->format('Y-m-d\TH:i:s'),
+                    'due_date' => $activity->dueDateString(),
+                    'due_at' => $activity->dueDateLocal()?->toIso8601String(),
+                    'timezone' => config('app.timezone'),
                     'color' => $this->getStatusColor($status),
                     'status' => $status,
                     'url' => null, // Frontend will handle navigation
@@ -801,14 +808,14 @@ class StudentActivityController extends Controller
     private function getActivityStatus($activity, $submission = null): string
     {
         if (!$submission) {
-            return $activity->due_date && now()->greaterThan($activity->due_date) ? 'overdue' : 'pending';
+            return $activity->isPastDue() ? 'overdue' : 'pending';
         }
 
         return match($submission->status) {
             'draft' => 'draft',
             'submitted' => 'submitted',
             'graded' => 'graded',
-            default => $activity->due_date && now()->greaterThan($activity->due_date) ? 'overdue' : 'pending'
+            default => $activity->isPastDue() ? 'overdue' : 'pending'
         };
     }
 

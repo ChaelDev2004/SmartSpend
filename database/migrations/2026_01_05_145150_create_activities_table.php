@@ -16,7 +16,7 @@ Schema::create('activities', function (Blueprint $table) {
     $table->foreignId('class_id')->constrained('class_rooms')->cascadeOnDelete();
     $table->string('title');
     $table->text('description')->nullable();
-    $table->date('due_date')->nullable();
+    $table->dateTime('due_date')->nullable();
     $table->timestamps();
 });
 

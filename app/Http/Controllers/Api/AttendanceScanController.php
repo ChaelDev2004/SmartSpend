@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Services\DailyStationQrService;
 use App\Services\InstructorAttendanceScanService;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -145,12 +144,13 @@ class AttendanceScanController extends Controller
                 'instructor_email' => $attendance->instructor->email ?? null,
                 'scanned_by' => $attendance->scanned_by,
                 'scanner_name' => $attendance->scannedBy->name ?? null,
-                'date' => $attendance->date ? $attendance->date->format('Y-m-d') : null,
-                'date_formatted' => $attendance->date ? $attendance->date->format('F d, Y') : null,
-                'time' => $attendance->time ? Carbon::parse($attendance->time)->format('H:i:s') : null,
-                'time_formatted' => $attendance->time ? Carbon::parse($attendance->time)->format('g:i A') : null,
+                'date' => $attendance->dateString(),
+                'date_formatted' => $attendance->dateFormatted(),
+                'time' => $attendance->timeString(),
+                'time_formatted' => $attendance->timeFormatted(),
                 'token_used' => $attendance->token_used,
-                'created_at' => $attendance->created_at?->toISOString(),
+                'created_at' => $attendance->scannedAtString(),
+                'created_at_formatted' => $attendance->scannedAtFormatted(),
             ];
         });
 
@@ -187,8 +187,9 @@ class AttendanceScanController extends Controller
                     'instructor_name' => $attendance->instructor->name ?? null,
                     'scanned_by' => $attendance->scanned_by,
                     'scanner_name' => $attendance->scannedBy->name ?? null,
-                    'time' => $attendance->time ? Carbon::parse($attendance->time)->format('H:i:s') : null,
-                    'time_formatted' => $attendance->time ? Carbon::parse($attendance->time)->format('g:i A') : null,
+                    'time' => $attendance->timeString(),
+                    'time_formatted' => $attendance->timeFormatted(),
+                    'created_at' => $attendance->scannedAtString(),
                 ];
             });
 

@@ -203,15 +203,10 @@
             <div class="user-info">
               <!-- User Avatar -->
               <div class="user-avatar">
-                @if(auth()->user()->avatar_url)
-                  <img src="{{ auth()->user()->avatar_url }}"
-                       alt="{{ auth()->user()->name }}"
-                       class="avatar-image">
-                @else
-                  <div class="avatar-fallback">
-                    {{ auth()->user()->initials }}
-                  </div>
-                @endif
+                <img src="{{ auth()->user()->avatar_url }}"
+                     alt="{{ auth()->user()->name }}"
+                     class="avatar-image"
+                     onerror="this.onerror=null;this.src='{{ \App\Models\User::defaultAvatarUrl() }}';">
               </div>
               <!-- User Name -->
               <span class="user-name">
@@ -227,15 +222,10 @@
             <li class="dropdown-header">
               <div class="profile-info">
                 <div class="profile-avatar">
-                  @if(auth()->user()->avatar_url)
-                    <img src="{{ auth()->user()->avatar_url }}"
-                         alt="{{ auth()->user()->name }}"
-                         class="profile-image">
-                  @else
-                    <div class="profile-fallback">
-                      {{ auth()->user()->initials }}
-                    </div>
-                  @endif
+                  <img src="{{ auth()->user()->avatar_url }}"
+                       alt="{{ auth()->user()->name }}"
+                       class="profile-image"
+                       onerror="this.onerror=null;this.src='{{ \App\Models\User::defaultAvatarUrl() }}';">
                 </div>
                 <div class="profile-details">
                   <h6 class="profile-name">{{ auth()->user()->name }}</h6>

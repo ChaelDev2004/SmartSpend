@@ -31,15 +31,34 @@ class InstructorDashboardController extends Controller
 
     /**
      * Get instructor dashboard statistics (API mirror of web dashboard).
+     *
+     * Query:
+     * - class_id (optional) — filter summary + charts to one class (like the web dropdown)
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $instructor = auth()->user();
 
-        $classes = $instructor->taughtClasses()
+        $allClasses = $instructor->taughtClasses()
             ->withCount(['students', 'modules', 'activities'])
             ->latest()
             ->get();
+
+        $filterClassId = $request->filled('class_id') ? (int) $request->integer('class_id') : null;
+        if ($filterClassId) {
+            $ownsFilter = $allClasses->contains(fn ($c) => (int) $c->id === $filterClassId);
+            if (! $ownsFilter) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Class not found for this instructor.',
+                ], 404);
+            }
+        }
+
+        $classes = $filterClassId
+            ? $allClasses->where('id', $filterClassId)->values()
+            : $allClasses;
+
         $classIds = $classes->pluck('id');
         $activityIds = Activity::whereIn('class_id', $classIds)->pluck('id');
 
@@ -47,6 +66,12 @@ class InstructorDashboardController extends Controller
         $modulesCount = ClassModule::whereIn('class_id', $classIds)->count();
         $modulesViewCount = (int) ClassModule::whereIn('class_id', $classIds)->sum('view_count');
         $pendingTasks = ActivitySubmission::whereIn('activity_id', $activityIds)
+            ->whereIn('status', ['submitted', 'reviewing'])
+            ->count();
+        $gradedCount = ActivitySubmission::whereIn('activity_id', $activityIds)
+            ->where('status', 'graded')
+            ->count();
+        $submittedCount = ActivitySubmission::whereIn('activity_id', $activityIds)
             ->where('status', 'submitted')
             ->count();
 
@@ -77,6 +102,15 @@ class InstructorDashboardController extends Controller
             $months[$key] = (int) ($monthlySubmissions[$key] ?? 0);
         }
 
+        $monthlyByClass = ActivitySubmission::query()
+            ->join('activities', 'activities.id', '=', 'activity_submissions.activity_id')
+            ->whereIn('activities.class_id', $classIds)
+            ->where('activity_submissions.created_at', '>=', now()->subMonths(6)->startOfMonth())
+            ->selectRaw("activities.class_id, DATE_FORMAT(activity_submissions.created_at, '%Y-%m') as month, COUNT(*) as total")
+            ->groupBy('activities.class_id', 'month')
+            ->get()
+            ->groupBy('class_id');
+
         $statusByClass = ActivitySubmission::query()
             ->join('activities', 'activities.id', '=', 'activity_submissions.activity_id')
             ->whereIn('activities.class_id', $classIds)
@@ -93,6 +127,12 @@ class InstructorDashboardController extends Controller
             $reviewing = (int) optional($rows->firstWhere('status', 'reviewing'))->total;
             $total = (int) $rows->sum('total');
 
+            $classMonthRows = $monthlyByClass->get($class->id, collect())->keyBy('month');
+            $classMonths = [];
+            foreach ($monthKeys as $key) {
+                $classMonths[$key] = (int) optional($classMonthRows->get($key))->total;
+            }
+
             $classCharts[] = [
                 'id' => $class->id,
                 'name' => $class->name,
@@ -104,23 +144,81 @@ class InstructorDashboardController extends Controller
                 'pending' => max(0, $total - $graded),
                 'submitted' => $submitted,
                 'reviewing' => $reviewing,
+                'months' => array_values($classMonths),
+                'month_labels' => $monthKeys,
+                'label' => sprintf(
+                    '%s — %d students · %d submitted · %d graded',
+                    $class->name,
+                    (int) ($class->students_count ?? 0),
+                    $submitted,
+                    $graded
+                ),
                 'export_url' => url("/api/instructor/classes/{$class->id}/export"),
                 'export_csv_url' => url("/api/instructor/classes/{$class->id}/export?format=csv"),
                 'export_json_url' => url("/api/instructor/classes/{$class->id}/export?format=json"),
             ];
         }
 
+        // Dropdown always lists every class; stats may need a full status query when filtered.
+        $statusForFilter = $statusByClass;
+        if ($filterClassId) {
+            $statusForFilter = ActivitySubmission::query()
+                ->join('activities', 'activities.id', '=', 'activity_submissions.activity_id')
+                ->whereIn('activities.class_id', $allClasses->pluck('id'))
+                ->selectRaw('activities.class_id, activity_submissions.status, COUNT(*) as total')
+                ->groupBy('activities.class_id', 'activity_submissions.status')
+                ->get()
+                ->groupBy('class_id');
+        }
+
+        $filterOptions = $allClasses->map(function ($class) use ($statusForFilter) {
+            $rows = $statusForFilter->get($class->id, collect());
+            $submitted = (int) optional($rows->firstWhere('status', 'submitted'))->total;
+            $graded = (int) optional($rows->firstWhere('status', 'graded'))->total;
+
+            return [
+                'id' => $class->id,
+                'name' => $class->name,
+                'course_code' => $class->course_code,
+                'students' => (int) ($class->students_count ?? 0),
+                'submitted' => $submitted,
+                'graded' => $graded,
+                'label' => sprintf(
+                    '%s — %d students · %d submitted · %d graded',
+                    $class->name,
+                    (int) ($class->students_count ?? 0),
+                    $submitted,
+                    $graded
+                ),
+            ];
+        })->values();
+
         return response()->json([
             'success' => true,
             'data' => [
+                'filter' => [
+                    'class_id' => $filterClassId,
+                    'options' => $filterOptions,
+                ],
+                'summary' => [
+                    'students' => $studentsCount,
+                    'submitted' => $submittedCount,
+                    'graded' => $gradedCount,
+                    'pending' => $pendingTasks,
+                    'modules' => $modulesCount,
+                    'classes' => $classes->count(),
+                ],
                 'my_classes_count' => $classes->count(),
                 'students_count' => $studentsCount,
                 'modules_count' => $modulesCount,
                 'modules_view_count' => $modulesViewCount,
                 'pending_tasks' => $pendingTasks,
+                'graded_count' => $gradedCount,
+                'submitted_count' => $submittedCount,
                 'submission_stats' => $submissionStats,
                 'activities_per_class' => $activitiesPerClass,
                 'monthly_submissions' => $months,
+                'month_labels' => $monthKeys,
                 'classes' => ClassResource::collection($classes),
                 'class_charts' => $classCharts,
                 'exports' => [
@@ -199,13 +297,60 @@ class InstructorDashboardController extends Controller
      * @param CreateClassRequest $request
      * @return \Illuminate\Http\JsonResponse
      */
+    /**
+     * Active academic years + semesters created by Dean (for class creation pickers).
+     */
+    public function academicYears()
+    {
+        $years = \App\Models\AcademicYear::query()
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->whereNull('ends_on')
+                    ->orWhereDate('ends_on', '>=', now()->toDateString());
+            })
+            ->with(['semesters' => fn ($q) => $q->where('is_active', true)->orderBy('starts_on')->orderBy('id')])
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($year) {
+                return [
+                    'id' => $year->id,
+                    'name' => $year->name,
+                    'starts_on' => optional($year->starts_on)?->toDateString(),
+                    'ends_on' => optional($year->ends_on)?->toDateString(),
+                    'semesters' => $year->semesters->map(fn ($sem) => [
+                        'id' => $sem->id,
+                        'name' => $sem->name,
+                        'code' => $sem->code,
+                        'starts_on' => optional($sem->starts_on)?->toDateString(),
+                        'ends_on' => optional($sem->ends_on)?->toDateString(),
+                    ])->values(),
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $years,
+        ]);
+    }
+
     public function createClass(CreateClassRequest $request)
     {
+        $semester = $request->semester();
+        if (! $semester || ! $semester->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Select an active semester from the Dean academic calendar.',
+            ], 422);
+        }
+
         $class = ClassRoom::create([
             'instructor_id' => Auth::id(),
             'name' => $request->input('name'),
             'course_code' => strtoupper((string) $request->input('course_code')),
-            'semester_ends_at' => $request->input('semester_ends_at'),
+            'academic_semester_id' => $semester->id,
+            'semester_ends_at' => optional($semester->ends_on)?->toDateString(),
             'join_code' => 'CBMA' . strtoupper(Str::random(4)),
         ]);
 

@@ -24,8 +24,8 @@
 <style>
 .ef-wrap { max-width: 680px; margin: 0 auto; display: grid; gap: 1.25rem; }
 .ef-card {
-    background: #fff; border: 1px solid rgba(16,32,24,.08); border-radius: 18px;
-    box-shadow: 0 10px 28px rgba(16,32,24,.05); overflow: hidden;
+    background: var(--g-surface, #fff); border: 1px solid var(--g-line, rgba(16,32,24,.08)); border-radius: 18px;
+    box-shadow: 0 10px 28px rgba(16,32,24,.05); overflow: hidden; color: var(--g-ink, #12332c);
 }
 .ef-head { padding: 1.15rem 1.25rem .65rem; }
 .ef-badge {
@@ -39,15 +39,15 @@
 .ef-title {
     margin: .55rem 0 0; font-size: 1.2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.25;
 }
-.ef-title a { color: #12332c; text-decoration: none; }
-.ef-title a:hover { color: #0e7c6b; }
-.ef-meta { margin: .35rem 0 0; font-size: .78rem; color: #7a8b85; }
+.ef-title a { color: var(--g-ink, #12332c); text-decoration: none; }
+.ef-title a:hover { color: var(--g-accent, #0e7c6b); }
+.ef-meta { margin: .35rem 0 0; font-size: .78rem; color: var(--g-soft, #7a8b85); }
 .ef-body {
-    padding: 0 1.25rem .9rem; font-size: .92rem; color: #334640; line-height: 1.55;
+    padding: 0 1.25rem .9rem; font-size: .92rem; color: var(--g-muted, #334640); line-height: 1.55;
     white-space: pre-wrap; word-break: break-word;
 }
 .ef-media { padding: 0 1rem 1rem; }
-.ef-engage { padding: 1rem 1.25rem 1.25rem; border-top: 1px solid rgba(16,32,24,.06); }
+.ef-engage { padding: 1rem 1.25rem 1.25rem; border-top: 1px solid var(--g-line, rgba(16,32,24,.06)); }
 .ef-lock {
     margin: 0 1.25rem 1rem; padding: .85rem 1rem; border-radius: 14px;
     background: #fff1f2; border: 1px solid #fecdd3; color: #be123c;
@@ -56,11 +56,11 @@
 }
 .ef-lock a { color: inherit; }
 .ef-empty {
-    text-align: center; padding: 3.5rem 1.5rem; border: 1.5px dashed rgba(16,32,24,.14);
-    border-radius: 18px; background: #fff;
+    text-align: center; padding: 3.5rem 1.5rem; border: 1.5px dashed var(--g-line, rgba(16,32,24,.14));
+    border-radius: 18px; background: var(--g-surface, #fff); color: var(--g-ink, #12332c);
 }
 .ef-empty strong { display: block; font-size: 1.05rem; margin-bottom: .35rem; }
-.ef-empty span { color: #7a8b85; font-size: .9rem; }
+.ef-empty span { color: var(--g-soft, #7a8b85); font-size: .9rem; }
 </style>
 @endonce
 

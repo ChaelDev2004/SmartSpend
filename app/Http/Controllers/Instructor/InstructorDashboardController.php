@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\File;
+use App\Models\AcademicSemester;
+use App\Models\AcademicYear;
 use App\Models\ClassRoom;
 use App\Models\ClassModule;
 use Illuminate\Support\Str;
@@ -19,6 +21,7 @@ use App\Services\ClassChatService;
 use App\Services\ClassExportService;
 use App\Services\ClassSemesterArchiveService;
 use App\Services\StudentAlertService;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -43,12 +46,18 @@ class InstructorDashboardController extends Controller
         $classIds = $classes->pluck('id');
         $modulesCount = ClassModule::whereIn('class_id', $classIds)->count();
         $modulesViewCount = (int) ClassModule::whereIn('class_id', $classIds)->sum('view_count');
-        $financialMilestonesCount = SavingGoal::forUser($instructorId)->count();
+        $financialMilestonesCount = SavingGoal::forUser($instructorId)
+            ->get()
+            ->filter(fn (SavingGoal $goal) => $goal->isAchieved())
+            ->count();
 
-        // Pending = submissions with status 'submitted' (not yet graded)
+        // Pending = awaiting instructor review; Graded = finished grades
         $activityIds  = Activity::whereIn('class_id', $classIds)->pluck('id');
         $pendingTasks = ActivitySubmission::whereIn('activity_id', $activityIds)
-                            ->where('status', 'submitted')
+                            ->whereIn('status', ['submitted', 'reviewing'])
+                            ->count();
+        $gradedCount = ActivitySubmission::whereIn('activity_id', $activityIds)
+                            ->where('status', 'graded')
                             ->count();
 
         // ── Chart 1: Students per Class ───────────────────────────────
@@ -66,12 +75,12 @@ class InstructorDashboardController extends Controller
             ->groupBy('class_id')
             ->pluck('total', 'class_id');
 
-        // ── Chart 4: Submission Rate per Activity (latest 8) ─────────
+        // ── Chart 4: Submission Rate per Activity (for filters) ───────
         $recentActivities = Activity::whereIn('class_id', $classes->pluck('id'))
-            ->withCount(['submissions', 'submissions as graded_count' => fn($q) => $q->where('status','graded')])
+            ->withCount(['submissions', 'submissions as graded_count' => fn ($q) => $q->where('status', 'graded')])
             ->orderByDesc('created_at')
-            ->take(8)
-            ->get();
+            ->take(40)
+            ->get(['id', 'title', 'class_id', 'created_at']);
 
         // ── Chart 5: Monthly Submission Trend (last 6 months) ────────
         $monthlySubmissions = ActivitySubmission::whereIn('activity_id', $activityIds)
@@ -164,6 +173,7 @@ class InstructorDashboardController extends Controller
             'modulesViewCount',
             'financialMilestonesCount',
             'pendingTasks',
+            'gradedCount',
             'submissionStats',
             'activitiesPerClass',
             'recentActivities',
@@ -221,29 +231,17 @@ class InstructorDashboardController extends Controller
             ->route('attendance.scanner')
             ->with('success', 'Scan the admin daily attendance QR to check in.');
     }
-public function createClass(Request $request)
+public function createClass(\App\Http\Requests\CreateClassRequest $request)
 {
-    $validated = $request->validate([
-        'name' => 'required|string|max:255',
-        'course_code' => [
-            'required',
-            'string',
-            'max:40',
-            'regex:/^[A-Za-z0-9\-_]+$/',
-            \Illuminate\Validation\Rule::unique('class_rooms', 'course_code')->whereNull('archived_at'),
-        ],
-        'semester_ends_at' => 'nullable|date|after_or_equal:today',
-    ], [
-        'course_code.required' => 'Course code is required.',
-        'course_code.regex' => 'Course code may only contain letters, numbers, dashes, and underscores.',
-        'course_code.unique' => 'This course code is already used by an active class.',
-    ]);
+    $semester = $request->semester();
+    abort_unless($semester && $semester->is_active, 422, 'Select an active semester from the Dean academic calendar.');
 
     $class = ClassRoom::create([
         'instructor_id' => Auth::id(),
-        'name' => $validated['name'],
-        'course_code' => strtoupper($validated['course_code']),
-        'semester_ends_at' => $validated['semester_ends_at'] ?? null,
+        'name' => $request->input('name'),
+        'course_code' => strtoupper((string) $request->input('course_code')),
+        'academic_semester_id' => $semester->id,
+        'semester_ends_at' => optional($semester->ends_on)?->toDateString(),
         'join_code' => 'CBMA' . strtoupper(Str::random(4)),
     ]);
 
@@ -267,6 +265,17 @@ public function createClass(Request $request)
 
 public function showCreateClassForm()
 {
+    $academicYears = \App\Models\AcademicYear::query()
+        ->where('is_active', true)
+        ->where(function ($q) {
+            $q->whereNull('ends_on')
+                ->orWhereDate('ends_on', '>=', now()->toDateString());
+        })
+        ->with(['semesters' => fn ($q) => $q->where('is_active', true)->orderBy('starts_on')->orderBy('id')])
+        ->orderByDesc('starts_on')
+        ->orderByDesc('id')
+        ->get();
+
     $createdClass = null;
 
     if (session('class_created_id')) {
@@ -276,16 +285,17 @@ public function showCreateClassForm()
             ->first();
     }
 
-    return view('instructor.class.create', compact('createdClass'));
+    return view('instructor.class.create', compact('createdClass', 'academicYears'));
 }
 public function students($classId)
 {
-    // Fetch the class and ensure the instructor owns it
-    $class = ClassRoom::where('id', $classId)
+    // Active + archived: archived classes open in view-only mode.
+    $class = ClassRoom::withArchived()
+        ->where('id', $classId)
         ->where('instructor_id', Auth::id())
         ->with([
+            'academicSemester.academicYear',
             'students' => function ($query) {
-                // Include pivot timestamps so we can use created_at
                 $query->withPivot('created_at')->orderBy('users.name');
             },
             'modules' => function ($query) {
@@ -298,7 +308,9 @@ public function students($classId)
         ->withCount(['students', 'activities', 'modules'])
         ->firstOrFail();
 
-    return view('instructor.class.students', compact('class'));
+    $readOnly = $class->isArchived();
+
+    return view('instructor.class.students', compact('class', 'readOnly'));
 }
 
 /**
@@ -306,7 +318,8 @@ public function students($classId)
  */
 public function exportClassData($classId, ClassExportService $export): StreamedResponse
 {
-    $class = ClassRoom::where('id', $classId)
+    $class = ClassRoom::withArchived()
+        ->where('id', $classId)
         ->where('instructor_id', Auth::id())
         ->firstOrFail();
 
@@ -316,6 +329,7 @@ public function exportClassData($classId, ClassExportService $export): StreamedR
 public function updateClass(Request $request, ClassRoom $class)
 {
     abort_if((int) $class->instructor_id !== (int) Auth::id(), 403);
+    abort_if($class->isArchived(), 403, 'Archived classes are view-only.');
 
     $validated = $request->validate([
         'name' => 'required|string|max:255',
@@ -373,6 +387,7 @@ public function updateClass(Request $request, ClassRoom $class)
 public function regenerateClassQr(ClassRoom $class)
 {
     abort_if((int) $class->instructor_id !== (int) Auth::id(), 403);
+    abort_if($class->isArchived(), 403, 'Archived classes are view-only.');
 
     $class->join_code = 'CBMA' . strtoupper(Str::random(4));
     $class->save();
@@ -384,6 +399,7 @@ public function regenerateClassQr(ClassRoom $class)
 public function removeStudent(ClassRoom $class, User $student)
 {
     abort_if($class->instructor_id !== Auth::id(), 403);
+    abort_if($class->isArchived(), 403, 'Archived classes are view-only.');
 
     $class->students()->detach($student->id);
     ClassChatService::removeStudent($class, $student);
@@ -408,15 +424,112 @@ public function deleteClass(ClassRoom $class)
         ->with('success', 'Class moved to archive. Students and chat history were kept.');
 }
 
-public function archivedClassList()
+public function archivedClassList(Request $request)
 {
-    $classes = ClassRoom::onlyArchived()
-        ->where('instructor_id', auth()->id())
-        ->withCount(['students', 'activities'])
+    $instructorId = Auth::id();
+
+    $years = collect();
+    if (Schema::hasTable('academic_years')) {
+        $years = AcademicYear::query()
+            ->with(['semesters' => fn ($q) => $q->orderBy('starts_on')->orderBy('id')])
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    $yearId = $request->integer('year_id') ?: null;
+    $semesterId = $request->integer('semester_id') ?: null;
+    $archiveYear = $request->input('archive_year'); // fallback when no academic years
+
+    $selectedYear = $yearId ? $years->firstWhere('id', $yearId) : null;
+    if ($semesterId && $selectedYear && ! $selectedYear->semesters->contains('id', $semesterId)) {
+        $semesterId = null;
+    }
+    if ($yearId && ! $selectedYear) {
+        $yearId = null;
+    }
+
+    $classesQuery = ClassRoom::onlyArchived()
+        ->where('instructor_id', $instructorId)
+        ->with(['academicSemester.academicYear'])
+        ->withCount(['students', 'activities', 'modules']);
+
+    if ($semesterId) {
+        $classesQuery->where('academic_semester_id', $semesterId);
+    } elseif ($yearId) {
+        $classesQuery->whereHas(
+            'academicSemester',
+            fn ($q) => $q->where('academic_year_id', $yearId)
+        );
+    } elseif (is_numeric($archiveYear)) {
+        $classesQuery->where(function ($q) use ($archiveYear) {
+            $q->whereYear('archived_at', (int) $archiveYear)
+                ->orWhereYear('semester_ends_at', (int) $archiveYear)
+                ->orWhereYear('created_at', (int) $archiveYear);
+        });
+    }
+
+    $classes = $classesQuery
         ->latest('archived_at')
         ->get();
 
-    return view('instructor.class.archive', compact('classes'));
+    // Years available from this instructor's archive (for dropdown when academic years empty / as helper)
+    $archiveYearOptions = ClassRoom::onlyArchived()
+        ->where('instructor_id', $instructorId)
+        ->get(['archived_at', 'semester_ends_at', 'created_at'])
+        ->flatMap(function (ClassRoom $class) {
+            return [
+                optional($class->archived_at)?->year,
+                optional($class->semester_ends_at)?->year,
+                optional($class->created_at)?->year,
+            ];
+        })
+        ->filter()
+        ->unique()
+        ->sortDesc()
+        ->values();
+
+    $semesterOptions = $selectedYear
+        ? $selectedYear->semesters
+        : collect();
+
+    // Semesters that actually appear in this instructor's archive (for empty-year case)
+    $archivedSemesterOptions = collect();
+    if (Schema::hasColumn('class_rooms', 'academic_semester_id')) {
+        $archivedSemesterOptions = AcademicSemester::query()
+            ->with('academicYear')
+            ->whereIn('id', function ($q) use ($instructorId) {
+                $q->select('academic_semester_id')
+                    ->from('class_rooms')
+                    ->where('instructor_id', $instructorId)
+                    ->whereNotNull('archived_at')
+                    ->whereNotNull('academic_semester_id');
+            })
+            ->orderByDesc('starts_on')
+            ->get();
+    }
+
+    $groupedClasses = $classes->groupBy(function (ClassRoom $class) {
+        if ($class->academicSemester) {
+            return $class->academicSemester->label();
+        }
+
+        $year = optional($class->archived_at ?? $class->semester_ends_at ?? $class->created_at)?->year;
+
+        return $year ? "Archived {$year}" : 'Past classes';
+    });
+
+    return view('instructor.class.archive', [
+        'classes' => $classes,
+        'groupedClasses' => $groupedClasses,
+        'years' => $years,
+        'selectedYearId' => $yearId,
+        'selectedSemesterId' => $semesterId,
+        'semesterOptions' => $semesterOptions,
+        'archiveYear' => $archiveYear,
+        'archiveYearOptions' => $archiveYearOptions,
+        'archivedSemesterOptions' => $archivedSemesterOptions,
+    ]);
 }
 
 public function restoreClass($classId)
@@ -442,25 +555,10 @@ public function classList(Request $request, ClassSemesterArchiveService $semeste
 {
     $autoArchived = $semesterArchive->archiveEndedSemesters(Auth::id());
 
-    $filter = $request->input('semester', 'all');
-
-    $classesQuery = ClassRoom::where('instructor_id', auth()->id())
-        ->withCount(['students', 'activities', 'modules']);
-
-    if ($filter === 'ending_soon') {
-        $classesQuery->whereNotNull('semester_ends_at')
-            ->whereDate('semester_ends_at', '>=', now()->toDateString())
-            ->whereDate('semester_ends_at', '<=', now()->addDays(14)->toDateString());
-    } elseif ($filter === 'no_end') {
-        $classesQuery->whereNull('semester_ends_at');
-    } elseif ($filter === 'active_term') {
-        $classesQuery->where(function ($q) {
-            $q->whereNull('semester_ends_at')
-                ->orWhereDate('semester_ends_at', '>=', now()->toDateString());
-        });
-    }
-
-    $classes = $classesQuery->latest()->get();
+    $classes = ClassRoom::where('instructor_id', auth()->id())
+        ->withCount(['students', 'activities', 'modules'])
+        ->latest()
+        ->get();
 
     // Refresh QR payloads so they use the live site host, not 127.0.0.1 from local APP_URL.
     foreach ($classes as $class) {
@@ -469,7 +567,6 @@ public function classList(Request $request, ClassSemesterArchiveService $semeste
         }
     }
 
-    $firstClass = $classes->first();
     $autoArchivedCount = $autoArchived->count();
 
     $createdClass = null;
@@ -482,8 +579,6 @@ public function classList(Request $request, ClassSemesterArchiveService $semeste
 
     return view('instructor.class.list', compact(
         'classes',
-        'firstClass',
-        'filter',
         'autoArchivedCount',
         'createdClass'
     ));

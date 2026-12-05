@@ -10,6 +10,9 @@ class MemberModuleResource extends JsonResource
     public function toArray($request): array
     {
         $fileUrl = $this->file_url;
+        $fileType = strtolower((string) ($this->file_type
+            ?: ($this->file_path ? pathinfo((string) $this->file_path, PATHINFO_EXTENSION) : '')));
+        $fileType = $fileType !== '' ? $fileType : null;
 
         return [
             'id' => $this->id,
@@ -23,9 +26,14 @@ class MemberModuleResource extends JsonResource
                 ->all(),
             'is_published' => (bool) $this->is_published,
             'file_url' => $fileUrl,
-            'file_type' => $this->file_type
-                ?: ($fileUrl ? strtolower((string) pathinfo((string) $this->file_path, PATHINFO_EXTENSION)) : null),
+            'file_type' => $fileType,
             'file_name' => $this->file_path ? basename((string) $this->file_path) : null,
+            'mime_type' => $this->file_path
+                ? \App\Support\FilePreview::mime((string) $this->file_path, '')
+                : null,
+            'kind' => $this->type ?: ($this->file_path
+                ? \App\Support\FilePreview::kind((string) $this->file_path, '')
+                : null),
             'video_url' => $this->type === 'video'
                 ? ($this->video_url ?: $fileUrl)
                 : null,

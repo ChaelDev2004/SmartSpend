@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Attendance;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -117,9 +116,9 @@ class InstructorAttendanceScanService
                 'message' => 'Attendance already recorded today for ' . $staff->name,
                 'instructor' => $staff,
                 'attendance' => $existing,
-                'time' => $existing->time ? Carbon::parse($existing->time)->format('H:i:s') : null,
-                'time_formatted' => $existing->time ? Carbon::parse($existing->time)->format('g:i A') : null,
-                'date' => optional($existing->date)->toDateString() ?? today()->toDateString(),
+                'time' => $existing->timeString(),
+                'time_formatted' => $existing->timeFormatted(),
+                'date' => $existing->dateString() ?? today()->toDateString(),
             ];
         }
 
@@ -228,8 +227,8 @@ class InstructorAttendanceScanService
                 'role' => $person->role,
                 'role_label' => User::formatRoleLabel($person->role),
                 'present' => (bool) $record,
-                'time' => $record && $record->time ? Carbon::parse($record->time)->format('H:i:s') : null,
-                'time_formatted' => $record && $record->time ? Carbon::parse($record->time)->format('g:i A') : null,
+                'time' => $record?->timeString(),
+                'time_formatted' => $record?->timeFormatted(),
                 'scanned_by' => $record?->scannedBy?->name,
             ];
         })->sortBy([

@@ -23,28 +23,34 @@ class GradesController extends Controller
 
         $classIds = $classes->pluck('id');
 
+        $selectedClassId = $request->filled('class_id') ? (int) $request->input('class_id') : null;
+        if ($selectedClassId && ! $classIds->contains($selectedClassId)) {
+            $selectedClassId = null;
+        }
+
+        $selectedStatus = $request->input('status');
+        $allowedStatuses = ['graded', 'submitted', 'reviewing'];
+        if (! in_array($selectedStatus, $allowedStatuses, true)) {
+            $selectedStatus = null;
+        }
+
+        $search = trim((string) $request->input('search', ''));
+
         $query = ActivitySubmission::query()
             ->with([
                 'user:id,name,email,profile_image',
                 'activity:id,title,points,class_id',
                 'activity.classRoom:id,name',
             ])
-            ->whereHas('activity', function ($q) use ($classIds) {
+            ->whereHas('activity', function ($q) use ($classIds, $selectedClassId) {
                 $q->whereIn('class_id', $classIds);
+                if ($selectedClassId) {
+                    $q->where('class_id', $selectedClassId);
+                }
             })
-            ->whereIn('status', ['graded', 'submitted', 'reviewing']);
+            ->whereIn('status', $selectedStatus ? [$selectedStatus] : $allowedStatuses);
 
-        if ($request->filled('class_id')) {
-            $classId = (int) $request->class_id;
-            $query->whereHas('activity', fn ($q) => $q->where('class_id', $classId));
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('search')) {
-            $search = trim($request->search);
+        if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->whereHas('user', function ($uq) use ($search) {
                     $uq->where('name', 'like', "%{$search}%")
@@ -63,11 +69,12 @@ class GradesController extends Controller
             ->withQueryString();
 
         $statsQuery = ActivitySubmission::query()
-            ->whereHas('activity', fn ($q) => $q->whereIn('class_id', $classIds));
-
-        if ($request->filled('class_id')) {
-            $statsQuery->whereHas('activity', fn ($q) => $q->where('class_id', (int) $request->class_id));
-        }
+            ->whereHas('activity', function ($q) use ($classIds, $selectedClassId) {
+                $q->whereIn('class_id', $classIds);
+                if ($selectedClassId) {
+                    $q->where('class_id', $selectedClassId);
+                }
+            });
 
         $gradedForAvg = (clone $statsQuery)
             ->where('status', 'graded')

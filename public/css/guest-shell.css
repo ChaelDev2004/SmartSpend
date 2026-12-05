@@ -1,0 +1,336 @@
+/* Guest shell — light / dark tokens + readable text / selects */
+
+:root,
+[data-theme="light"],
+html:not(.dark-mode):not([data-theme="dark"]) {
+    color-scheme: light;
+    --g-ink: #12332c;
+    --g-muted: #5f736c;
+    --g-soft: #7a8b85;
+    --g-line: rgba(14, 124, 107, 0.14);
+    --g-line-strong: #d5e3dd;
+    --g-bg: #f6faf8;
+    --g-surface: #ffffff;
+    --g-surface-2: #f3f8f6;
+    --g-accent: #0e7c6b;
+    --g-accent-ink: #065f46;
+    --g-accent-soft: rgba(14, 124, 107, 0.1);
+    --g-header: rgba(255, 255, 255, 0.92);
+}
+
+html.dark-mode,
+[data-theme="dark"] {
+    color-scheme: dark;
+    --g-ink: #e8f0ed;
+    --g-muted: #a7b8b0;
+    --g-soft: #8aa399;
+    --g-line: #2a3b34;
+    --g-line-strong: #2a3b34;
+    --g-bg: #0b1412;
+    --g-surface: #13201b;
+    --g-surface-2: #182822;
+    --g-accent: #2dd4bf;
+    --g-accent-ink: #5eead4;
+    --g-accent-soft: rgba(45, 212, 191, 0.14);
+    --g-header: rgba(18, 32, 28, 0.94);
+}
+
+body.guest-body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background: var(--g-bg) !important;
+    color: var(--g-ink) !important;
+    transition: background .25s ease, color .25s ease;
+}
+
+/* Header / nav */
+.guest-header {
+    background: var(--g-header) !important;
+    border-color: var(--g-line) !important;
+    color: var(--g-ink);
+}
+
+.guest-header .guest-brand {
+    color: var(--g-accent-ink) !important;
+}
+
+.guest-header nav a {
+    color: var(--g-muted) !important;
+}
+
+.guest-header nav a:hover,
+.guest-header nav a.is-active {
+    background: var(--g-accent-soft) !important;
+    color: var(--g-accent-ink) !important;
+}
+
+.guest-header .guest-user-name {
+    color: var(--g-soft) !important;
+}
+
+.guest-header .guest-exit-btn {
+    color: var(--g-accent-ink) !important;
+}
+
+.guest-header .guest-exit-btn:hover {
+    background: var(--g-accent-soft) !important;
+}
+
+.guest-header .guest-login-btn {
+    color: var(--g-accent-ink) !important;
+    background: var(--g-accent-soft) !important;
+}
+
+/* Main content: remapped Tailwind light utilities for dark mode */
+html.dark-mode main .text-gray-900,
+html.dark-mode main .text-gray-800,
+html.dark-mode main .text-slate-900,
+html.dark-mode main .text-slate-800,
+html[data-theme="dark"] main .text-gray-900,
+html[data-theme="dark"] main .text-gray-800,
+html[data-theme="dark"] main .text-slate-900,
+html[data-theme="dark"] main .text-slate-800 {
+    color: var(--g-ink) !important;
+}
+
+html.dark-mode main .text-gray-700,
+html.dark-mode main .text-slate-700,
+html[data-theme="dark"] main .text-gray-700,
+html[data-theme="dark"] main .text-slate-700 {
+    color: #d5e6e0 !important;
+}
+
+html.dark-mode main .text-gray-600,
+html.dark-mode main .text-gray-500,
+html.dark-mode main .text-slate-600,
+html.dark-mode main .text-slate-500,
+html[data-theme="dark"] main .text-gray-600,
+html[data-theme="dark"] main .text-gray-500,
+html[data-theme="dark"] main .text-slate-600,
+html[data-theme="dark"] main .text-slate-500 {
+    color: var(--g-muted) !important;
+}
+
+html.dark-mode main .text-gray-400,
+html.dark-mode main .text-slate-400,
+html[data-theme="dark"] main .text-gray-400,
+html[data-theme="dark"] main .text-slate-400 {
+    color: var(--g-soft) !important;
+}
+
+html.dark-mode main .text-emerald-900,
+html.dark-mode main .text-emerald-800,
+html.dark-mode main .text-emerald-800\/80,
+html.dark-mode main .text-emerald-700,
+html.dark-mode main .text-emerald-600,
+html[data-theme="dark"] main .text-emerald-900,
+html[data-theme="dark"] main .text-emerald-800,
+html[data-theme="dark"] main .text-emerald-800\/80,
+html[data-theme="dark"] main .text-emerald-700,
+html[data-theme="dark"] main .text-emerald-600 {
+    color: var(--g-accent-ink) !important;
+}
+
+html.dark-mode main .text-sky-700,
+html.dark-mode main .text-sky-600,
+html[data-theme="dark"] main .text-sky-700,
+html[data-theme="dark"] main .text-sky-600 {
+    color: #7dd3fc !important;
+}
+
+html.dark-mode main .text-amber-700,
+html.dark-mode main .text-amber-600,
+html[data-theme="dark"] main .text-amber-700,
+html[data-theme="dark"] main .text-amber-600 {
+    color: #fbbf24 !important;
+}
+
+html.dark-mode main .bg-white,
+html.dark-mode main .bg-slate-50,
+html.dark-mode main .bg-gray-50,
+html.dark-mode main .bg-gray-100,
+html[data-theme="dark"] main .bg-white,
+html[data-theme="dark"] main .bg-slate-50,
+html[data-theme="dark"] main .bg-gray-50,
+html[data-theme="dark"] main .bg-gray-100 {
+    background-color: var(--g-surface) !important;
+    color: var(--g-ink);
+}
+
+html.dark-mode main .bg-emerald-50,
+html.dark-mode main .bg-emerald-50\/60,
+html.dark-mode main .bg-sky-50,
+html.dark-mode main .bg-amber-50,
+html.dark-mode main .bg-teal-50,
+html.dark-mode main .from-emerald-50,
+html.dark-mode main .via-white,
+html.dark-mode main .to-teal-50,
+html[data-theme="dark"] main .bg-emerald-50,
+html[data-theme="dark"] main .bg-emerald-50\/60,
+html[data-theme="dark"] main .bg-sky-50,
+html[data-theme="dark"] main .bg-amber-50,
+html[data-theme="dark"] main .bg-teal-50 {
+    background-color: var(--g-accent-soft) !important;
+    color: var(--g-ink);
+}
+
+html.dark-mode main .border-gray-100,
+html.dark-mode main .border-gray-200,
+html.dark-mode main .border-slate-200,
+html.dark-mode main .border-emerald-100,
+html.dark-mode main .border-emerald-100\/80,
+html.dark-mode main .border-emerald-200,
+html.dark-mode main .ring-gray-200,
+html.dark-mode main .ring-emerald-100,
+html[data-theme="dark"] main .border-gray-100,
+html[data-theme="dark"] main .border-gray-200,
+html[data-theme="dark"] main .border-slate-200,
+html[data-theme="dark"] main .border-emerald-100,
+html[data-theme="dark"] main .border-emerald-100\/80,
+html[data-theme="dark"] main .border-emerald-200,
+html[data-theme="dark"] main .ring-gray-200,
+html[data-theme="dark"] main .ring-emerald-100 {
+    border-color: var(--g-line) !important;
+    --tw-ring-color: var(--g-line) !important;
+}
+
+html.dark-mode main .hover\:border-emerald-100:hover,
+html[data-theme="dark"] main .hover\:border-emerald-100:hover {
+    border-color: color-mix(in srgb, var(--g-accent) 45%, var(--g-line)) !important;
+}
+
+html.dark-mode main .hover\:text-emerald-700:hover,
+html.dark-mode main .group-hover\:text-emerald-700,
+html[data-theme="dark"] main .hover\:text-emerald-700:hover,
+html[data-theme="dark"] main .group:hover .group-hover\:text-emerald-700 {
+    color: var(--g-accent-ink) !important;
+}
+
+html.dark-mode main .hover\:bg-emerald-50:hover,
+html.dark-mode main .hover\:bg-emerald-100:hover,
+html.dark-mode main .hover\:bg-sky-100:hover,
+html.dark-mode main .hover\:bg-amber-100:hover,
+html.dark-mode main .hover\:bg-rose-50:hover,
+html[data-theme="dark"] main .hover\:bg-emerald-50:hover,
+html[data-theme="dark"] main .hover\:bg-emerald-100:hover,
+html[data-theme="dark"] main .hover\:bg-sky-100:hover,
+html[data-theme="dark"] main .hover\:bg-amber-100:hover,
+html[data-theme="dark"] main .hover\:bg-rose-50:hover {
+    background-color: var(--g-accent-soft) !important;
+}
+
+/* Inputs + native select dropdowns (options must stay readable) */
+main input,
+main select,
+main textarea {
+    background: var(--g-surface) !important;
+    color: var(--g-ink) !important;
+    border-color: var(--g-line-strong) !important;
+    color-scheme: inherit;
+}
+
+main input::placeholder,
+main textarea::placeholder {
+    color: var(--g-soft) !important;
+}
+
+main select option,
+main select optgroup {
+    background: var(--g-surface) !important;
+    color: var(--g-ink) !important;
+}
+
+html.dark-mode main input,
+html.dark-mode main select,
+html.dark-mode main textarea,
+html[data-theme="dark"] main input,
+html[data-theme="dark"] main select,
+html[data-theme="dark"] main textarea {
+    background: var(--g-surface-2) !important;
+    color: var(--g-ink) !important;
+    border-color: var(--g-line) !important;
+    color-scheme: dark;
+}
+
+html.dark-mode main select option,
+html.dark-mode main select optgroup,
+html[data-theme="dark"] main select option,
+html[data-theme="dark"] main select optgroup {
+    background: #13201b !important;
+    color: #e8f0ed !important;
+}
+
+html.dark-mode main .prose,
+html[data-theme="dark"] main .prose {
+    color: var(--g-ink) !important;
+}
+
+/* Engagement feed cards */
+html.dark-mode .ef-card,
+html.dark-mode .ef-empty,
+html[data-theme="dark"] .ef-card,
+html[data-theme="dark"] .ef-empty {
+    background: var(--g-surface) !important;
+    border-color: var(--g-line) !important;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35) !important;
+    color: var(--g-ink);
+}
+
+html.dark-mode .ef-title a,
+html[data-theme="dark"] .ef-title a {
+    color: var(--g-ink) !important;
+}
+
+html.dark-mode .ef-title a:hover,
+html[data-theme="dark"] .ef-title a:hover {
+    color: var(--g-accent-ink) !important;
+}
+
+html.dark-mode .ef-meta,
+html.dark-mode .ef-empty span,
+html[data-theme="dark"] .ef-meta,
+html[data-theme="dark"] .ef-empty span {
+    color: var(--g-muted) !important;
+}
+
+html.dark-mode .ef-body,
+html[data-theme="dark"] .ef-body {
+    color: #d5e6e0 !important;
+}
+
+html.dark-mode .ef-engage,
+html[data-theme="dark"] .ef-engage {
+    border-top-color: var(--g-line) !important;
+}
+
+html.dark-mode .ef-badge.is-content,
+html[data-theme="dark"] .ef-badge.is-content {
+    background: rgba(45, 212, 191, 0.16) !important;
+    color: #5eead4 !important;
+}
+
+html.dark-mode .ef-badge.is-event,
+html[data-theme="dark"] .ef-badge.is-event {
+    background: rgba(56, 189, 248, 0.16) !important;
+    color: #7dd3fc !important;
+}
+
+html.dark-mode .ef-badge.is-doc,
+html[data-theme="dark"] .ef-badge.is-doc {
+    background: rgba(251, 191, 36, 0.16) !important;
+    color: #fbbf24 !important;
+}
+
+html.dark-mode .ef-lock,
+html[data-theme="dark"] .ef-lock {
+    background: rgba(244, 63, 94, 0.14) !important;
+    border-color: rgba(251, 113, 133, 0.35) !important;
+    color: #fda4af !important;
+}
+
+/* Soft success / alert strips */
+html.dark-mode main .border-emerald-200.bg-emerald-50,
+html[data-theme="dark"] main .border-emerald-200.bg-emerald-50 {
+    background: var(--g-accent-soft) !important;
+    border-color: var(--g-line) !important;
+    color: var(--g-accent-ink) !important;
+}

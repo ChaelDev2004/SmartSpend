@@ -551,6 +551,7 @@
                         'super_admin' => url('/dashboard'),
                         'admin', 'dean' => route('admin.dashboard'),
                         'secretary' => route('secretary.dashboard'),
+                        'instructor', 'instructor_admin' => route('instructor.dashboard'),
                         default => url('/'),
                     };
                 @endphp

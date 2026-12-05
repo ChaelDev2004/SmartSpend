@@ -35,8 +35,9 @@ class UserResource extends JsonResource
             'created_at' => $this->created_at,
 
             // Profile Images
-            'profile_image' => $this->profile_image ? asset('storage/' . $this->profile_image) : null,
+            'profile_image' => $this->avatar_url,
             'profile_image_path' => $this->profile_image,
+            'has_custom_avatar' => $this->hasCustomAvatar(),
 
             // Verification
             'email_verified_at' => $this->email_verified_at ? $this->email_verified_at->toISOString() : null,

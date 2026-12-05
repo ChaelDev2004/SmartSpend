@@ -6,6 +6,7 @@ use App\Models\Content;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\MemberEventMopService;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -143,16 +144,18 @@ class MemberSubmissionController extends Controller
 
         $event = Event::create(array_merge($payload, [
             'created_by' => Auth::id(),
-            'status' => Event::STATUS_APPROVED,
-            'posted_by' => Auth::id(),
-            'posted_at' => now(),
+            'status' => Event::STATUS_PENDING,
+            'posted_by' => null,
+            'posted_at' => null,
         ]));
+
+        NotificationService::notifyEventCreated($event, Auth::user());
 
         return redirect()
             ->route($this->postsPrefix() . '.index')
             ->with('success', $event->isMop()
-                ? 'MOP event published. Selected roles can pay using your payment details.'
-                : 'Event published. Other users can see it now.');
+                ? 'MOP event submitted for Super Admin approval. It will appear after it is posted.'
+                : 'Event submitted for Super Admin approval. It will appear after it is posted.');
     }
 
     public function editEvent(Event $event)

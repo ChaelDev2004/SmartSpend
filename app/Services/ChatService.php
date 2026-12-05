@@ -345,16 +345,9 @@ class ChatService
     public static function mapUserForApi($user): array
     {
         $role = self::canonicalRole((string) ($user->role ?? ''));
-        $profile = $user->profile_image ?? null;
-        $avatar = null;
-
-        if (isset($user->avatar_url) && $user->avatar_url) {
-            $avatar = $user->avatar_url;
-        } elseif ($profile) {
-            $avatar = str_starts_with((string) $profile, 'http')
-                ? $profile
-                : asset('storage/' . ltrim((string) $profile, '/'));
-        }
+        $avatar = $user instanceof User
+            ? $user->avatar_url
+            : User::defaultAvatarUrl();
 
         return [
             'id' => (int) $user->id,

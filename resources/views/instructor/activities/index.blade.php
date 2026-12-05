@@ -477,17 +477,30 @@
 <div class="ia">
     <div class="ia-head">
         <div>
-            <div class="ia-kicker">Classwork</div>
+            <div class="ia-kicker">Activities</div>
             <h1>Activities</h1>
-            <p>Create assignments, track submissions, and manage due dates.</p>
+            <p>Create graded assignments only — learning materials stay under Modules.</p>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
             <a href="{{ route('instructor.modules.index', request()->only('class_id')) }}" class="ia-btn ia-btn-ghost">
                 <i class="fas fa-folder-open"></i> Modules
             </a>
             <a href="{{ route('instructor.class.list') }}" class="ia-btn ia-btn-ghost">
-                <i class="fas fa-arrow-left"></i> Back to Classes
+                <i class="fas fa-arrow-left"></i> Classes
             </a>
+            @if($selectedClass)
+                <form method="POST" action="{{ route('instructor.activities.store') }}">
+                    @csrf
+                    <input type="hidden" name="class_id" value="{{ $selectedClass->id }}">
+                    <button type="submit" class="ia-btn ia-btn-primary">
+                        <i class="fas fa-plus-circle"></i> Create Activity
+                    </button>
+                </form>
+            @else
+                <button type="button" class="ia-btn ia-btn-primary" disabled title="Select a class first" style="opacity:.55;cursor:not-allowed;">
+                    <i class="fas fa-plus-circle"></i> Create Activity
+                </button>
+            @endif
         </div>
     </div>
 
@@ -545,45 +558,6 @@
                     @endif
                 </div>
             </div>
-
-            @if($selectedClass)
-                <div class="ia-card">
-                    <div class="ia-card-head">
-                        <div class="ia-ico"><i class="fas fa-plus"></i></div>
-                        <h2>New Activity</h2>
-                    </div>
-                    <div class="ia-card-body">
-                        <p style="font-size:.82rem;color:var(--muted);margin:0 0 12px;line-height:1.5;">
-                            Create a basic activity — add files and details on the next page.
-                        </p>
-                        <form method="POST" action="{{ route('instructor.activities.store') }}">
-                            @csrf
-                            <input type="hidden" name="class_id" value="{{ $selectedClass->id }}">
-                            <div class="ia-field">
-                                <label for="title">Activity Title</label>
-                                <input id="title" type="text" name="title" required placeholder="e.g. Week 3 Assignment">
-                            </div>
-                            <div class="ia-field">
-                                <label for="due_date">Due Date</label>
-                                <input id="due_date" type="date" name="due_date">
-                            </div>
-                            <button type="submit" class="ia-btn ia-btn-primary" style="width:100%;">
-                                <i class="fas fa-plus-circle"></i> Create Activity
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            @else
-                <div class="ia-card">
-                    <div class="ia-card-body">
-                        <div class="ia-empty">
-                            <div class="ia-ico" style="margin:0 auto 12px;"><i class="fas fa-mouse-pointer"></i></div>
-                            <h3>No Class Selected</h3>
-                            <p>Pick a class above to start creating and managing activities.</p>
-                        </div>
-                    </div>
-                </div>
-            @endif
         </div>
 
         <div>
@@ -699,7 +673,7 @@
                         <div class="ia-empty-main">
                             <div class="ring"><i class="fas fa-inbox"></i></div>
                             <h3>No activities yet</h3>
-                            <p>Use the form on the left to create your first activity.</p>
+                            <p>Use Create Activity at the top, then finish the details on the next page.</p>
                         </div>
                     @endif
                 @else

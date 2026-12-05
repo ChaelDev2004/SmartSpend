@@ -98,10 +98,6 @@ class ClassChatService
         $group->save();
     }
 
-    /**
-     * Soft-archive keeps the class group and memberships.
-     * Permanent purge is only for true class destruction.
-     */
     public static function deleteForClass(ClassRoom $class): void
     {
         $group = $class->chatGroup;

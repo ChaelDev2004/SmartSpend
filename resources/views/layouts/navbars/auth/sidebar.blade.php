@@ -342,6 +342,21 @@
   </a>
 </li>
 
+@if(in_array(auth()->user()?->role, ['admin', 'super_admin'], true))
+@php
+  $academicNavActive = request()->routeIs('superadmin.academic.*');
+@endphp
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ $academicNavActive ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('superadmin.academic.classes') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ $academicNavActive ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-calendar-days text-sm {{ $academicNavActive ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Academic Year</span>
+  </a>
+</li>
+@endif
+
 @if(auth()->user()?->role === 'super_admin')
 <li class="mt-0.5 w-full">
   <a
@@ -394,15 +409,6 @@
     <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Content Review</span>
   </a>
 </li>
-<li class="mt-0.5 w-full">
-  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('superadmin.modules.*') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
-    href="{{ route('superadmin.modules.index') }}">
-    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('superadmin.modules.*') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
-      <i class="fa-solid fa-book-open text-sm {{ request()->routeIs('superadmin.modules.*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
-    </div>
-    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Member Modules</span>
-  </a>
-</li>
 @endif
 
 @if(auth()->user()?->role === 'admin' && \Illuminate\Support\Facades\Route::has('superadmin.attendance-qr'))
@@ -413,6 +419,18 @@
       <i class="fa-solid fa-qrcode text-sm {{ request()->routeIs('superadmin.attendance-qr*') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
     </div>
     <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Attendance QR</span>
+  </a>
+</li>
+@endif
+
+@if(in_array(auth()->user()?->role, ['admin', 'super_admin'], true) && \Illuminate\Support\Facades\Route::has('attendance.logs'))
+<li class="mt-0.5 w-full">
+  <a class="py-2.7 text-size-sm ease-nav-brand my-0 mx-4 flex items-center whitespace-nowrap px-4 transition-colors {{ request()->routeIs('attendance.logs') ? 'shadow-soft-xl rounded-lg bg-white font-semibold text-slate-700 dark-mode:bg-gray-800 dark-mode:text-gray-300' : 'dark-mode:hover:bg-gray-800 dark-mode:text-gray-400' }}"
+    href="{{ route('attendance.logs') }}">
+    <div class="mr-2 flex h-8 w-8 items-center justify-center rounded-lg shadow-soft-2xl {{ request()->routeIs('attendance.logs') ? 'bg-gradient-fuchsia' : 'bg-white dark-mode:bg-gray-700' }}">
+      <i class="fa-solid fa-clipboard-list text-sm {{ request()->routeIs('attendance.logs') ? 'text-white' : 'text-dark dark-mode:text-gray-300' }}" aria-hidden="true"></i>
+    </div>
+    <span class="ml-1 duration-300 opacity-100 pointer-events-none ease-soft dark-mode:text-gray-300">Attendance Logs</span>
   </a>
 </li>
 @endif

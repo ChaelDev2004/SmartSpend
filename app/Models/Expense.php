@@ -38,6 +38,7 @@ class Expense extends Model
         'Health',
         'Education',
         'Shopping',
+        'Savings',
         'Others',
     ];
 

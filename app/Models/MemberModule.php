@@ -17,6 +17,7 @@ class MemberModule extends Model
         'viewable_by',
         'is_published',
         'created_by',
+        'class_module_id',
         'view_count',
     ];
 
@@ -37,6 +38,11 @@ class MemberModule extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function classModule(): BelongsTo
+    {
+        return $this->belongsTo(ClassModule::class, 'class_module_id');
     }
 
     /**

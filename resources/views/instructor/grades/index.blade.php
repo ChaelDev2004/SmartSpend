@@ -5,7 +5,9 @@
 
 @section('content')
 @php
-    $filters = request()->only(['class_id', 'status', 'search']);
+    $hasActiveFilters = request()->filled('class_id')
+        || request()->filled('status')
+        || request()->filled('search');
 @endphp
 
 <style>
@@ -142,9 +144,9 @@
     </div>
 
     <div class="ig-card">
-        <form method="GET" class="ig-filters">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search student or activity…">
-            <select name="class_id">
+        <form method="GET" action="{{ route('instructor.grades.index') }}" class="ig-filters" id="gradesFilterForm">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search student or activity…" id="gradesSearch">
+            <select name="class_id" id="gradesClassFilter">
                 <option value="">All classes</option>
                 @foreach($classes as $class)
                     <option value="{{ $class->id }}" @selected((string) request('class_id') === (string) $class->id)>
@@ -152,14 +154,14 @@
                     </option>
                 @endforeach
             </select>
-            <select name="status">
+            <select name="status" id="gradesStatusFilter">
                 <option value="">All statuses</option>
                 <option value="graded" @selected(request('status') === 'graded')>Graded</option>
                 <option value="submitted" @selected(request('status') === 'submitted')>Submitted</option>
                 <option value="reviewing" @selected(request('status') === 'reviewing')>Reviewing</option>
             </select>
             <button type="submit" class="ig-btn"><i class="fas fa-filter"></i> Filter</button>
-            @if(request()->hasAny(['search', 'class_id', 'status']))
+            @if($hasActiveFilters)
                 <a href="{{ route('instructor.grades.index') }}" class="ig-btn is-ghost">Clear</a>
             @endif
         </form>
@@ -251,4 +253,54 @@
         @endif
     </div>
 </div>
+
+<script>
+(function () {
+    const form = document.getElementById('gradesFilterForm');
+    if (!form) return;
+
+    const classFilter = document.getElementById('gradesClassFilter');
+    const statusFilter = document.getElementById('gradesStatusFilter');
+    const searchInput = document.getElementById('gradesSearch');
+    let searchTimer = null;
+
+    function submitFilters() {
+        const params = new URLSearchParams();
+        const search = (searchInput?.value || '').trim();
+        const classId = classFilter?.value || '';
+        const status = statusFilter?.value || '';
+
+        if (search) params.set('search', search);
+        if (classId) params.set('class_id', classId);
+        if (status) params.set('status', status);
+
+        const query = params.toString();
+        window.location.href = form.action + (query ? ('?' + query) : '');
+    }
+
+    if (classFilter) {
+        classFilter.addEventListener('change', submitFilters);
+    }
+    if (statusFilter) {
+        statusFilter.addEventListener('change', submitFilters);
+    }
+    if (searchInput) {
+        searchInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitFilters();
+            }
+        });
+        searchInput.addEventListener('input', function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(submitFilters, 450);
+        });
+    }
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitFilters();
+    });
+})();
+</script>
 @endsection

@@ -31,8 +31,10 @@ class ActivityController extends Controller
     $selectedClass   = null;
     $activities      = collect();
 
-    // Get the selected class_id from the request
-    $selectedClassId = $request->input('class_id');
+    // Prefer query class_id; also accept /instructor/class/{class}/activities
+    $selectedClassId = $request->input('class_id')
+        ?? optional($request->route('class'))->id
+        ?? $request->route('class');
 
     // Support mistaken URLs like /instructor/activities?4
     if (!$selectedClassId) {
@@ -85,29 +87,23 @@ class ActivityController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'title'    => 'required|string|max:255',
             'class_id' => 'required|exists:class_rooms,id',
-            'due_date' => 'nullable|date',
         ]);
 
         $class = ClassRoom::where('id', $request->class_id)
             ->where('instructor_id', auth()->id())
             ->firstOrFail();
 
+        // Instant draft — title, due date, and details are set on the show page.
         $activity = Activity::create([
-            'title'    => $request->title,
-            'due_date' => $request->due_date,
+            'title' => 'Untitled Activity',
+            'due_date' => null,
             'class_id' => $class->id,
         ]);
 
-        $activity->load('classRoom');
-
-        // Notify all enrolled CBMA students in the class
-        $this->sendNewActivityNotification($activity);
-
         return redirect()
             ->route('instructor.activities.show', $activity->id)
-            ->with('success', 'Activity created successfully.');
+            ->with('success', 'Activity created. Add a title, due date, and details below.');
     }
 
     /**
@@ -172,9 +168,11 @@ class ActivityController extends Controller
             'title' => 'required|string|max:255',
             'due_date' => 'nullable|date',
             'points' => 'nullable|integer|min:0|max:1000',
-            'description' => 'required|string',
-            'attachment_file' => 'nullable|file|max:20480', // 20MB
-            'instruction_images.*' => 'nullable|image|max:5120', // 5MB
+            'description' => 'nullable|string',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'nullable|file|max:20480',
+            'attachment_file' => 'nullable|file|max:20480',
+            'instruction_images.*' => 'nullable|image|max:5120',
             'attachments_to_remove' => 'nullable|array',
         ]);
 
@@ -186,61 +184,59 @@ class ActivityController extends Controller
             'description' => $request->description,
         ]);
 
-        // Handle file upload
+        $attachments = $activity->attachments ?? [];
+
+        $uploads = [];
+        if ($request->hasFile('attachments')) {
+            foreach ($request->file('attachments') as $file) {
+                if ($file) {
+                    $uploads[] = $file;
+                }
+            }
+        }
         if ($request->hasFile('attachment_file')) {
-            $file = $request->file('attachment_file');
-            $originalFilename = $file->getClientOriginalName();
-            $fileType = $file->getClientMimeType();
-            $fileSize = round($file->getSize() / 1024, 2); // KB
-
-            $filename = 'activity_' . time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-            $filePath = $file->storeAs('activity_attachments/files', $filename, 'public');
-
-            // Add to attachments array
-            $attachments = $activity->attachments ?? [];
-            $attachments[] = [
-                'id' => Str::uuid(),
-                'original_name' => $originalFilename,
-                'path' => $filePath,
-                'type' => $fileType,
-                'size' => $fileSize,
-                'uploaded_at' => now()->toISOString(),
-                'category' => 'file'
-            ];
-
-            $activity->attachments = $attachments;
+            $uploads[] = $request->file('attachment_file');
+        }
+        if ($request->hasFile('instruction_images')) {
+            foreach ($request->file('instruction_images') as $image) {
+                if ($image) {
+                    $uploads[] = $image;
+                }
+            }
         }
 
-        // Handle image uploads
-        if ($request->hasFile('instruction_images')) {
-            $attachments = $activity->attachments ?? [];
+        foreach ($uploads as $file) {
+            $isImage = str_starts_with((string) $file->getMimeType(), 'image/');
+            $folder = $isImage ? 'activity_attachments/images' : 'activity_attachments/files';
+            $prefix = $isImage ? 'image_' : 'activity_';
+            $filename = $prefix.time().'_'.Str::random(10).'.'.$file->getClientOriginalExtension();
+            $filePath = $file->storeAs($folder, $filename, 'public');
 
-            foreach ($request->file('instruction_images') as $image) {
-                $imageName = 'image_' . time() . '_' . Str::random(10) . '.' . $image->getClientOriginalExtension();
-                $imagePath = $image->storeAs('activity_attachments/images', $imageName, 'public');
-
-                $attachments[] = [
-                    'id' => Str::uuid(),
-                    'original_name' => $image->getClientOriginalName(),
-                    'path' => $imagePath,
-                    'type' => $image->getClientMimeType(),
-                    'size' => round($image->getSize() / 1024, 2),
-                    'uploaded_at' => now()->toISOString(),
-                    'category' => 'image'
-                ];
-            }
-
-            $activity->attachments = $attachments;
+            $attachments[] = [
+                'id' => (string) Str::uuid(),
+                'original_name' => $file->getClientOriginalName(),
+                'path' => $filePath,
+                'type' => $file->getClientMimeType(),
+                'size' => round($file->getSize() / 1024, 2),
+                'uploaded_at' => now()->toISOString(),
+                'category' => $isImage ? 'image' : 'file',
+            ];
         }
 
         // Remove specified attachments
-        if ($request->has('attachments_to_remove')) {
-            $attachments = $activity->attachments ?? [];
-            $attachments = array_filter($attachments, function($attachment) use ($request) {
-                return !in_array($attachment['id'], $request->attachments_to_remove);
-            });
-            $activity->attachments = array_values($attachments);
+        if ($request->filled('attachments_to_remove')) {
+            $removeIds = array_values(array_filter($request->input('attachments_to_remove', [])));
+            $attachments = array_values(array_filter($attachments, function ($attachment) use ($removeIds) {
+                $keep = ! in_array((string) ($attachment['id'] ?? ''), $removeIds, true);
+                if (! $keep && ! empty($attachment['path'])) {
+                    Storage::disk('public')->delete($attachment['path']);
+                }
+
+                return $keep;
+            }));
         }
+
+        $activity->attachments = $attachments;
 
         $activity->save();
 
@@ -657,7 +653,7 @@ class ActivityController extends Controller
                     'activity_title' => $activity->title,
                     'class_id' => $activity->classRoom->id,
                     'class_name' => $activity->classRoom->name,
-                    'due_date' => $activity->due_date?->format('Y-m-d H:i:s'),
+                    'due_date' => $activity->dueDateString(),
                     'instructor_name' => $instructor->name,
                 ],
                 'clipboard-list',
@@ -709,7 +705,7 @@ class ActivityController extends Controller
                     'activity_title' => $activity->title,
                     'class_id' => $activity->classRoom->id,
                     'class_name' => $activity->classRoom->name,
-                    'due_date' => $activity->due_date?->format('Y-m-d H:i:s'),
+                    'due_date' => $activity->dueDateString(),
                     'instructor_name' => $instructor->name,
                 ],
                 'pencil-alt',

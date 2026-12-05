@@ -1,10 +1,11 @@
 @extends('layouts.instructor')
 
 @section('title', $class->name)
-@section('subtitle', 'Modules, activities, roster, and subject settings.')
+@section('subtitle', !empty($readOnly) ? 'Archived class — view only.' : 'Modules, activities, roster, and subject settings.')
 
 @section('content')
 @php
+    $readOnly = !empty($readOnly) || $class->isArchived();
     $imageUrl = $class->imageUrl();
     $hasQr = $class->qr_code_path && file_exists(public_path($class->qr_code_path));
     $qrUrl = $hasQr
@@ -13,7 +14,10 @@
     $studentCount = $class->students_count ?? $class->students->count();
     $modulesCount = $class->modules_count ?? 0;
     $activitiesCount = $class->activities_count ?? 0;
-    $openEditModal = $errors->any();
+    $openEditModal = ! $readOnly && $errors->any();
+    $termLabel = $class->academicSemester
+        ? $class->academicSemester->label()
+        : null;
 @endphp
 
 <style>
@@ -347,10 +351,19 @@ a.cs-item:hover {
             <h1>{{ $class->name }}</h1>
 
             <div class="cs-meta">
-                <span class="cs-chip is-ok"><i class="fas fa-circle" style="font-size:.45rem;"></i> Active</span>
+                @if($readOnly)
+                    <span class="cs-chip" style="background:#f1f5f9;color:#475569;">
+                        <i class="fas fa-box-archive"></i> Archived · view only
+                    </span>
+                @else
+                    <span class="cs-chip is-ok"><i class="fas fa-circle" style="font-size:.45rem;"></i> Active</span>
+                @endif
                 <span class="cs-chip"><i class="fas fa-users"></i> <strong>{{ $studentCount }}</strong> students</span>
                 @if($class->course_code)
                     <span class="cs-chip"><i class="fas fa-hashtag"></i> <strong>{{ $class->course_code }}</strong></span>
+                @endif
+                @if($termLabel)
+                    <span class="cs-chip"><i class="fas fa-calendar-alt"></i> {{ $termLabel }}</span>
                 @endif
                 @if($class->subject)
                     <span class="cs-chip"><i class="fas fa-book"></i> {{ $class->subject }}</span>
@@ -361,12 +374,20 @@ a.cs-item:hover {
                 @if($class->room)
                     <span class="cs-chip"><i class="fas fa-door-open"></i> {{ $class->room }}</span>
                 @endif
-                <span class="cs-chip">Join <strong>{{ $class->join_code }}</strong></span>
+                @if(! $readOnly)
+                    <span class="cs-chip">Join <strong>{{ $class->join_code }}</strong></span>
+                @endif
                 @if($class->semester_ends_at)
                     <span class="cs-chip">
                         <i class="fas fa-flag-checkered"></i>
                         Ends {{ $class->semester_ends_at->format('M j, Y') }}
-                        @if($class->semesterEndsSoon()) · soon @endif
+                        @if(! $readOnly && $class->semesterEndsSoon()) · soon @endif
+                    </span>
+                @endif
+                @if($readOnly && $class->archived_at)
+                    <span class="cs-chip">
+                        <i class="fas fa-history"></i>
+                        Archived {{ $class->archived_at->format('M j, Y') }}
                     </span>
                 @endif
             </div>
@@ -376,30 +397,47 @@ a.cs-item:hover {
             @endif
 
             <div class="cs-actions">
-                <a href="{{ route('instructor.class.list') }}" class="cs-btn cs-btn-ghost">
-                    <i class="fas fa-arrow-left"></i> Classes
+                <a href="{{ $readOnly ? route('instructor.class.archive') : route('instructor.class.list') }}" class="cs-btn cs-btn-ghost">
+                    <i class="fas fa-arrow-left"></i> {{ $readOnly ? 'Past classes' : 'Classes' }}
                 </a>
                 <a href="{{ route('instructor.class.export', $class->id) }}" class="cs-btn cs-btn-ghost" title="Download roster and activity scores">
                     <i class="fas fa-download"></i> Export data
                 </a>
-                <button type="button" class="cs-btn cs-btn-primary" onclick="openCsModal('editSubjectModal')">
-                    <i class="fas fa-pen"></i> Edit subject
-                </button>
-                <button type="button" class="cs-btn cs-btn-ghost" onclick="openCsModal('joinAccessModal')">
-                    <i class="fas fa-qrcode"></i> Join / QR
-                </button>
-                <form method="POST"
-                      action="{{ route('instructor.class.destroy', $class) }}"
-                      onsubmit="return confirm('Move this class to archive? Students and chat history will be kept, and you can restore it later.')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="cs-btn cs-btn-danger">
-                        <i class="fas fa-box-archive"></i> Archive
+                @if($readOnly)
+                    <form method="POST" action="{{ route('instructor.class.restore', $class->id) }}">
+                        @csrf
+                        <button type="submit" class="cs-btn cs-btn-primary"
+                                onclick="return confirm('Restore this class to your active list?')">
+                            <i class="fas fa-rotate-left"></i> Restore class
+                        </button>
+                    </form>
+                @else
+                    <button type="button" class="cs-btn cs-btn-primary" onclick="openCsModal('editSubjectModal')">
+                        <i class="fas fa-pen"></i> Edit subject
                     </button>
-                </form>
+                    <button type="button" class="cs-btn cs-btn-ghost" onclick="openCsModal('joinAccessModal')">
+                        <i class="fas fa-qrcode"></i> Join / QR
+                    </button>
+                    <form method="POST"
+                          action="{{ route('instructor.class.destroy', $class) }}"
+                          onsubmit="return confirm('Move this class to archive? Students and chat history will be kept, and you can restore it later.')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="cs-btn cs-btn-danger">
+                            <i class="fas fa-box-archive"></i> Archive
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
     </section>
+
+    @if($readOnly)
+        <div class="cs-alert" style="background:#f8fafc;color:#475569;border:1px solid #e2e8f0;">
+            <i class="fas fa-lock" style="margin-right:6px;"></i>
+            This is an archived class. You can review history here, but editing, student removal, and QR changes are disabled.
+        </div>
+    @endif
 
     @if(session('success'))
         <div class="cs-alert cs-alert-ok">{{ session('success') }}</div>
@@ -440,9 +478,11 @@ a.cs-item:hover {
                 <h2>Modules</h2>
                 <div class="cs-actions" style="gap:6px;">
                     <span class="cs-chip"><strong>{{ $modulesCount }}</strong></span>
-                    <a href="{{ route('instructor.modules.index', ['class_id' => $class->id]) }}" class="cs-btn cs-btn-primary" style="padding:8px 12px;">
-                        <i class="fas fa-plus"></i> Add
-                    </a>
+                    @unless($readOnly)
+                        <a href="{{ route('instructor.modules.index', ['class_id' => $class->id]) }}" class="cs-btn cs-btn-primary" style="padding:8px 12px;">
+                            <i class="fas fa-plus"></i> Add module
+                        </a>
+                    @endunless
                 </div>
             </div>
             <div class="cs-panel-body">
@@ -452,36 +492,58 @@ a.cs-item:hover {
                             @php
                                 $attachmentCount = is_array($module->attachments) ? count($module->attachments) : 0;
                             @endphp
-                            <a class="cs-item" href="{{ route('instructor.modules.show', $module) }}">
-                                <div>
-                                    <h3>{{ $module->title }}</h3>
-                                    @if($module->description)
-                                        <p>{{ $module->description }}</p>
-                                    @endif
-                                    <div class="cs-item-meta">
-                                        <span class="cs-pill muted"><i class="far fa-calendar"></i> {{ $module->created_at?->format('M j, Y') }}</span>
-                                        <span class="cs-pill"><i class="fas fa-eye"></i> {{ $module->view_count ?? 0 }} views</span>
-                                        @if($attachmentCount)
-                                            <span class="cs-pill muted"><i class="fas fa-paperclip"></i> {{ $attachmentCount }}</span>
+                            @if($readOnly)
+                                <div class="cs-item" style="cursor:default;">
+                                    <div>
+                                        <h3>{{ $module->title }}</h3>
+                                        @if($module->description)
+                                            <p>{{ $module->description }}</p>
                                         @endif
+                                        <div class="cs-item-meta">
+                                            <span class="cs-pill muted"><i class="far fa-calendar"></i> {{ $module->created_at?->format('M j, Y') }}</span>
+                                            <span class="cs-pill"><i class="fas fa-eye"></i> {{ $module->view_count ?? 0 }} views</span>
+                                            @if($attachmentCount)
+                                                <span class="cs-pill muted"><i class="fas fa-paperclip"></i> {{ $attachmentCount }}</span>
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="cs-item-side">
-                                    <span class="cs-btn cs-btn-ghost"><i class="fas fa-arrow-right"></i></span>
-                                </div>
-                            </a>
+                            @else
+                                <a class="cs-item" href="{{ route('instructor.modules.show', $module) }}">
+                                    <div>
+                                        <h3>{{ $module->title }}</h3>
+                                        @if($module->description)
+                                            <p>{{ $module->description }}</p>
+                                        @endif
+                                        <div class="cs-item-meta">
+                                            <span class="cs-pill muted"><i class="far fa-calendar"></i> {{ $module->created_at?->format('M j, Y') }}</span>
+                                            <span class="cs-pill"><i class="fas fa-eye"></i> {{ $module->view_count ?? 0 }} views</span>
+                                            @if($attachmentCount)
+                                                <span class="cs-pill muted"><i class="fas fa-paperclip"></i> {{ $attachmentCount }}</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <div class="cs-item-side">
+                                        <span class="cs-btn cs-btn-ghost"><i class="fas fa-arrow-right"></i></span>
+                                    </div>
+                                </a>
+                            @endif
                         @endforeach
                     </div>
                 @else
                     <div class="cs-empty" style="padding:28px 12px;">
                         <i class="fas fa-folder-open"></i>
-                        <div style="font-family:'Fraunces',serif; font-size:1.05rem; color:var(--ink); margin-bottom:6px;">No modules yet</div>
-                        Add learning materials for this subject.
-                        <div style="margin-top:12px;">
-                            <a href="{{ route('instructor.modules.index', ['class_id' => $class->id]) }}" class="cs-btn cs-btn-primary">
-                                <i class="fas fa-plus"></i> Create module
-                            </a>
+                        <div style="font-family:'Fraunces',serif; font-size:1.05rem; color:var(--ink); margin-bottom:6px;">
+                            {{ $readOnly ? 'No modules in this class' : 'No modules yet' }}
                         </div>
+                        @unless($readOnly)
+                            Add learning materials for this subject.
+                            <div style="margin-top:12px;">
+                                <a href="{{ route('instructor.modules.index', ['class_id' => $class->id]) }}" class="cs-btn cs-btn-primary">
+                                    <i class="fas fa-plus"></i> Create module
+                                </a>
+                            </div>
+                        @endunless
                     </div>
                 @endif
             </div>
@@ -492,9 +554,11 @@ a.cs-item:hover {
                 <h2>Activities</h2>
                 <div class="cs-actions" style="gap:6px;">
                     <span class="cs-chip"><strong>{{ $activitiesCount }}</strong></span>
-                    <a href="{{ route('instructor.class.activities.index', $class) }}" class="cs-btn cs-btn-primary" style="padding:8px 12px;">
-                        <i class="fas fa-plus"></i> Add
-                    </a>
+                    @unless($readOnly)
+                        <a href="{{ route('instructor.activities.index', ['class_id' => $class->id]) }}" class="cs-btn cs-btn-primary" style="padding:8px 12px;">
+                            <i class="fas fa-plus"></i> Add activity
+                        </a>
+                    @endunless
                 </div>
             </div>
             <div class="cs-panel-body">
@@ -506,41 +570,68 @@ a.cs-item:hover {
                                 $isOverdue = $due && $due->isPast();
                                 $isSoon = $due && !$isOverdue && $due->lte(now()->addDays(3));
                             @endphp
-                            <a class="cs-item" href="{{ route('instructor.activities.show', $activity) }}">
-                                <div>
-                                    <h3>{{ $activity->title }}</h3>
-                                    @if($activity->description)
-                                        <p>{{ $activity->description }}</p>
-                                    @endif
-                                    <div class="cs-item-meta">
-                                        @if($due)
-                                            <span class="cs-pill {{ $isOverdue ? 'danger' : ($isSoon ? 'warn' : 'muted') }}">
-                                                <i class="far fa-clock"></i>
-                                                Due {{ $due->format('M j, Y g:i A') }}
-                                            </span>
-                                        @else
-                                            <span class="cs-pill muted"><i class="far fa-clock"></i> No due date</span>
+                            @if($readOnly)
+                                <div class="cs-item" style="cursor:default;">
+                                    <div>
+                                        <h3>{{ $activity->title }}</h3>
+                                        @if($activity->description)
+                                            <p>{{ $activity->description }}</p>
                                         @endif
-                                        <span class="cs-pill muted"><i class="fas fa-star"></i> {{ $activity->maxPoints() }} pts</span>
-                                        <span class="cs-pill"><i class="fas fa-inbox"></i> {{ $activity->submissions_count ?? 0 }} submissions</span>
+                                        <div class="cs-item-meta">
+                                            @if($due)
+                                                <span class="cs-pill muted">
+                                                    <i class="far fa-clock"></i>
+                                                    Due {{ $due->format('M j, Y g:i A') }}
+                                                </span>
+                                            @else
+                                                <span class="cs-pill muted"><i class="far fa-clock"></i> No due date</span>
+                                            @endif
+                                            <span class="cs-pill muted"><i class="fas fa-star"></i> {{ $activity->maxPoints() }} pts</span>
+                                            <span class="cs-pill"><i class="fas fa-inbox"></i> {{ $activity->submissions_count ?? 0 }} submissions</span>
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="cs-item-side">
-                                    <span class="cs-btn cs-btn-ghost"><i class="fas fa-arrow-right"></i></span>
-                                </div>
-                            </a>
+                            @else
+                                <a class="cs-item" href="{{ route('instructor.activities.show', $activity) }}">
+                                    <div>
+                                        <h3>{{ $activity->title }}</h3>
+                                        @if($activity->description)
+                                            <p>{{ $activity->description }}</p>
+                                        @endif
+                                        <div class="cs-item-meta">
+                                            @if($due)
+                                                <span class="cs-pill {{ $isOverdue ? 'danger' : ($isSoon ? 'warn' : 'muted') }}">
+                                                    <i class="far fa-clock"></i>
+                                                    Due {{ $due->format('M j, Y g:i A') }}
+                                                </span>
+                                            @else
+                                                <span class="cs-pill muted"><i class="far fa-clock"></i> No due date</span>
+                                            @endif
+                                            <span class="cs-pill muted"><i class="fas fa-star"></i> {{ $activity->maxPoints() }} pts</span>
+                                            <span class="cs-pill"><i class="fas fa-inbox"></i> {{ $activity->submissions_count ?? 0 }} submissions</span>
+                                        </div>
+                                    </div>
+                                    <div class="cs-item-side">
+                                        <span class="cs-btn cs-btn-ghost"><i class="fas fa-arrow-right"></i></span>
+                                    </div>
+                                </a>
+                            @endif
                         @endforeach
                     </div>
                 @else
                     <div class="cs-empty" style="padding:28px 12px;">
                         <i class="fas fa-clipboard-list"></i>
-                        <div style="font-family:'Fraunces',serif; font-size:1.05rem; color:var(--ink); margin-bottom:6px;">No activities yet</div>
-                        Create assignments for students in this subject.
-                        <div style="margin-top:12px;">
-                            <a href="{{ route('instructor.class.activities.index', $class) }}" class="cs-btn cs-btn-primary">
-                                <i class="fas fa-plus"></i> Create activity
-                            </a>
+                        <div style="font-family:'Fraunces',serif; font-size:1.05rem; color:var(--ink); margin-bottom:6px;">
+                            {{ $readOnly ? 'No activities in this class' : 'No activities yet' }}
                         </div>
+                        @unless($readOnly)
+                            Create assignments for students in this subject.
+                            <div style="margin-top:12px;">
+                                <a href="{{ route('instructor.activities.index', ['class_id' => $class->id]) }}" class="cs-btn cs-btn-primary">
+                                    <i class="fas fa-plus"></i> Create activity
+                                </a>
+                            </div>
+                        @endunless
                     </div>
                 @endif
             </div>
@@ -563,7 +654,9 @@ a.cs-item:hover {
                                 <th>Student</th>
                                 <th>Email</th>
                                 <th>Joined</th>
-                                <th style="text-align:center;">Action</th>
+                                @unless($readOnly)
+                                    <th style="text-align:center;">Action</th>
+                                @endunless
                             </tr>
                         </thead>
                         <tbody>
@@ -597,6 +690,7 @@ a.cs-item:hover {
                                     <td style="color:var(--muted);">
                                         {{ $student->pivot->created_at ? $student->pivot->created_at->format('M d, Y') : 'N/A' }}
                                     </td>
+                                    @unless($readOnly)
                                     <td style="text-align:center;">
                                         <form method="POST"
                                               action="{{ route('instructor.class.student.remove', [$class->id, $student->id]) }}"
@@ -608,6 +702,7 @@ a.cs-item:hover {
                                             </button>
                                         </form>
                                     </td>
+                                    @endunless
                                 </tr>
                             @endforeach
                         </tbody>
@@ -616,19 +711,24 @@ a.cs-item:hover {
             @else
                 <div class="cs-empty">
                     <i class="fas fa-user-graduate"></i>
-                    <div style="font-family:'Fraunces',serif; font-size:1.2rem; color:var(--ink); margin-bottom:6px;">No students yet</div>
-                    Share the QR code or join code so students can enroll.
-                    <div style="margin-top:12px;">
-                        <button type="button" class="cs-btn cs-btn-primary" onclick="openCsModal('joinAccessModal')">
-                            <i class="fas fa-qrcode"></i> Show join / QR
-                        </button>
+                    <div style="font-family:'Fraunces',serif; font-size:1.2rem; color:var(--ink); margin-bottom:6px;">
+                        {{ $readOnly ? 'No students were enrolled' : 'No students yet' }}
                     </div>
+                    @unless($readOnly)
+                        Share the QR code or join code so students can enroll.
+                        <div style="margin-top:12px;">
+                            <button type="button" class="cs-btn cs-btn-primary" onclick="openCsModal('joinAccessModal')">
+                                <i class="fas fa-qrcode"></i> Show join / QR
+                            </button>
+                        </div>
+                    @endunless
                 </div>
             @endif
         </div>
     </section>
 </div>
 
+@unless($readOnly)
 {{-- Edit subject modal --}}
 <div id="editSubjectModal" class="cs-modal {{ $openEditModal ? 'is-open' : '' }}" aria-hidden="{{ $openEditModal ? 'false' : 'true' }}">
     <div class="cs-modal-card" role="dialog" aria-modal="true" aria-labelledby="editSubjectTitle">
@@ -754,6 +854,7 @@ a.cs-item:hover {
         </div>
     </div>
 </div>
+@endunless
 
 <script>
 function openCsModal(id) {

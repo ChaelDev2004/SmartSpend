@@ -35,7 +35,7 @@
     }
     button, .sec-btn {
         border: 0; border-radius: 10px; padding: .65rem .9rem; font: inherit; font-weight: 800;
-        background: var(--sec-accent); color: #fff; text-decoration: none; display: inline-flex;
+        background: var(--sec-accent); color: var(--sec-on-accent); text-decoration: none; display: inline-flex;
         align-items: center; gap: .4rem; cursor: pointer;
     }
     .sec-btn.secondary, button.secondary {

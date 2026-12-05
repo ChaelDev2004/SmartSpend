@@ -98,10 +98,16 @@ class ClassController extends Controller
                     ->where('user_id', $student->id)
                     ->first();
 
+                $due = $activity->dueDatePayload();
+
                 return [
                     'id' => $activity->id,
                     'title' => $activity->title,
-                    'due_date' => $activity->due_date->format('Y-m-d H:i:s'),
+                    'due_date' => $due['due_date'],
+                    'due_at' => $due['due_at'],
+                    'due_date_display' => $due['due_date_display'],
+                    'timezone' => $due['timezone'],
+                    'is_past_due' => $due['is_past_due'],
                     'status' => $submission ? $submission->status : 'pending',
                 ];
             });

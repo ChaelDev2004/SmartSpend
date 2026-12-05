@@ -59,7 +59,7 @@ class SuperAdminController extends Controller
     public function storeUser(Request $request)
     {
         $rules = [
-            'name'  => 'required|string|max:255',
+            'name'  => \App\Support\PersonName::rules(),
             'email' => 'required|email|unique:users',
             'role'  => ['required', Rule::in(User::ROLES)],
             'password' => ['nullable', 'confirmed', 'min:8'],
@@ -238,7 +238,7 @@ class SuperAdminController extends Controller
     public function updateUser(Request $request, User $user)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => \App\Support\PersonName::rules(),
             'email' => ['required', 'email', Rule::unique('users')->ignore($user->id)],
             'role' => ['required', Rule::in(User::ROLES)],
             'profile_image' => ['nullable', 'image', 'max:2048'],
@@ -1190,7 +1190,7 @@ class SuperAdminController extends Controller
     public function updateUserProfile(Request $request, User $user)
     {
         $rules = [
-            'name' => ['required', 'string', 'max:255'],
+            'name' => \App\Support\PersonName::rules(),
             'email' => ['required', 'email', Rule::unique('users')->ignore($user->id)],
             'role' => ['required', Rule::in(User::ROLES)],
             'is_active' => ['required', 'boolean'],

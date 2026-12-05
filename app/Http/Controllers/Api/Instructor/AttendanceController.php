@@ -66,16 +66,16 @@ class AttendanceController extends Controller
         $transformed = collect($attendances->items())->map(function($attendance) {
             return [
                 'id' => $attendance->id,
-                'date' => $attendance->date->format('Y-m-d'),
-                'date_formatted' => $attendance->date->format('F d, Y'),
-                'day_name' => $attendance->date->format('l'),
-                'time' => $attendance->time ? Carbon::parse($attendance->time)->format('H:i:s') : null,
-                'time_formatted' => $attendance->time ? Carbon::parse($attendance->time)->format('g:i A') : null,
+                'date' => $attendance->dateString(),
+                'date_formatted' => $attendance->dateFormatted(),
+                'day_name' => $attendance->dateFormatted('l'),
+                'time' => $attendance->timeString(),
+                'time_formatted' => $attendance->timeFormatted(),
                 'scanned_by' => $attendance->scanned_by,
                 'scanner_name' => $attendance->scannedBy->name ?? null,
                 'token_used' => $attendance->token_used,
-                'created_at' => $attendance->created_at->toISOString(),
-                'created_at_formatted' => $attendance->created_at->format('Y-m-d H:i:s'),
+                'created_at' => $attendance->scannedAtString(),
+                'created_at_formatted' => $attendance->scannedAtFormatted(),
             ];
         });
 
@@ -129,12 +129,12 @@ class AttendanceController extends Controller
             'data' => [
                 'present' => (bool) $record,
                 'status' => $record ? 'present' : 'absent',
-                'time' => $record ? Carbon::parse($record->time)->format('H:i:s') : null,
-                'time_formatted' => $record ? Carbon::parse($record->time)->format('g:i A') : null,
+                'time' => $record?->timeString(),
+                'time_formatted' => $record?->timeFormatted(),
                 'date' => today()->toDateString(),
                 'date_formatted' => today()->format('F d, Y'),
                 'day' => today()->format('l'),
-                'is_late' => $record ? Carbon::parse($record->time)->gt($cutoffTime) : null,
+                'is_late' => $record?->scannedAt()?->gt($cutoffTime),
                 'check_in_deadline' => $cutoffTime->format('g:i A'),
             ]
         ]);
@@ -201,7 +201,7 @@ class AttendanceController extends Controller
                 return [
                     'date' => $date,
                     'present' => true,
-                    'time' => $items->first()->time ? Carbon::parse($items->first()->time)->format('H:i:s') : null,
+                    'time' => $items->first()->timeString(),
                 ];
             });
 
@@ -217,7 +217,7 @@ class AttendanceController extends Controller
                 ],
                 'monthly_breakdown' => $monthlyStats,
                 'recent_trends' => $trends,
-                'last_updated' => now()->toISOString(),
+                'last_updated' => now()->format('Y-m-d H:i:s'),
             ]
         ]);
     }
@@ -290,10 +290,11 @@ class AttendanceController extends Controller
                 'is_working_day' => true,
                 'status' => $isPresent ? 'present' : 'absent',
                 'present' => $isPresent,
-                'time' => $attendance && $attendance->time ? Carbon::parse($attendance->time)->format('H:i:s') : null,
-                'time_formatted' => $attendance && $attendance->time ? Carbon::parse($attendance->time)->format('g:i A') : null,
-                'scanned_by' => $attendance->scanned_by ?? null,
-                'scanner_name' => $attendance->scannedBy->name ?? null,
+                'time' => $attendance?->timeString(),
+                'time_formatted' => $attendance?->timeFormatted(),
+                'scanned_by' => $attendance?->scanned_by,
+                'scanner_name' => $attendance?->scannedBy?->name,
+                'created_at' => $attendance?->scannedAtString(),
             ];
         }
 
@@ -386,9 +387,9 @@ class AttendanceController extends Controller
             ->get()
             ->map(function($attendance) {
                 return [
-                    'date' => $attendance->date->format('Y-m-d'),
-                    'day' => $attendance->date->format('l'),
-                    'time' => $attendance->time ? Carbon::parse($attendance->time)->format('H:i:s') : null,
+                    'date' => $attendance->dateString(),
+                    'day' => $attendance->dateFormatted('l'),
+                    'time' => $attendance->timeString(),
                     'status' => 'present',
                 ];
             });
@@ -402,7 +403,7 @@ class AttendanceController extends Controller
             'absent_days' => $workingDays - $presentDays,
             'attendance_rate' => $workingDays > 0 ? round(($presentDays / $workingDays) * 100, 2) : 0,
             'daily_breakdown' => $dailyBreakdown,
-            'last_updated' => now()->toISOString(),
+            'last_updated' => now()->format('Y-m-d H:i:s'),
         ];
     }
 
@@ -482,8 +483,8 @@ class AttendanceController extends Controller
                 'is_future' => $current->isFuture(),
                 'status' => $attendance ? 'present' : ($current->isWeekend() ? 'weekend' : 'absent'),
                 'present' => (bool) $attendance,
-                'time' => $attendance && $attendance->time ? Carbon::parse($attendance->time)->format('H:i:s') : null,
-                'time_formatted' => $attendance && $attendance->time ? Carbon::parse($attendance->time)->format('g:i A') : null,
+                'time' => $attendance?->timeString(),
+                'time_formatted' => $attendance?->timeFormatted(),
             ];
 
             $current->addDay();

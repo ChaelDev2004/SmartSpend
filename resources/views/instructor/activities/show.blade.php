@@ -309,19 +309,99 @@
 .ia-attach .meta { font-size: .75rem; color: var(--muted); margin-top: 2px; }
 .ia-attach-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-.ia-upload {
-    border: 1.5px dashed var(--line);
-    border-radius: 14px;
-    padding: 16px;
-    background: var(--bg, var(--surface-2, #f8fafc));
+.ia-drop {
+    position: relative;
+    border: 1.5px dashed rgba(14,124,107,.35);
+    border-radius: 16px;
+    background: rgba(14,124,107,.04);
+    padding: 28px 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .15s;
 }
-.ia-file {
-    width: 100%;
+.ia-drop:hover,
+.ia-drop.is-dragover {
+    border-color: var(--accent);
+    background: rgba(14,124,107,.1);
+    transform: translateY(-1px);
+}
+.ia-drop input[type=file] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+}
+.ia-drop-ico {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(14,124,107,.12);
+    color: var(--accent);
+    font-size: 1.25rem;
+    margin-bottom: 12px;
+}
+.ia-drop strong { display: block; font-size: .95rem; margin-bottom: 4px; color: var(--ink); }
+.ia-drop p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.ia-pending { display: none; flex-direction: column; gap: 8px; margin-top: 12px; }
+.ia-pending.is-visible { display: flex; }
+.ia-pending-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: .84rem;
+}
+.ia-pending-item .meta { color: var(--muted); font-size: .75rem; }
+.ia-pending-item button {
+    border: none;
+    background: transparent;
+    color: var(--danger);
+    font-weight: 800;
+    cursor: pointer;
     font: inherit;
-    font-size: .85rem;
-    color: var(--ink);
-    margin-top: 4px;
+    font-size: .78rem;
 }
+.ia-attach-ico {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(14,124,107,.12);
+    color: var(--accent);
+    flex-shrink: 0;
+}
+.ia-attach-ico.image { background: rgba(59,130,246,.12); color: #2563eb; }
+.ia-attach-main { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.ia-savebar {
+    position: sticky;
+    bottom: 12px;
+    z-index: 5;
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(15,23,42,.92);
+    color: #fff;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 12px 30px rgba(15,23,42,.25);
+}
+.ia-savebar span { font-size: .82rem; opacity: .85; }
+.ia-savebar .ia-btn-primary { box-shadow: none; }
 
 .ia-info-row { margin-bottom: 14px; }
 .ia-info-row strong {
@@ -600,38 +680,55 @@
                                 <div class="ia-field">
                                     <label for="due_date">Due Date & Time</label>
                                     <input type="datetime-local" id="due_date" name="due_date"
-                                           value="{{ old('due_date', $activity->due_date ? \Carbon\Carbon::parse($activity->due_date)->format('Y-m-d\TH:i') : '') }}">
+                                           value="{{ old('due_date', $activity->due_date ? $activity->due_date->timezone(config('app.timezone'))->format('Y-m-d\TH:i') : '') }}">
                                 </div>
 
                                 <div class="ia-field">
-                                    <label for="description">Instructions / Description *</label>
-                                    <textarea id="description" name="description" rows="8" required>{{ old('description', $activity->description) }}</textarea>
-                                    <div class="ia-hint">Provide clear instructions for students</div>
+                                    <label for="description">Instructions / Description</label>
+                                    <textarea id="description" name="description" rows="8" placeholder="Provide clear instructions for students">{{ old('description', $activity->description) }}</textarea>
+                                    <div class="ia-hint">Optional — add guidance students need to complete this activity</div>
                                 </div>
 
-                                <div style="margin: 8px 0 14px;">
+                                <div style="margin: 8px 0 6px;">
                                     <h3 style="font-family:'Fraunces',serif;font-size:1rem;margin:0 0 12px;color:var(--ink);">
                                         <i class="fas fa-paperclip" style="color:var(--accent);margin-right:6px;"></i>
                                         Activity Files & Resources
                                     </h3>
 
+                                    <div class="ia-side-title">Upload files or images</div>
+                                    <div class="ia-drop" id="activityDropzone" tabindex="0" role="button" aria-label="Upload files">
+                                        <input type="file" id="attachments" name="attachments[]" multiple>
+                                        <div class="ia-drop-ico"><i class="fas fa-cloud-upload-alt"></i></div>
+                                        <strong>Drag & drop files here</strong>
+                                        <p>or click to browse · PDF, docs, images, and more · up to 20MB each</p>
+                                    </div>
+                                    <div class="ia-pending" id="pendingFiles"></div>
+
                                     @if($activity->attachments && count($activity->attachments) > 0)
-                                        <div style="margin-bottom:14px;">
-                                            <div class="ia-side-title">Current Attachments</div>
+                                        <div style="margin-top:16px;">
+                                            <div class="ia-side-title">Current attachments ({{ count($activity->attachments) }})</div>
                                             @foreach($activity->attachments as $attachment)
+                                                @php
+                                                    $category = $attachment['category'] ?? 'file';
+                                                    $isImage = $category === 'image' || str_starts_with((string) ($attachment['type'] ?? ''), 'image/');
+                                                    $sizeKb = $attachment['size'] ?? null;
+                                                @endphp
                                                 <div class="ia-attach" data-attachment-card="{{ $attachment['id'] }}">
-                                                    <div>
-                                                        @if(($attachment['category'] ?? '') === 'image')
-                                                            <i class="fas fa-image" style="color:var(--ok);margin-right:6px;"></i>
-                                                        @else
-                                                            <i class="fas fa-file" style="color:var(--accent);margin-right:6px;"></i>
-                                                        @endif
-                                                        <strong>{{ $attachment['original_name'] }}</strong>
-                                                        <div class="meta">
-                                                            {{ round($attachment['size'] ?? 0, 2) }} KB
-                                                            @if(!empty($attachment['uploaded_at']))
-                                                                · {{ \Carbon\Carbon::parse($attachment['uploaded_at'])->format('M d, Y') }}
-                                                            @endif
+                                                    <div class="ia-attach-main">
+                                                        <div class="ia-attach-ico {{ $isImage ? 'image' : '' }}">
+                                                            <i class="fas {{ $isImage ? 'fa-image' : 'fa-file-alt' }}"></i>
+                                                        </div>
+                                                        <div style="min-width:0;">
+                                                            <strong title="{{ $attachment['original_name'] }}">{{ $attachment['original_name'] }}</strong>
+                                                            <div class="meta">
+                                                                {{ $isImage ? 'Image' : 'File' }}
+                                                                @if($sizeKb !== null)
+                                                                    · {{ $sizeKb >= 1024 ? number_format($sizeKb / 1024, 1).' MB' : number_format((float) $sizeKb, 0).' KB' }}
+                                                                @endif
+                                                                @if(!empty($attachment['uploaded_at']))
+                                                                    · {{ \Carbon\Carbon::parse($attachment['uploaded_at'])->format('M d, Y') }}
+                                                                @endif
+                                                            </div>
                                                         </div>
                                                     </div>
                                                     <div class="ia-attach-actions">
@@ -654,41 +751,24 @@
                                             @endforeach
                                         </div>
                                     @else
-                                        <div class="ia-flash ia-flash-ok" style="background:var(--sky-soft);color:var(--sky);border-color:rgba(14,165,233,.25);">
+                                        <div class="ia-flash ia-flash-ok" style="background:var(--sky-soft);color:var(--sky);border-color:rgba(14,165,233,.25);margin-top:14px;">
                                             <i class="fas fa-info-circle"></i>
-                                            No files attached yet. Add resources to help students.
+                                            No files attached yet. Drop resources above to help students.
                                         </div>
                                     @endif
-
-                                    <div class="ia-upload">
-                                        <div class="ia-side-title">Add New Files</div>
-                                        <div class="ia-field" style="margin-bottom:12px;">
-                                            <label for="attachment_file">Upload Document / File</label>
-                                            <input class="ia-file" type="file" id="attachment_file" name="attachment_file"
-                                                   accept=".pdf,.doc,.docx,.txt,.zip,.rar,.ppt,.pptx,.xls,.xlsx">
-                                            <div class="ia-hint">Max 20MB. PDF, DOC, PPT, XLS, ZIP, etc.</div>
-                                        </div>
-                                        <div class="ia-field" style="margin-bottom:0;">
-                                            <label for="instruction_images">Upload Instruction Images</label>
-                                            <input class="ia-file" type="file" id="instruction_images"
-                                                   name="instruction_images[]" multiple accept="image/*">
-                                            <div class="ia-hint">Multiple images allowed. Max 5MB each.</div>
-                                        </div>
-                                        <div class="ia-preview" id="filePreview" hidden>
-                                            <div class="ia-side-title">Selected Files</div>
-                                            <div id="fileList"></div>
-                                        </div>
-                                    </div>
                                 </div>
 
-                                <div class="ia-form-actions">
-                                    <button type="submit" class="ia-btn ia-btn-primary">
-                                        <i class="fas fa-save"></i> Save Changes
-                                    </button>
-                                    <a href="{{ route('instructor.activities.submissions', $activity->id) }}"
-                                       class="ia-btn ia-btn-ok">
-                                        <i class="fas fa-graduation-cap"></i> View Submissions
-                                    </a>
+                                <div class="ia-savebar">
+                                    <span>Save to update title, due date, instructions, and files.</span>
+                                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                        <a href="{{ route('instructor.activities.submissions', $activity->id) }}"
+                                           class="ia-btn ia-btn-ok ia-btn-sm">
+                                            <i class="fas fa-graduation-cap"></i> Submissions
+                                        </a>
+                                        <button type="submit" class="ia-btn ia-btn-primary">
+                                            <i class="fas fa-save"></i> Save activity
+                                        </button>
+                                    </div>
                                 </div>
                             </form>
                         </div>
@@ -838,45 +918,102 @@
 @section('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const filePreview = document.getElementById('filePreview');
-    const fileList = document.getElementById('fileList');
-    const fileInputs = document.querySelectorAll('#attachment_file, #instruction_images');
+    const dropzone = document.getElementById('activityDropzone');
+    const input = document.getElementById('attachments');
+    const pending = document.getElementById('pendingFiles');
+    let selected = [];
 
-    function formatFileSize(bytes) {
-        if (!bytes) return '0 Bytes';
-        const k = 1024;
-        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    function formatSize(bytes) {
+        if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        if (bytes >= 1024) return Math.round(bytes / 1024) + ' KB';
+        return bytes + ' B';
     }
 
-    function renderPreview() {
-        const items = [];
-        fileInputs.forEach(input => {
-            Array.from(input.files || []).forEach(file => {
-                items.push({ name: file.name, size: file.size, inputId: input.id });
-            });
-        });
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
 
-        if (!items.length) {
-            filePreview.hidden = true;
-            fileList.innerHTML = '';
+    function syncInput() {
+        if (!input) return;
+        const dt = new DataTransfer();
+        selected.forEach((file) => dt.items.add(file));
+        input.files = dt.files;
+        renderPending();
+    }
+
+    function renderPending() {
+        if (!pending) return;
+        pending.innerHTML = '';
+        if (!selected.length) {
+            pending.classList.remove('is-visible');
             return;
         }
-
-        filePreview.hidden = false;
-        fileList.innerHTML = items.map(item => `
-            <div class="ia-preview-item">
-                <div>
-                    <i class="fas fa-file" style="color:var(--accent);margin-right:6px;"></i>
-                    <strong>${item.name}</strong>
-                    <span style="color:var(--muted);margin-left:6px;">(${formatFileSize(item.size)})</span>
-                </div>
-            </div>
-        `).join('');
+        pending.classList.add('is-visible');
+        selected.forEach((file, index) => {
+            const row = document.createElement('div');
+            row.className = 'ia-pending-item';
+            row.innerHTML =
+                '<div style="min-width:0;">' +
+                    '<strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(file.name) + '</strong>' +
+                    '<div class="meta">' + formatSize(file.size) + (file.type ? ' · ' + escapeHtml(file.type) : '') + '</div>' +
+                '</div>' +
+                '<button type="button" data-index="' + index + '">Remove</button>';
+            pending.appendChild(row);
+        });
     }
 
-    fileInputs.forEach(input => input.addEventListener('change', renderPreview));
+    function addFiles(fileList) {
+        Array.from(fileList || []).forEach((file) => {
+            const exists = selected.some((f) => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified);
+            if (!exists) selected.push(file);
+        });
+        syncInput();
+    }
+
+    if (dropzone && input && pending) {
+        dropzone.addEventListener('click', function () { input.click(); });
+        dropzone.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                input.click();
+            }
+        });
+        input.addEventListener('change', function () {
+            addFiles(Array.from(input.files || []));
+        });
+        pending.addEventListener('click', function (e) {
+            const btn = e.target.closest('button[data-index]');
+            if (!btn) return;
+            selected.splice(Number(btn.dataset.index), 1);
+            syncInput();
+        });
+        ['dragenter', 'dragover'].forEach((evt) => {
+            dropzone.addEventListener(evt, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.add('is-dragover');
+            });
+        });
+        dropzone.addEventListener('dragleave', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!dropzone.contains(e.relatedTarget)) {
+                dropzone.classList.remove('is-dragover');
+            }
+        });
+        dropzone.addEventListener('drop', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.remove('is-dragover');
+            if (e.dataTransfer && e.dataTransfer.files) {
+                addFiles(e.dataTransfer.files);
+            }
+        });
+    }
 
     document.querySelectorAll('.remove-attachment').forEach(button => {
         button.addEventListener('click', function () {
@@ -897,17 +1034,10 @@ document.addEventListener('DOMContentLoaded', function () {
     if (activityForm) {
         activityForm.addEventListener('submit', function (e) {
             const title = document.getElementById('title').value.trim();
-            const description = document.getElementById('description').value.trim();
             if (!title) {
                 e.preventDefault();
                 alert('Please enter an activity title');
                 document.getElementById('title').focus();
-                return;
-            }
-            if (!description) {
-                e.preventDefault();
-                alert('Please enter activity instructions');
-                document.getElementById('description').focus();
             }
         });
     }

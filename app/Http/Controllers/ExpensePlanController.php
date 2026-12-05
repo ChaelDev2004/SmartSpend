@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\SavingGoal;
 use App\Models\SpendingLimit;
+use App\Support\ExpenseBalance;
 use App\Support\ExpenseValidation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,6 +32,12 @@ class ExpensePlanController extends Controller
         return response()->json([
             'success' => true,
             'data' => $limits,
+            'available' => $this->availablePayload(),
+            'rules' => [
+                'requires_income' => true,
+                'reserves_from_income' => true,
+                'note' => 'Unspent limit amounts are reserved from available income. Category spending uses the reserve and decreases cash balance.',
+            ],
         ]);
     }
 
@@ -40,6 +47,17 @@ class ExpensePlanController extends Controller
             $validated = $request->validate(
                 ExpenseValidation::limitRules(),
                 ExpenseValidation::limitMessages()
+            );
+
+            $category = $validated['category'] ?? '';
+            $existing = SpendingLimit::forUser(Auth::id())
+                ->where('category', $category)
+                ->first();
+
+            ExpenseBalance::assertCanReserveLimit(
+                (float) $validated['amount'],
+                $category,
+                $existing
             );
         } catch (ValidationException $e) {
             return $this->validationError($e);
@@ -55,8 +73,9 @@ class ExpensePlanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Spending limit saved.',
+            'message' => 'Spending limit saved. Unspent budget is reserved from available income.',
             'data' => $this->limitPayload($limit, $this->monthSpentByCategory()),
+            'available' => $this->availablePayload(),
         ], $limit->wasRecentlyCreated ? 201 : 200);
     }
 
@@ -89,6 +108,16 @@ class ExpensePlanController extends Controller
             ], 422);
         }
 
+        try {
+            ExpenseBalance::assertCanReserveLimit(
+                (float) ($validated['amount'] ?? $limit->amount),
+                $category,
+                $limit
+            );
+        } catch (ValidationException $e) {
+            return $this->validationError($e);
+        }
+
         $limit->update([
             'category' => $category,
             'amount' => $validated['amount'] ?? $limit->amount,
@@ -98,6 +127,7 @@ class ExpensePlanController extends Controller
             'success' => true,
             'message' => 'Spending limit updated.',
             'data' => $this->limitPayload($limit->fresh(), $this->monthSpentByCategory()),
+            'available' => $this->availablePayload(),
         ]);
     }
 
@@ -107,7 +137,8 @@ class ExpensePlanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Spending limit removed.',
+            'message' => 'Spending limit removed. Reserved income is released.',
+            'available' => $this->availablePayload(),
         ]);
     }
 
@@ -121,6 +152,13 @@ class ExpensePlanController extends Controller
         return response()->json([
             'success' => true,
             'data' => $goals,
+            'available' => $this->availablePayload(),
+            'rules' => [
+                'requires_income' => true,
+                'funding_creates_expense' => true,
+                'funding_category' => 'Savings',
+                'note' => 'Adding to a goal creates a Savings expense and decreases available income.',
+            ],
         ]);
     }
 
@@ -130,22 +168,49 @@ class ExpensePlanController extends Controller
             $validated = ExpenseValidation::assertGoalAmounts(
                 $request->validate(ExpenseValidation::goalRules(), ExpenseValidation::goalMessages())
             );
+
+            ExpenseBalance::assertHasIncome();
+
+            $initialSaved = round((float) ($validated['saved_amount'] ?? 0), 2);
+            if ($initialSaved > 0) {
+                ExpenseBalance::assertCanUseAmount($initialSaved, null, 'saved_amount');
+            }
         } catch (ValidationException $e) {
             return $this->validationError($e);
         }
+
+        $initialSaved = round((float) ($validated['saved_amount'] ?? 0), 2);
 
         $goal = SavingGoal::create([
             'user_id' => Auth::id(),
             'name' => $validated['name'],
             'target_amount' => $validated['target_amount'],
-            'saved_amount' => $validated['saved_amount'] ?? 0,
+            'saved_amount' => 0,
             'target_date' => $validated['target_date'] ?? null,
         ]);
 
+        if ($initialSaved > 0) {
+            try {
+                ExpenseBalance::fundGoal($goal, $initialSaved);
+                $goal->refresh();
+            } catch (ValidationException $e) {
+                $goal->delete();
+
+                return $this->validationError($e);
+            }
+        }
+
+        $payload = $this->goalPayload($goal);
+
         return response()->json([
             'success' => true,
-            'message' => 'Financial milestone saved.',
-            'data' => $this->goalPayload($goal),
+            'message' => $goal->isAchieved()
+                ? 'Congrats! You unlocked "'.$goal->name.'" at ₱'.number_format((float) $goal->target_amount, 2).'.'
+                : 'Achievement goal created.'
+                    .($initialSaved > 0 ? ' Initial savings decreased available income.' : ''),
+            'achievement_unlocked' => $goal->isAchieved(),
+            'data' => $payload,
+            'available' => $this->availablePayload(),
         ], 201);
     }
 
@@ -165,12 +230,45 @@ class ExpensePlanController extends Controller
             return $this->validationError($e);
         }
 
-        $goal->update($validated);
+        $extraSaved = null;
+        if (array_key_exists('saved_amount', $validated)) {
+            $requested = round((float) $validated['saved_amount'], 2);
+            $current = round((float) $goal->saved_amount, 2);
+            if ($requested < $current) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot lower saved amount here. Saved money already decreased your income as a Savings expense.',
+                    'errors' => ['saved_amount' => ['Cannot lower saved amount on update.']],
+                ], 422);
+            }
+            if ($requested > $current) {
+                $extraSaved = round($requested - $current, 2);
+            }
+            unset($validated['saved_amount']);
+        }
+
+        if (! empty($validated)) {
+            $goal->update($validated);
+        }
+
+        if ($extraSaved !== null && $extraSaved > 0) {
+            try {
+                ExpenseBalance::fundGoal($goal->fresh(), $extraSaved);
+            } catch (ValidationException $e) {
+                return $this->validationError($e);
+            }
+        }
+
+        $goal = $goal->fresh();
 
         return response()->json([
             'success' => true,
-            'message' => 'Financial milestone updated.',
-            'data' => $this->goalPayload($goal->fresh()),
+            'message' => $extraSaved
+                ? 'Goal updated. ₱'.number_format($extraSaved, 2).' moved from available income into Savings.'
+                : 'Achievement goal updated.',
+            'achievement_unlocked' => $goal->isAchieved(),
+            'data' => $this->goalPayload($goal),
+            'available' => $this->availablePayload(),
         ]);
     }
 
@@ -186,21 +284,34 @@ class ExpensePlanController extends Controller
             return $this->validationError($e);
         }
 
-        $next = min(99999999.99, (float) $goal->saved_amount + (float) $validated['amount']);
-        if ($next > (float) $goal->target_amount) {
+        if ($goal->isAchieved()) {
             return response()->json([
-                'success' => false,
-                'message' => 'Added amount would exceed the milestone target.',
-                'errors' => ['amount' => ['Added amount would exceed the milestone target.']],
-            ], 422);
+                'success' => true,
+                'message' => $goal->name.' is already unlocked.',
+                'achievement_unlocked' => true,
+                'data' => $this->goalPayload($goal),
+                'available' => $this->availablePayload(),
+            ]);
         }
 
-        $goal->update(['saved_amount' => $next]);
+        try {
+            $applied = ExpenseBalance::fundGoal($goal, (float) $validated['amount']);
+        } catch (ValidationException $e) {
+            return $this->validationError($e);
+        }
+
+        $goal = $goal->fresh();
+        $unlocked = $goal->isAchieved();
+        $target = (float) $goal->target_amount;
 
         return response()->json([
             'success' => true,
-            'message' => 'Savings added to '.$goal->name.'.',
-            'data' => $this->goalPayload($goal->fresh()),
+            'message' => $unlocked
+                ? 'Congrats! You unlocked "'.$goal->name.'" at ₱'.number_format($target, 2).'.'
+                : '₱'.number_format($applied, 2).' moved from available income into '.$goal->name.'.',
+            'achievement_unlocked' => $unlocked,
+            'data' => $this->goalPayload($goal),
+            'available' => $this->availablePayload(),
         ]);
     }
 
@@ -210,7 +321,8 @@ class ExpensePlanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Financial milestone removed.',
+            'message' => 'Achievement goal removed. Past Savings expenses stay in your history.',
+            'available' => $this->availablePayload(),
         ]);
     }
 
@@ -243,6 +355,21 @@ class ExpensePlanController extends Controller
             ->pluck('total', 'category');
     }
 
+    private function availablePayload(): array
+    {
+        $lifetimeIncome = ExpenseBalance::lifetimeIncome();
+
+        return [
+            'has_income' => $lifetimeIncome > 0,
+            'can_add_expense' => $lifetimeIncome > 0,
+            'lifetime_income' => $lifetimeIncome,
+            'lifetime_expenses' => ExpenseBalance::lifetimeExpenses(),
+            'available_balance' => ExpenseBalance::availableBalance(),
+            'reserved_for_limits' => ExpenseBalance::reservedForLimits(),
+            'free_to_spend' => ExpenseBalance::freeToSpend(),
+        ];
+    }
+
     private function limitPayload(SpendingLimit $limit, Collection $spentByCategory): array
     {
         $spent = $limit->isOverall()
@@ -271,13 +398,17 @@ class ExpensePlanController extends Controller
         $saved = (float) $goal->saved_amount;
         $ratio = $target > 0 ? $saved / $target : 0;
 
+        $percent = (int) min(100, round($ratio * 100));
+
         return [
             'id' => $goal->id,
             'name' => $goal->name,
             'target_amount' => round($target, 2),
             'saved_amount' => round($saved, 2),
             'remaining' => round(max(0, $target - $saved), 2),
-            'progress_percent' => (int) min(100, round($ratio * 100)),
+            'progress_percent' => $percent,
+            'is_achieved' => $percent >= 100,
+            'tier_label' => $goal->tierLabel(),
             'target_date' => optional($goal->target_date)?->toDateString(),
             'created_at' => $goal->created_at,
             'updated_at' => $goal->updated_at,

@@ -262,6 +262,73 @@
     .chart-card-sub   { font-size:12px; color: var(--muted, #94a3b8); margin-top:2px; }
     .chart-card-body  { padding:16px 20px 20px; }
 
+    .analytics-filter {
+        display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between;
+        gap:14px; margin-bottom:16px; padding:16px 18px;
+        border-radius:18px; border:1px solid var(--line, #e2e8f0);
+        background: var(--surface, #fff);
+        box-shadow: var(--shadow, 0 2px 8px rgba(0,0,0,0.05));
+    }
+    .analytics-filter-label {
+        display:block; font-size:11px; font-weight:800; letter-spacing:.06em;
+        text-transform:uppercase; color: var(--muted, #94a3b8); margin-bottom:6px;
+    }
+    .analytics-select-wrap { min-width:min(100%, 320px); position:relative; }
+    .analytics-select {
+        width:100%; appearance:none; -webkit-appearance:none;
+        border:1.5px solid var(--line, #e2e8f0); border-radius:12px;
+        padding:11px 40px 11px 14px; font:inherit; font-size:.9rem; font-weight:700;
+        color: var(--ink, #0f172a); background: var(--surface-2, #f8fafc);
+        color-scheme:inherit; cursor:pointer;
+        transition: border-color .15s, box-shadow .15s;
+    }
+    .analytics-select:focus {
+        outline:none; border-color: var(--dash-accent);
+        box-shadow: 0 0 0 3px rgba(14,124,107,.12);
+    }
+    .analytics-select-wrap::after {
+        content:'\25BE'; position:absolute; right:14px; bottom:12px;
+        color: var(--muted, #64748b); pointer-events:none; font-size:12px;
+    }
+    .analytics-filter-hint { font-size:.8rem; color: var(--muted, #64748b); max-width:360px; line-height:1.45; }
+
+    .class-summary {
+        display:none; margin-bottom:16px; padding:16px 18px;
+        border-radius:18px; border:1px solid var(--line, #e2e8f0);
+        background:
+            radial-gradient(420px 140px at 0% 0%, rgba(14,124,107,.12), transparent 55%),
+            var(--surface, #fff);
+        box-shadow: var(--shadow, 0 2px 8px rgba(0,0,0,0.05));
+    }
+    .class-summary.is-visible { display:block; }
+    .class-summary-top {
+        display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start;
+        gap:12px; margin-bottom:14px;
+    }
+    .class-summary-top h3 {
+        margin:0 0 4px; font-family:'Fraunces',serif; font-size:1.2rem; color: var(--ink, #0f172a);
+    }
+    .class-summary-top p { margin:0; color: var(--muted, #64748b); font-size:.85rem; }
+    .class-summary-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .class-summary-grid {
+        display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px;
+    }
+    @media (max-width:1100px){ .class-summary-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width:640px){ .class-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .class-summary-kpi {
+        background: var(--surface-2, #f8fafc); border:1px solid var(--line, #e2e8f0);
+        border-radius:14px; padding:12px 14px;
+    }
+    .class-summary-kpi strong {
+        display:block; font-family:'Fraunces',serif; font-size:1.35rem; color: var(--ink, #0f172a);
+        letter-spacing:-.02em;
+    }
+    .class-summary-kpi span {
+        font-size:.68rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase;
+        color: var(--muted, #64748b);
+    }
+    .class-chart-card.is-hidden { display:none; }
+
     .qa-btn {
         display:inline-flex; align-items:center; gap:8px;
         padding:11px 18px; border-radius:12px;
@@ -354,15 +421,15 @@
         </div>
     </a>
 
-    <a href="{{ route('instructor.expenses.index', ['tab' => 'goals']) }}" class="stat-card amber fade-up d1" title="Financial milestones">
+    <a href="{{ route('instructor.expenses.index', ['tab' => 'goals']) }}" class="stat-card amber fade-up d1" title="Money achievements">
         <div class="flex items-start justify-between">
             <div class="flex-1">
-                <div class="stat-label">Financial Milestone</div>
+                <div class="stat-label">Money Achievements</div>
                 <div class="stat-value">{{ $financialMilestonesCount ?? 0 }}</div>
-                <div class="stat-sub">Track money goals</div>
+                <div class="stat-sub">Unlocked money goals</div>
                 <span class="stat-trend up"><i class="ri-arrow-right-line"></i> Open</span>
             </div>
-            <div class="stat-icon amber"><i class="ri-bullseye-line"></i></div>
+            <div class="stat-icon amber"><i class="ri-trophy-line"></i></div>
         </div>
     </a>
 
@@ -394,9 +461,15 @@
         <div class="flex items-start justify-between">
             <div class="flex-1">
                 <div class="stat-label">Grades</div>
-                <div class="stat-value">{{ $pendingTasks }}</div>
-                <div class="stat-sub">{{ $pendingTasks > 0 ? 'Awaiting review' : 'View grades' }}</div>
-                <span class="stat-trend {{ $pendingTasks > 0 ? 'warn' : 'up' }}">
+                <div class="stat-value">{{ $gradedCount ?? 0 }}</div>
+                <div class="stat-sub">
+                    @if(($pendingTasks ?? 0) > 0)
+                        {{ $pendingTasks }} awaiting review
+                    @else
+                        {{ ($gradedCount ?? 0) > 0 ? 'All caught up' : 'No grades yet' }}
+                    @endif
+                </div>
+                <span class="stat-trend {{ ($pendingTasks ?? 0) > 0 ? 'warn' : 'up' }}">
                     <i class="ri-arrow-right-line"></i> Open
                 </span>
             </div>
@@ -412,6 +485,62 @@
     <span><i class="ri-bar-chart-2-line" style="margin-right:4px;"></i> Analytics Overview</span>
 </div>
 
+<div class="analytics-filter fade-up d3">
+    <div class="analytics-select-wrap">
+        <label class="analytics-filter-label" for="classChartFilter">Filter graphs by class</label>
+        @php
+            $allSubmitted = collect($classCharts)->sum(fn ($c) => ($c['submitted'] ?? 0) + ($c['reviewing'] ?? 0));
+            $allGraded = collect($classCharts)->sum(fn ($c) => $c['graded'] ?? 0);
+            $allStudents = collect($classCharts)->sum(fn ($c) => $c['students'] ?? 0);
+        @endphp
+        <select id="classChartFilter" class="analytics-select">
+            <option value="all">
+                All classes ({{ $classes->count() }})
+                · {{ $allStudents }} students
+                · {{ $allSubmitted }} submitted
+                · {{ $allGraded }} graded
+            </option>
+            @foreach($classCharts as $chart)
+                <option value="{{ $chart['id'] }}">
+                    {{ $chart['name'] }}
+                    @if(!empty($chart['course_code'])) — {{ $chart['course_code'] }}@endif
+                    · {{ $chart['students'] }} {{ Str::plural('student', $chart['students']) }}
+                    · {{ $chart['submitted'] + $chart['reviewing'] }} submitted
+                    · {{ $chart['graded'] }} graded
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <div class="analytics-filter-hint" id="analyticsFilterHint">
+        Choose a class to focus the graphs and see student, module, and grading counts.
+    </div>
+</div>
+
+<div class="class-summary fade-up d3" id="classSummaryPanel">
+    <div class="class-summary-top">
+        <div>
+            <h3 id="classSummaryName">Class</h3>
+            <p id="classSummaryMeta">Select a class to inspect enrollment and progress.</p>
+        </div>
+        <div class="class-summary-actions">
+            <a href="#" id="classSummaryExport" class="qa-btn ghost" style="padding:7px 12px;font-size:12px;">
+                <i class="ri-download-2-line"></i> Export
+            </a>
+            <a href="#" id="classSummaryOpen" class="qa-btn teal" style="padding:7px 12px;font-size:12px;">
+                Open class <i class="ri-arrow-right-line"></i>
+            </a>
+        </div>
+    </div>
+    <div class="class-summary-grid">
+        <div class="class-summary-kpi"><strong id="kpiStudents">0</strong><span>Students</span></div>
+        <div class="class-summary-kpi"><strong id="kpiModules">0</strong><span>Modules</span></div>
+        <div class="class-summary-kpi"><strong id="kpiActivities">0</strong><span>Activities</span></div>
+        <div class="class-summary-kpi"><strong id="kpiSubmitted">0</strong><span>Submitted</span></div>
+        <div class="class-summary-kpi"><strong id="kpiGraded">0</strong><span>Graded</span></div>
+        <div class="class-summary-kpi"><strong id="kpiPending">0</strong><span>Pending review</span></div>
+    </div>
+</div>
+
 {{-- ── Row 1: Monthly Trend + Submission Status ── --}}
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 gap-block">
 
@@ -419,7 +548,7 @@
         <div class="chart-card-header">
             <div>
                 <div class="chart-card-title">Submission Trend</div>
-                <div class="chart-card-sub">Total submissions over last 6 months</div>
+                <div class="chart-card-sub" id="monthlyTrendSub">Total submissions over last 6 months</div>
             </div>
         </div>
         <div class="chart-card-body">
@@ -431,7 +560,7 @@
         <div class="chart-card-header">
             <div>
                 <div class="chart-card-title">Submission Status</div>
-                <div class="chart-card-sub">Graded · Submitted · Reviewing</div>
+                <div class="chart-card-sub" id="submissionStatusSub">Graded · Submitted · Reviewing</div>
             </div>
         </div>
         <div class="chart-card-body">
@@ -604,7 +733,7 @@
     <div style="padding:16px 20px 20px;display:flex;flex-wrap:wrap;gap:10px;">
         <a href="{{ route('instructor.class.list') }}" class="qa-btn teal"><i class="ri-add-circle-line"></i> Create New Class</a>
         <a href="{{ route('instructor.expenses.index') }}" class="qa-btn amber"><i class="ri-wallet-3-line"></i> Track Expenses</a>
-        <a href="{{ route('instructor.expenses.index', ['tab' => 'goals']) }}" class="qa-btn amber"><i class="ri-bullseye-line"></i> Financial Milestone</a>
+        <a href="{{ route('instructor.expenses.index', ['tab' => 'goals']) }}" class="qa-btn amber"><i class="ri-trophy-line"></i> Money Achievements</a>
         <a href="{{ route('attendance.scanner') }}" class="qa-btn emerald"><i class="ri-qr-scan-2-line"></i> Scan attendance</a>
         <a href="{{ route('instructor.class.list') }}" class="qa-btn sky"><i class="ri-list-check-3"></i> All Classes</a>
     </div>
@@ -616,9 +745,9 @@
     <span><i class="ri-pie-chart-2-line" style="margin-right:4px;"></i> Graphs by Class</span>
 </div>
 
-<div class="class-charts-grid fade-up d6">
+<div class="class-charts-grid fade-up d6" id="classChartsGrid">
     @foreach($classCharts as $chart)
-        <article class="class-chart-card">
+        <article class="class-chart-card" data-class-id="{{ $chart['id'] }}">
             <div class="class-chart-head">
                 <div>
                     <h3>{{ $chart['name'] }}</h3>
@@ -639,6 +768,7 @@
                 <span class="class-chart-pill"><i class="ri-user-line"></i> {{ $chart['students'] }} students</span>
                 <span class="class-chart-pill muted"><i class="ri-folder-line"></i> {{ $chart['modules'] }} modules</span>
                 <span class="class-chart-pill muted"><i class="ri-clipboard-line"></i> {{ $chart['activities'] }} activities</span>
+                <span class="class-chart-pill muted"><i class="ri-send-plane-line"></i> {{ $chart['submitted'] + $chart['reviewing'] }} submitted</span>
                 <span class="class-chart-pill muted"><i class="ri-checkbox-circle-line"></i> {{ $chart['graded'] }} graded</span>
             </div>
             <div class="class-chart-body">
@@ -694,42 +824,46 @@
     const gridColor = colors.grid;
 
     // ── PHP → JS data ────────────────────────────────────────────────
-    const monthlyLabels  = @json(array_keys($months->toArray()));
-    const monthlyData    = @json(array_values($months->toArray()));
+    const monthlyLabelsRaw = @json(array_keys($months->toArray()));
+    const monthlyDataAll   = @json(array_values($months->toArray()));
+    const subStatsAll      = @json($submissionStats);
+    const gradingDataAll   = @json($gradingProgress);
+    const actPerClass      = @json($activitiesPerClass);
+    const classesJson      = @json($classes);
+    const recentActsAll    = @json($recentActivities);
+    const classCharts      = @json($classCharts ?? []);
 
-    const subStats  = @json($submissionStats);
-    const subLabels = Object.keys(subStats).map(s => s.charAt(0).toUpperCase() + s.slice(1));
-    const subValues = Object.values(subStats);
-
-    const gradingData    = @json($gradingProgress);
-    const gradingLabels  = gradingData.map(d => d.class);
-    const gradingGraded  = gradingData.map(d => d.graded);
-    const gradingPending = gradingData.map(d => d.total - d.graded);
-
-    const actPerClass   = @json($activitiesPerClass);
-    const classesJson   = @json($classes);
-    const classNames    = classesJson.map(c => c.name || 'Unnamed');
-    const studentCounts = classesJson.map(c => c.students_count || 0);
-    const actCounts     = classesJson.map(c => actPerClass[c.id] || 0);
-
-    const recentActs   = @json($recentActivities);
-    const actLabels    = recentActs.map(a => a.title.length > 18 ? a.title.slice(0,18)+'…' : a.title);
-    const actTotalSubs = recentActs.map(a => a.submissions_count || 0);
-    const actGraded    = recentActs.map(a => a.graded_count || 0);
+    const prettyMonth = (m) => {
+        const [y, mo] = String(m).split('-');
+        return new Date(y, mo - 1).toLocaleString('default', { month: 'short', year: '2-digit' });
+    };
+    const shortTitle = (title) => {
+        const t = String(title || 'Activity');
+        return t.length > 18 ? t.slice(0, 18) + '…' : t;
+    };
+    const statusFromObject = (stats) => {
+        const labels = Object.keys(stats || {}).map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+        const values = Object.values(stats || {});
+        return { labels, values };
+    };
+    const activitiesForScope = (classId) => {
+        const rows = Array.isArray(recentActsAll) ? recentActsAll : [];
+        const filtered = classId === 'all'
+            ? rows
+            : rows.filter((a) => String(a.class_id) === String(classId));
+        return filtered.slice(0, 8);
+    };
 
     const chartInstances = [];
+    const charts = {};
 
-    // ── 1. Monthly Trend — Line ──────────────────────────────────────
-    chartInstances.push(new Chart(document.getElementById('monthlyTrendChart'), {
+    charts.monthly = new Chart(document.getElementById('monthlyTrendChart'), {
         type: 'line',
         data: {
-            labels: monthlyLabels.map(m => {
-                const [y, mo] = m.split('-');
-                return new Date(y, mo-1).toLocaleString('default',{month:'short',year:'2-digit'});
-            }),
+            labels: monthlyLabelsRaw.map(prettyMonth),
             datasets: [{
                 label: 'Submissions',
-                data: monthlyData,
+                data: monthlyDataAll,
                 borderColor: '#0e7c6b',
                 backgroundColor: 'rgba(14,124,107,0.1)',
                 borderWidth: 2.5,
@@ -746,16 +880,17 @@
                 x: { ticks:{font:{size:11}}, grid:{display:false} }
             }
         }
-    }));
+    });
+    chartInstances.push(charts.monthly);
 
-    // ── 2. Submission Status — Doughnut ─────────────────────────────
-    chartInstances.push(new Chart(document.getElementById('submissionStatusChart'), {
+    const allStatus = statusFromObject(subStatsAll);
+    charts.status = new Chart(document.getElementById('submissionStatusChart'), {
         type: 'doughnut',
         data: {
-            labels: subLabels.length ? subLabels : ['No data'],
+            labels: allStatus.labels.length ? allStatus.labels : ['No data'],
             datasets: [{
-                data: subValues.length ? subValues : [1],
-                backgroundColor: ['#0e7c6b','#10b981','#f59e0b','#f43f5e'].slice(0, Math.max(subValues.length,1)),
+                data: allStatus.values.length ? allStatus.values : [1],
+                backgroundColor: ['#0e7c6b','#10b981','#f59e0b','#f43f5e'].slice(0, Math.max(allStatus.values.length,1)),
                 borderColor: colors.border, borderWidth: 3, hoverOffset: 6
             }]
         },
@@ -763,16 +898,16 @@
             responsive: true, maintainAspectRatio: false, cutout: '70%',
             plugins: { legend: { display: false } },
         }
-    }));
+    });
+    chartInstances.push(charts.status);
 
-    // ── 3. Grading Progress — Stacked Bar ───────────────────────────
-    chartInstances.push(new Chart(document.getElementById('gradingProgressChart'), {
+    charts.grading = new Chart(document.getElementById('gradingProgressChart'), {
         type: 'bar',
         data: {
-            labels: gradingLabels.length ? gradingLabels : ['No classes'],
+            labels: gradingDataAll.length ? gradingDataAll.map((d) => d.class) : ['No classes'],
             datasets: [
-                { label:'Graded',  data:gradingGraded,  backgroundColor:'#10b981', borderRadius:{topLeft:0,topRight:0,bottomLeft:6,bottomRight:6}, borderSkipped:false },
-                { label:'Pending', data:gradingPending, backgroundColor: colors.pending, borderRadius:{topLeft:6,topRight:6,bottomLeft:0,bottomRight:0}, borderSkipped:false }
+                { label:'Graded',  data: gradingDataAll.map((d) => d.graded),  backgroundColor:'#10b981', borderRadius:{topLeft:0,topRight:0,bottomLeft:6,bottomRight:6}, borderSkipped:false },
+                { label:'Pending', data: gradingDataAll.map((d) => d.total - d.graded), backgroundColor: colors.pending, borderRadius:{topLeft:6,topRight:6,bottomLeft:0,bottomRight:0}, borderSkipped:false }
             ]
         },
         options: {
@@ -783,10 +918,12 @@
                 y: { stacked:true, beginAtZero:true, ticks:{precision:0,font:{size:11}}, grid:{color:gridColor} }
             }
         }
-    }));
+    });
+    chartInstances.push(charts.grading);
 
-    // ── 4. Activities per Class — Polar Area ────────────────────────
-    chartInstances.push(new Chart(document.getElementById('activitiesPerClassChart'), {
+    const classNames = classesJson.map((c) => c.name || 'Unnamed');
+    const actCounts = classesJson.map((c) => actPerClass[c.id] || 0);
+    charts.activities = new Chart(document.getElementById('activitiesPerClassChart'), {
         type: 'polarArea',
         data: {
             labels: classNames,
@@ -802,16 +939,18 @@
             plugins: { legend:{display:false} },
             scales: { r: { ticks:{backdropColor:'transparent',font:{size:10}}, grid:{color:gridColor} } }
         }
-    }));
+    });
+    chartInstances.push(charts.activities);
 
-    // ── 5. Students per Class — Horizontal Bar ──────────────────────
-    const sorted = classNames.map((n,i) => ({name:n,count:studentCounts[i]})).sort((a,b)=>b.count-a.count);
-    chartInstances.push(new Chart(document.getElementById('studentsPerClassChart'), {
+    const sortedStudents = classesJson
+        .map((c) => ({ name: c.name || 'Unnamed', count: c.students_count || 0, id: c.id }))
+        .sort((a,b)=>b.count-a.count);
+    charts.students = new Chart(document.getElementById('studentsPerClassChart'), {
         type: 'bar',
         data: {
-            labels: sorted.map(d=>d.name),
+            labels: sortedStudents.map(d=>d.name),
             datasets: [{
-                data: sorted.map(d=>d.count),
+                data: sortedStudents.map(d=>d.count),
                 backgroundColor: '#0e7c6b33', borderColor:'#0e7c6b',
                 borderWidth:2, borderRadius:7, borderSkipped:false
             }]
@@ -824,16 +963,17 @@
                 y: { ticks:{font:{size:11}}, grid:{display:false} }
             }
         }
-    }));
+    });
+    chartInstances.push(charts.students);
 
-    // ── 6. Activity Submission Rate — Grouped Bar ───────────────────
-    chartInstances.push(new Chart(document.getElementById('activityRateChart'), {
+    const seedActs = activitiesForScope('all');
+    charts.activityRate = new Chart(document.getElementById('activityRateChart'), {
         type: 'bar',
         data: {
-            labels: actLabels,
+            labels: seedActs.map((a) => shortTitle(a.title)),
             datasets: [
-                { label:'Total Submissions', data:actTotalSubs, backgroundColor:'#0e7c6b33', borderColor:'#0e7c6b', borderWidth:2, borderRadius:6, borderSkipped:false },
-                { label:'Graded',            data:actGraded,    backgroundColor:'#10b98133', borderColor:'#10b981', borderWidth:2, borderRadius:6, borderSkipped:false }
+                { label:'Total Submissions', data: seedActs.map((a) => a.submissions_count || 0), backgroundColor:'#0e7c6b33', borderColor:'#0e7c6b', borderWidth:2, borderRadius:6, borderSkipped:false },
+                { label:'Graded',            data: seedActs.map((a) => a.graded_count || 0), backgroundColor:'#10b98133', borderColor:'#10b981', borderWidth:2, borderRadius:6, borderSkipped:false }
             ]
         },
         options: {
@@ -844,10 +984,9 @@
                 y: { beginAtZero:true, ticks:{precision:0,font:{size:11}}, grid:{color:gridColor} }
             }
         }
-    }));
+    });
+    chartInstances.push(charts.activityRate);
 
-    // ── 7. Per-class graphs ─────────────────────────────────────────
-    const classCharts = @json($classCharts ?? []);
     classCharts.forEach((item) => {
         const trendEl = document.getElementById('classTrendChart-' + item.id);
         const mixEl = document.getElementById('classMixChart-' + item.id);
@@ -930,6 +1069,134 @@
             },
         }));
     });
+
+    function findClass(id) {
+        return classCharts.find((c) => String(c.id) === String(id)) || null;
+    }
+
+    function updateSummary(item) {
+        const panel = document.getElementById('classSummaryPanel');
+        const hint = document.getElementById('analyticsFilterHint');
+        if (!panel) return;
+
+        if (!item) {
+            panel.classList.remove('is-visible');
+            if (hint) {
+                hint.textContent = 'Choose a class to focus the graphs and see student, module, and grading counts.';
+            }
+            return;
+        }
+
+        panel.classList.add('is-visible');
+        document.getElementById('classSummaryName').textContent = item.name || 'Class';
+        const submittedTotal = (item.submitted || 0) + (item.reviewing || 0);
+        document.getElementById('classSummaryMeta').textContent =
+            (item.course_code ? item.course_code + ' · ' : '') +
+            item.students + ' enrolled · ' +
+            submittedTotal + ' submitted · ' +
+            (item.graded || 0) + ' graded';
+        document.getElementById('kpiStudents').textContent = item.students || 0;
+        document.getElementById('kpiModules').textContent = item.modules || 0;
+        document.getElementById('kpiActivities').textContent = item.activities || 0;
+        document.getElementById('kpiSubmitted').textContent = submittedTotal;
+        document.getElementById('kpiGraded').textContent = item.graded || 0;
+        document.getElementById('kpiPending').textContent = item.pending || 0;
+        document.getElementById('classSummaryOpen').href = item.url || '#';
+        document.getElementById('classSummaryExport').href = item.export_url || '#';
+        if (hint) {
+            hint.textContent = item.name + ' selected — graphs below are filtered to this class.';
+        }
+    }
+
+    function applyFilter(classId) {
+        const item = classId === 'all' ? null : findClass(classId);
+
+        // Monthly trend
+        charts.monthly.data.labels = monthlyLabelsRaw.map(prettyMonth);
+        charts.monthly.data.datasets[0].data = item ? (item.months || []) : monthlyDataAll;
+        const monthlySub = document.getElementById('monthlyTrendSub');
+        if (monthlySub) {
+            monthlySub.textContent = item
+                ? ('Submissions in ' + item.name + ' · last 6 months')
+                : 'Total submissions over last 6 months';
+        }
+
+        // Status doughnut
+        let statusLabels = [];
+        let statusValues = [];
+        if (item) {
+            statusLabels = ['Graded', 'Submitted', 'Reviewing'];
+            statusValues = [item.graded || 0, item.submitted || 0, item.reviewing || 0];
+            if (!statusValues.some((v) => v > 0)) {
+                statusLabels = ['No data'];
+                statusValues = [1];
+            }
+        } else {
+            const all = statusFromObject(subStatsAll);
+            statusLabels = all.labels.length ? all.labels : ['No data'];
+            statusValues = all.values.length ? all.values : [1];
+        }
+        charts.status.data.labels = statusLabels;
+        charts.status.data.datasets[0].data = statusValues;
+        charts.status.data.datasets[0].backgroundColor = ['#0e7c6b','#10b981','#f59e0b','#f43f5e'].slice(0, Math.max(statusValues.length, 1));
+        const statusSub = document.getElementById('submissionStatusSub');
+        if (statusSub) {
+            statusSub.textContent = item ? (item.name + ' · graded / submitted / reviewing') : 'Graded · Submitted · Reviewing';
+        }
+
+        // Grading progress
+        if (item) {
+            charts.grading.data.labels = [item.name];
+            charts.grading.data.datasets[0].data = [item.graded || 0];
+            charts.grading.data.datasets[1].data = [item.pending || 0];
+        } else {
+            charts.grading.data.labels = gradingDataAll.length ? gradingDataAll.map((d) => d.class) : ['No classes'];
+            charts.grading.data.datasets[0].data = gradingDataAll.map((d) => d.graded);
+            charts.grading.data.datasets[1].data = gradingDataAll.map((d) => d.total - d.graded);
+        }
+
+        // Activities / students comparison charts
+        if (item) {
+            charts.activities.data.labels = [item.name];
+            charts.activities.data.datasets[0].data = [item.activities || 0];
+            charts.activities.data.datasets[0].backgroundColor = ['#0e7c6b99'];
+            charts.activities.data.datasets[0].borderColor = ['#0e7c6b'];
+
+            charts.students.data.labels = [item.name];
+            charts.students.data.datasets[0].data = [item.students || 0];
+        } else {
+            charts.activities.data.labels = classNames;
+            charts.activities.data.datasets[0].data = actCounts;
+            charts.activities.data.datasets[0].backgroundColor = PALETTE.slice(0, classNames.length).map((c) => c + '99');
+            charts.activities.data.datasets[0].borderColor = PALETTE.slice(0, classNames.length);
+
+            charts.students.data.labels = sortedStudents.map((d) => d.name);
+            charts.students.data.datasets[0].data = sortedStudents.map((d) => d.count);
+        }
+
+        // Activity rate
+        const acts = activitiesForScope(classId);
+        charts.activityRate.data.labels = acts.length ? acts.map((a) => shortTitle(a.title)) : ['No activities'];
+        charts.activityRate.data.datasets[0].data = acts.length ? acts.map((a) => a.submissions_count || 0) : [0];
+        charts.activityRate.data.datasets[1].data = acts.length ? acts.map((a) => a.graded_count || 0) : [0];
+
+        Object.values(charts).forEach((chart) => chart.update());
+
+        // Per-class cards
+        document.querySelectorAll('.class-chart-card[data-class-id]').forEach((card) => {
+            const match = classId === 'all' || String(card.getAttribute('data-class-id')) === String(classId);
+            card.classList.toggle('is-hidden', !match);
+        });
+
+        updateSummary(item);
+    }
+
+    const filterSelect = document.getElementById('classChartFilter');
+    if (filterSelect) {
+        filterSelect.addEventListener('change', function () {
+            applyFilter(this.value || 'all');
+        });
+    }
 
     window.addEventListener('instructor-theme-changed', () => {
         colors = chartColors();

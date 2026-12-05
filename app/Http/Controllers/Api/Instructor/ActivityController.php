@@ -78,7 +78,8 @@ class ActivityController extends Controller
 
     // ─────────────────────────────────────────────────────────────────────────
     // POST /api/instructor/classes/{classId}/activities
-    // Create a new activity
+    // Instant draft (matches web): omit title (or draft=true) → "Untitled Activity",
+    // no student notify. Full create: send title to create + notify.
     // ─────────────────────────────────────────────────────────────────────────
     public function store(Request $request, int $classId): JsonResponse
     {
@@ -89,23 +90,46 @@ class ActivityController extends Controller
         }
 
         $validated = $request->validate([
-            'title'       => 'required|string|max:255',
+            'title'       => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'due_date'    => 'nullable|date',
             'points'      => 'nullable|integer|min:0|max:1000',
+            'draft'       => 'sometimes|boolean',
+            'notify'      => 'sometimes|boolean',
         ]);
 
+        $title = trim((string) ($validated['title'] ?? ''));
+        $isDraft = ($validated['draft'] ?? false) || $title === '';
+        if ($title === '') {
+            $title = 'Untitled Activity';
+        }
+
+        // Keep due_date as the instructor-entered local time (Asia/Manila).
         $activity = Activity::create([
-            ...$validated,
+            'title' => $title,
+            'description' => $validated['description'] ?? null,
+            'due_date' => $validated['due_date'] ?? null,
+            'points' => $validated['points'] ?? null,
             'class_id' => $classId,
         ]);
 
-        // Send notification to all students in the class
-        $this->sendNewActivityNotification($activity);
+        $shouldNotify = ! $isDraft && ($validated['notify'] ?? true);
+        if ($shouldNotify) {
+            $this->sendNewActivityNotification($activity);
+        }
 
         return $this->success(
-            ['activity' => $this->formatActivity($activity)],
-            'Activity created successfully.',
+            [
+                'activity' => $this->formatActivity($activity),
+                'is_draft' => $isDraft,
+                'next' => [
+                    'show' => url('/api/instructor/activities/'.$activity->id),
+                    'update' => url('/api/instructor/activities/'.$activity->id),
+                ],
+            ],
+            $isDraft
+                ? 'Draft activity created. Update title, due date, and files on the detail endpoint.'
+                : 'Activity created successfully.',
             201
         );
     }
@@ -794,18 +818,26 @@ public function getUnreadCount(Request $request)
             return $att;
         })->toArray();
 
+        $due = $activity->dueDatePayload();
+
         return [
             'id'                 => $activity->id,
             'class_id'           => $activity->class_id,
             'title'              => $activity->title,
             'description'        => $activity->description,
-            'due_date'           => $activity->due_date,
+            'due_date'           => $due['due_date'],
+            'due_at'             => $due['due_at'],
+            'due_date_display'   => $due['due_date_display'],
+            'timezone'           => $due['timezone'],
+            'is_past_due'        => $due['is_past_due'],
             'points'             => $activity->points,
             'max_points'         => $activity->maxPoints(),
             'attachments'        => $attachments,
             'submissions_count'  => $activity->submissions_count ?? null,
-            'created_at'         => $activity->created_at,
-            'updated_at'         => $activity->updated_at,
+            'created_at'         => optional($activity->created_at)?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
+            'updated_at'         => optional($activity->updated_at)?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
+            'server_time'        => now()->format('Y-m-d H:i:s'),
+            'server_time_iso'    => now()->toIso8601String(),
         ];
     }
 
@@ -892,7 +924,7 @@ public function getUnreadCount(Request $request)
                     'activity_title'  => $activity->title,
                     'class_id'        => $activity->classRoom->id,
                     'class_name'      => $activity->classRoom->name,
-                    'due_date'        => $activity->due_date?->format('Y-m-d H:i:s'),
+                    'due_date'        => $activity->dueDateString(),
                     'instructor_name' => $instructor->name,
                 ],
                 'clipboard-list',
@@ -928,7 +960,7 @@ public function getUnreadCount(Request $request)
                     'activity_title'  => $activity->title,
                     'class_id'        => $activity->classRoom->id,
                     'class_name'      => $activity->classRoom->name,
-                    'due_date'        => $activity->due_date?->format('Y-m-d H:i:s'),
+                    'due_date'        => $activity->dueDateString(),
                     'instructor_name' => $instructor->name,
                 ],
                 'pencil-alt',

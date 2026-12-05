@@ -28,7 +28,6 @@ use App\Http\Controllers\Secretary\SecretaryFileReportController;
 use App\Http\Controllers\Secretary\SecretaryNotificationController;
 use App\Http\Controllers\Instructor\InstructorFileReportController;
 use App\Http\Controllers\Admin\DocumentManagementController;
-use App\Http\Controllers\Admin\MemberModuleController;
 use App\Http\Controllers\Student\StudentDashboardController;
 use App\Http\Controllers\Student\StudentClassController;
 use App\Http\Controllers\Instructor\ActivityController;
@@ -249,6 +248,18 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     Route::get('/settings', [SuperAdminController::class, 'mailSettings'])->name('superadmin.settings');
     Route::post('/settings/mail', [SuperAdminController::class, 'updateMailSettings'])->name('superadmin.settings.mail');
 
+    Route::prefix('academic')->name('superadmin.academic.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\AcademicYearController::class, 'index'])->name('index');
+        Route::get('/classes', [\App\Http\Controllers\Admin\AcademicYearController::class, 'classes'])->name('classes');
+        Route::post('/years', [\App\Http\Controllers\Admin\AcademicYearController::class, 'storeYear'])->name('years.store');
+        Route::put('/years/{academicYear}', [\App\Http\Controllers\Admin\AcademicYearController::class, 'updateYear'])->name('years.update');
+        Route::post('/years/{academicYear}/semesters', [\App\Http\Controllers\Admin\AcademicYearController::class, 'storeSemester'])->name('semesters.store');
+        Route::put('/semesters/{academicSemester}', [\App\Http\Controllers\Admin\AcademicYearController::class, 'updateSemester'])->name('semesters.update');
+        Route::get('/instructors', [\App\Http\Controllers\Admin\AcademicYearController::class, 'instructors'])->name('instructors');
+        Route::get('/instructors/{user}', [\App\Http\Controllers\Admin\AcademicYearController::class, 'instructorShow'])->name('instructors.show')->whereNumber('user');
+        Route::get('/years/{academicYear}/semesters.json', [\App\Http\Controllers\Admin\AcademicYearController::class, 'semestersJson'])->name('years.semesters');
+    });
+
     Route::prefix('documents')->name('superadmin.documents.')->group(function () {
         Route::get('/', [DocumentManagementController::class, 'index'])->name('index');
         Route::get('/create', [DocumentManagementController::class, 'create'])->name('create');
@@ -285,13 +296,6 @@ Route::middleware(['auth', 'role:super_admin,admin'])->prefix('superadmin')->gro
     Route::delete('/content/{content}', [SuperAdminController::class, 'deleteContent'])->name('superadmin.content.destroy');
     Route::get('/content/{content}', [SuperAdminController::class, 'showContent'])->name('superadmin.content.show');
 
-    Route::get('/modules', [MemberModuleController::class, 'index'])->name('superadmin.modules.index');
-    Route::get('/modules/create', [MemberModuleController::class, 'create'])->name('superadmin.modules.create');
-    Route::post('/modules', [MemberModuleController::class, 'store'])->name('superadmin.modules.store');
-    Route::get('/modules/{module}', [MemberModuleController::class, 'show'])->name('superadmin.modules.show');
-    Route::get('/modules/{module}/edit', [MemberModuleController::class, 'edit'])->name('superadmin.modules.edit');
-    Route::put('/modules/{module}', [MemberModuleController::class, 'update'])->name('superadmin.modules.update');
-    Route::delete('/modules/{module}', [MemberModuleController::class, 'destroy'])->name('superadmin.modules.destroy');
     Route::get('/franchise/requests', [SuperAdminController::class, 'applyRequests'])->name('superadmin.franchise.requests');
     Route::post('/franchise/requests/{applyRequest}', [SuperAdminController::class, 'updateApplyRequest'])->name('superadmin.franchise.requests.update');
     Route::get('/franchise/applications', [SuperAdminController::class, 'franchiseApplications'])->name('superadmin.franchise.applications');
@@ -704,10 +708,13 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('role:cbma_student');
 });
 
-// Instructor
+// Instructor — keep old class-scoped URL, but send to the dedicated Activities create page
 Route::middleware(['auth', 'role:instructor_admin', 'class.exists'])->group(function () {
-    Route::get('/instructor/class/{class}/activities',
-        [ActivityController::class, 'index'])->name('instructor.class.activities.index');
+    Route::get('/instructor/class/{class}/activities', function ($class) {
+        $classId = is_object($class) ? $class->id : $class;
+
+        return redirect()->route('instructor.activities.index', ['class_id' => $classId]);
+    })->name('instructor.class.activities.index');
 });
 
 // Notification / bookmark links often point here. Send each role to the right page.
@@ -1538,12 +1545,18 @@ Route::prefix('subadmin')->middleware(['auth', 'role:sub_admin'])->group(functio
 
 
 
-//for thumbnail haha
-// Add to your routes/web.php for testing
-Route::get('/images/{name}', function($name) {
+// Placeholder only when the real public/images file is missing.
+Route::get('/images/{name}', function ($name) {
+    $safe = basename((string) $name);
+    $path = public_path('images/' . $safe);
+
+    if (is_file($path)) {
+        return response()->file($path);
+    }
+
     $width = 400;
     $height = 200;
-    $text = ucfirst(str_replace(['-', '.jpg'], [' ', ''], $name));
+    $text = ucfirst(str_replace(['-', '.jpg', '.png', '.webp'], [' ', '', '', ''], $safe));
 
     $image = imagecreate($width, $height);
     $bg = imagecolorallocate($image, 240, 240, 240);
@@ -1551,9 +1564,12 @@ Route::get('/images/{name}', function($name) {
 
     imagestring($image, 5, 150, 90, $text, $textColor);
 
-    header('Content-Type: image/jpeg');
+    ob_start();
     imagejpeg($image);
     imagedestroy($image);
+    $binary = ob_get_clean();
+
+    return response($binary, 200)->header('Content-Type', 'image/jpeg');
 })->name('placeholder');
 
 

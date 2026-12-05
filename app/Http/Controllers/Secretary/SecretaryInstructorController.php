@@ -52,22 +52,37 @@ class SecretaryInstructorController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge([
+            'phone' => \App\Support\PersonName::normalizePhone($request->input('phone')),
+        ]);
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'first_name' => \App\Support\PersonName::partRules(true),
+            'middle_name' => \App\Support\PersonName::partRules(false),
+            'last_name' => \App\Support\PersonName::partRules(true),
+            'extension_name' => \App\Support\PersonName::partRules(false, 20),
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['required', 'digits:11', 'unique:users,phone'],
+            'phone' => \App\Support\PersonName::phoneRules(true),
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
-            'phone.digits' => 'Phone number must be exactly 11 digits.',
+            'first_name.required' => 'First name is required.',
+            'last_name.required' => 'Last name is required.',
+            'first_name.regex' => 'First name may only contain letters.',
+            'middle_name.regex' => 'Middle name may only contain letters.',
+            'last_name.regex' => 'Last name may only contain letters.',
+            'extension_name.regex' => 'Extension may only contain letters (e.g. Jr, Sr, III).',
+            'phone.digits' => 'Phone number must be exactly 11 digits (numbers only).',
+            'phone.regex' => 'Phone number must be exactly 11 digits (numbers only).',
             'phone.unique' => 'This phone number is already in use.',
         ]);
 
         $password = $validated['password'];
+        $fullName = \App\Support\PersonName::compose($validated);
 
         $instructor = User::create([
-            'name' => $validated['name'],
+            'name' => $fullName,
             'email' => $validated['email'],
-            'phone' => $validated['phone'] ?? null,
+            'phone' => $validated['phone'],
             'role' => 'instructor_admin',
             'password' => Hash::make($password),
             'is_active' => true,
@@ -108,11 +123,23 @@ class SecretaryInstructorController extends Controller
             ->whereDate('date', today())
             ->first();
 
+        $academicYears = \App\Models\AcademicYear::query()
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->whereNull('ends_on')
+                    ->orWhereDate('ends_on', '>=', now()->toDateString());
+            })
+            ->with(['semesters' => fn ($q) => $q->where('is_active', true)->orderBy('starts_on')->orderBy('id')])
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->get();
+
         return view('secretary.instructors.show', compact(
             'instructor',
             'classes',
             'activities',
-            'presentToday'
+            'presentToday',
+            'academicYears'
         ));
     }
 
@@ -120,18 +147,32 @@ class SecretaryInstructorController extends Controller
     {
         $instructor = $this->instructor($instructor);
 
+        $request->merge([
+            'phone' => \App\Support\PersonName::normalizePhone($request->input('phone')),
+        ]);
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'first_name' => \App\Support\PersonName::partRules(true),
+            'middle_name' => \App\Support\PersonName::partRules(false),
+            'last_name' => \App\Support\PersonName::partRules(true),
+            'extension_name' => \App\Support\PersonName::partRules(false, 20),
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($instructor->id)],
-            'phone' => ['required', 'digits:11', Rule::unique('users', 'phone')->ignore($instructor->id)],
+            'phone' => \App\Support\PersonName::phoneRules(true, $instructor->id),
             'is_active' => ['nullable', 'boolean'],
         ], [
-            'phone.digits' => 'Phone number must be exactly 11 digits.',
+            'first_name.required' => 'First name is required.',
+            'last_name.required' => 'Last name is required.',
+            'first_name.regex' => 'First name may only contain letters.',
+            'middle_name.regex' => 'Middle name may only contain letters.',
+            'last_name.regex' => 'Last name may only contain letters.',
+            'extension_name.regex' => 'Extension may only contain letters (e.g. Jr, Sr, III).',
+            'phone.digits' => 'Phone number must be exactly 11 digits (numbers only).',
+            'phone.regex' => 'Phone number must be exactly 11 digits (numbers only).',
             'phone.unique' => 'This phone number is already in use.',
         ]);
 
         $instructor->update([
-            'name' => $validated['name'],
+            'name' => \App\Support\PersonName::compose($validated),
             'email' => $validated['email'],
             'phone' => $validated['phone'],
             'is_active' => $request->boolean('is_active'),
@@ -151,7 +192,21 @@ class SecretaryInstructorController extends Controller
             'subject' => ['nullable', 'string', 'max:255'],
             'schedule' => ['nullable', 'string', 'max:255'],
             'room' => ['nullable', 'string', 'max:255'],
+            'academic_year_id' => ['required', 'exists:academic_years,id'],
+            'academic_semester_id' => [
+                'required',
+                'exists:academic_semesters,id',
+                \Illuminate\Validation\Rule::exists('academic_semesters', 'id')->where(function ($query) use ($request) {
+                    $query->where('academic_year_id', (int) $request->input('academic_year_id'))
+                        ->where('is_active', true);
+                }),
+            ],
+        ], [
+            'academic_year_id.required' => 'Select an academic year created by the Dean.',
+            'academic_semester_id.required' => 'Select a semester for this class.',
         ]);
+
+        $semester = \App\Models\AcademicSemester::findOrFail($validated['academic_semester_id']);
 
         $class = ClassRoom::create([
             'name' => $validated['class_name'],
@@ -159,6 +214,8 @@ class SecretaryInstructorController extends Controller
             'schedule' => $validated['schedule'] ?? null,
             'room' => $validated['room'] ?? null,
             'instructor_id' => $instructor->id,
+            'academic_semester_id' => $semester->id,
+            'semester_ends_at' => optional($semester->ends_on)?->toDateString(),
             'join_code' => $this->uniqueJoinCode(),
         ]);
 

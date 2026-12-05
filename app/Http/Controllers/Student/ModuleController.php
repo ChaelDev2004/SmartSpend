@@ -35,6 +35,7 @@ class ModuleController extends Controller
 
             if ($selectedClass && $classIds->contains((int) $selectedClass->id)) {
                 $modules = ClassModule::where('class_id', $selectedClass->id)
+                    ->forStudents()
                     ->with('classRoom')
                     ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
                     ->latest()
@@ -42,6 +43,7 @@ class ModuleController extends Controller
             }
         } elseif ($classIds->isNotEmpty()) {
             $modules = ClassModule::whereIn('class_id', $classIds)
+                ->forStudents()
                 ->with('classRoom')
                 ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
                 ->latest()
@@ -70,6 +72,11 @@ class ModuleController extends Controller
                 ->with('error', 'You are not enrolled in this class.');
         }
 
+        if (! $module->isForStudents()) {
+            return redirect()->route('student.modules.index')
+                ->with('error', 'This module is not available for students.');
+        }
+
         $module->recordView((int) $studentId);
 
         return view('student.modules.show', compact('module'));
@@ -82,6 +89,10 @@ class ModuleController extends Controller
 
         if (! $module->classRoom || ! $module->classRoom->hasStudent($studentId)) {
             abort(403);
+        }
+
+        if (! $module->isForStudents()) {
+            abort(403, 'This module is not available for students.');
         }
 
         $attachment = collect($module->attachments ?? [])->firstWhere('id', $attachmentId);

@@ -16,19 +16,36 @@
         <h2 id="create-instructor">New instructor account</h2>
         <form method="POST" action="{{ route('secretary.instructors.store') }}" class="sec-form">
             @csrf
-            <div class="sec-field">
-                <label for="name">Name</label>
-                <input id="name" name="name" value="{{ old('name') }}" required>
-                @error('name') <span class="sec-error">{{ $message }}</span> @enderror
+            <div class="sec-grid">
+                <div class="sec-field">
+                    <label for="first_name">First name</label>
+                    <input id="first_name" name="first_name" value="{{ old('first_name') }}" required placeholder="Juan" autocomplete="given-name">
+                    @error('first_name') <span class="sec-error">{{ $message }}</span> @enderror
+                </div>
+                <div class="sec-field">
+                    <label for="middle_name">Middle name</label>
+                    <input id="middle_name" name="middle_name" value="{{ old('middle_name') }}" placeholder="Santos (optional)" autocomplete="additional-name">
+                    @error('middle_name') <span class="sec-error">{{ $message }}</span> @enderror
+                </div>
+                <div class="sec-field">
+                    <label for="last_name">Last name</label>
+                    <input id="last_name" name="last_name" value="{{ old('last_name') }}" required placeholder="Dela Cruz" autocomplete="family-name">
+                    @error('last_name') <span class="sec-error">{{ $message }}</span> @enderror
+                </div>
+                <div class="sec-field">
+                    <label for="extension_name">Extension</label>
+                    <input id="extension_name" name="extension_name" value="{{ old('extension_name') }}" placeholder="Jr / Sr / III (optional)" maxlength="20">
+                    @error('extension_name') <span class="sec-error">{{ $message }}</span> @enderror
+                </div>
             </div>
             <div class="sec-field">
                 <label for="email">Email</label>
-                <input id="email" name="email" type="email" value="{{ old('email') }}" required>
+                <input id="email" name="email" type="email" value="{{ old('email') }}" required placeholder="login email (not used as name)">
                 @error('email') <span class="sec-error">{{ $message }}</span> @enderror
             </div>
             <div class="sec-field">
                 <label for="phone">Phone</label>
-                <input id="phone" name="phone" type="text" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" minlength="11" value="{{ old('phone') }}" required placeholder="11 digits" autocomplete="tel">
+                <input id="phone" name="phone" type="tel" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" minlength="11" value="{{ old('phone') }}" required placeholder="11 digits only" autocomplete="tel">
                 @error('phone') <span class="sec-error">{{ $message }}</span> @enderror
             </div>
             <div class="sec-field">

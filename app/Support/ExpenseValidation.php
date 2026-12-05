@@ -71,6 +71,36 @@ class ExpenseValidation
     }
 
     /**
+     * Block new expense transactions until the user has recorded at least some income.
+     * Existing expense rows may still be edited when $alreadyExpense is true.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    public static function assertExpenseRequiresIncome(
+        array $validated,
+        ?string $fallbackType = null,
+        ?int $userId = null,
+        bool $alreadyExpense = false
+    ): array {
+        $type = $validated['type'] ?? $fallbackType;
+
+        if ($type !== 'expense' || $alreadyExpense) {
+            return $validated;
+        }
+
+        $incomeTotal = (float) Expense::forUser($userId ?? Auth::id())->income()->sum('amount');
+
+        if ($incomeTotal <= 0) {
+            throw ValidationException::withMessages([
+                'type' => 'Add income first before recording expenses.',
+            ]);
+        }
+
+        return $validated;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function moneyRules(bool $required = true, float $min = 0.01): array
@@ -184,7 +214,7 @@ class ExpenseValidation
 
             if ($taken) {
                 throw ValidationException::withMessages([
-                    'name' => 'You already have a milestone with this name.',
+                    'name' => 'You already have an achievement goal with this name.',
                 ]);
             }
         }

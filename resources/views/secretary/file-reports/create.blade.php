@@ -10,14 +10,14 @@
     $formats = \App\Services\DocumentManagementService::allowedFormatsLabel();
 @endphp
 <style>
-    .panel { background: #fff; border: 1px solid #d7e4df; border-radius: 16px; padding: 1.1rem 1.2rem 1.3rem; max-width: 720px; }
+    .panel { background: var(--sec-surface); border: 1px solid var(--sec-line); border-radius: 16px; padding: 1.1rem 1.2rem 1.3rem; max-width: 720px; }
     .label { display: block; font-weight: 700; margin-bottom: 0.35rem; font-size: 0.9rem; }
-    .field { width: 100%; border: 1px solid #d7e4df; border-radius: 12px; padding: 0.7rem 0.85rem; margin-bottom: 0.95rem; background: #fff; }
-    .help { color: #5d6f68; font-size: 0.82rem; margin: -0.55rem 0 0.95rem; }
+    .field { width: 100%; border: 1px solid var(--sec-line); border-radius: 12px; padding: 0.7rem 0.85rem; margin-bottom: 0.95rem; background: var(--sec-surface); color: var(--sec-ink); }
+    .help { color: var(--sec-muted); font-size: 0.82rem; margin: -0.55rem 0 0.95rem; }
     .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-    .btn { display: inline-flex; align-items: center; gap: 0.45rem; text-decoration: none; border-radius: 12px; padding: 0.7rem 0.95rem; font-weight: 700; background: #0e7c6b; color: #fff; border: 0; cursor: pointer; }
-    .btn.secondary { background: #fff; color: #102018; border: 1px solid #d7e4df; }
-    .err { color: #c0392b; font-size: 0.82rem; margin: -0.55rem 0 0.85rem; }
+    .btn { display: inline-flex; align-items: center; gap: 0.45rem; text-decoration: none; border-radius: 12px; padding: 0.7rem 0.95rem; font-weight: 700; background: var(--sec-accent); color: var(--sec-on-accent); border: 0; cursor: pointer; }
+    .btn.secondary { background: var(--sec-surface); color: var(--sec-ink); border: 1px solid var(--sec-line); }
+    .err { color: var(--sec-danger); font-size: 0.82rem; margin: -0.55rem 0 0.85rem; }
 </style>
 
 <form class="panel" method="POST" action="{{ route('secretary.file-reports.store') }}" enctype="multipart/form-data">

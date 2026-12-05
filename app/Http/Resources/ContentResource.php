@@ -22,6 +22,9 @@ class ContentResource extends JsonResource
         $fileUrl = $this->file_path
             ? \App\Support\FilePreview::storageUrl($this->file_path)
             : null;
+        $fileType = strtolower((string) ($this->file_type
+            ?: ($this->file_path ? pathinfo((string) $this->file_path, PATHINFO_EXTENSION) : '')));
+        $fileType = $fileType !== '' ? $fileType : null;
 
         return [
             'id' => $this->id,
@@ -41,9 +44,14 @@ class ContentResource extends JsonResource
 
             'image_url' => $this->type === 'image' ? $fileUrl : ($this->first_image ?: null),
             'file_url' => $fileUrl,
-            'file_type' => $this->file_type
-                ?: ($fileUrl ? strtolower((string) pathinfo((string) $this->file_path, PATHINFO_EXTENSION)) : null),
+            'file_type' => $fileType,
             'file_name' => $this->file_path ? basename((string) $this->file_path) : null,
+            'mime_type' => $this->file_path
+                ? \App\Support\FilePreview::mime((string) $this->file_path, '')
+                : null,
+            'kind' => $this->type ?: ($this->file_path
+                ? \App\Support\FilePreview::kind((string) $this->file_path, '')
+                : null),
             'video_url' => $this->type === 'video'
                 ? ($this->video_url ?: $fileUrl)
                 : null,

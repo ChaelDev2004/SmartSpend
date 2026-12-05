@@ -103,6 +103,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::post('attendance/scan', [AttendanceScanController::class, 'scan'])->name('attendance.scan');
         Route::get('attendance/today', [AttendanceScanController::class, 'today'])->name('attendance.today');
 
+        // Academic calendar (Dean-managed; instructors select only)
+        Route::get('academic-years', [InstructorDashboardController::class, 'academicYears'])->name('academic-years');
+
         // Classes
         Route::get('classes', [InstructorDashboardController::class, 'classList'])->name('classes.list');
         Route::get('classes/archive', [InstructorDashboardController::class, 'archivedClassList'])->name('classes.archive');

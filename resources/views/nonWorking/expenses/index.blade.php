@@ -3,8 +3,8 @@
 @section('title', 'Expenses')
 @section('page-title', 'Expenses')
 @section('heading', 'Expenses')
-@section('subheading', 'Income, spending, limits, and goals')
-@section('subtitle', 'Track income, spending, limits, and saving goals.')
+@section('subheading', 'Income, spending, limits, and money achievements')
+@section('subtitle', 'Track income, spending, limits, and unlock money achievements.')
 
 @php
     $expenseRoute = $expenseRoute ?? 'nonWorking.expenses';
@@ -17,6 +17,7 @@
         'Health' => 'fa-heart-pulse',
         'Education' => 'fa-graduation-cap',
         'Shopping' => 'fa-shopping-bag',
+        'Savings' => 'fa-piggy-bank',
         'Salary' => 'fa-briefcase',
         'Allowance' => 'fa-hand-holding-dollar',
         'Freelance' => 'fa-laptop',
@@ -24,13 +25,19 @@
         'Gift' => 'fa-gift',
         'Others' => 'fa-tag',
     ];
-    $formType = old('type', optional($editing)->type ?? 'expense');
+    $hasIncome = $hasIncome ?? false;
+    $blockNewExpense = ! $hasIncome && ! $editing;
+    $defaultType = $hasIncome ? 'expense' : 'income';
+    $formType = old('type', optional($editing)->type ?? $defaultType);
+    if ($blockNewExpense && $formType === 'expense') {
+        $formType = 'income';
+    }
     $formCategory = old('category', optional($editing)->category ?? ($formType === 'income' ? 'Salary' : 'Food'));
     $existingDate = optional($editing)->transaction_date;
     $formDate = old('transaction_date', $existingDate ? $existingDate->format('Y-m-d') : now()->format('Y-m-d'));
     $filters = array_filter([
         'period' => $period,
-        'type' => $type,
+        'tx_type' => $type,
         'category' => $category,
         'search' => $search,
     ]);
@@ -105,9 +112,9 @@
         <a href="{{ route($expenseRoute.'.index', array_merge($filters, ['tab' => 'goals'])) }}"
            class="{{ $tab === 'goals' ? 'is-active' : '' }}"
            @if ($tab === 'goals') aria-current="page" @endif>
-            <i class="fas fa-bullseye" aria-hidden="true"></i> Financial Milestones
+            <i class="fas fa-trophy" aria-hidden="true"></i> Achievements
             @if ($savingGoals->isNotEmpty())
-                <span>{{ $savingGoals->count() }}</span>
+                <span>{{ $savingGoals->filter(fn ($g) => $g->isAchieved())->count() }}/{{ $savingGoals->count() }}</span>
             @endif
         </a>
     </nav>
@@ -117,17 +124,31 @@
         <div class="spend-side">
         <section class="spend-card spend-entry">
             <h3>{{ $editing ? 'Edit transaction' : 'Add transaction' }}</h3>
-            <form method="POST" action="{{ $editing ? route($expenseRoute.'.update', $editing) : route($expenseRoute.'.store') }}">
+            @if ($blockNewExpense)
+                <div class="spend-flash spend-flash-err" role="status" style="margin-bottom:.85rem;">
+                    Add income first before you can record expenses.
+                </div>
+            @elseif (! $hasIncome)
+                <p class="spend-note" style="margin-top:0;">Add income to unlock new expense entries.</p>
+            @endif
+            <form method="POST"
+                  id="spendEntryForm"
+                  action="{{ $editing ? route($expenseRoute.'.update', $editing) : route($expenseRoute.'.store') }}"
+                  data-has-income="{{ $hasIncome ? '1' : '0' }}">
                 @csrf
                 @if ($editing)
                     @method('PUT')
                 @endif
                 <input type="hidden" name="period" value="{{ $period }}">
+                <input type="hidden" name="tab" value="transactions">
 
                 <fieldset class="spend-types">
                     <legend class="visually-hidden">Transaction type</legend>
-                    <label class="{{ $formType === 'expense' ? 'is-active' : '' }}">
-                        <input type="radio" name="type" value="expense" {{ $formType === 'expense' ? 'checked' : '' }}>
+                    <label class="{{ $formType === 'expense' ? 'is-active' : '' }} {{ $blockNewExpense ? 'is-disabled' : '' }}"
+                           title="{{ $blockNewExpense ? 'Add income first' : '' }}">
+                        <input type="radio" name="type" value="expense"
+                               {{ $formType === 'expense' ? 'checked' : '' }}
+                               {{ $blockNewExpense ? 'disabled' : '' }}>
                         <i class="fas fa-minus" aria-hidden="true"></i> Expense
                     </label>
                     <label class="{{ $formType === 'income' ? 'is-active is-in' : '' }}">
@@ -136,6 +157,10 @@
                     </label>
                 </fieldset>
                 @error('type') <p class="spend-error">{{ $message }}</p> @enderror
+                @if ($blockNewExpense)
+                    {{-- Ensure type submits as income when expense radio is disabled --}}
+                    <input type="hidden" name="type" value="income">
+                @endif
 
                 <label class="spend-field">
                     <span>Amount</span>
@@ -172,7 +197,7 @@
                 @error('notes') <p class="spend-error">{{ $message }}</p> @enderror
 
                 <div class="spend-actions">
-                    <button type="submit" class="spend-btn">
+                    <button type="submit" class="spend-btn" id="spendEntrySubmit">
                         <i class="fas fa-{{ $editing ? 'save' : 'plus' }}" aria-hidden="true"></i>
                         {{ $editing ? 'Save changes' : 'Add transaction' }}
                     </button>
@@ -209,12 +234,12 @@
         <section class="spend-card spend-ledger">
             <div class="spend-list-head">
                 <h3>Transactions <span>{{ $transactions->total() }}</span></h3>
-                <form method="GET" action="{{ route($expenseRoute.'.index') }}" class="spend-filters">
+                <form method="GET" action="{{ route($expenseRoute.'.index') }}" class="spend-filters" id="spendFilterForm">
                     <input type="hidden" name="period" value="{{ $period }}">
                     <input type="hidden" name="tab" value="transactions">
                     <label>
                         <span class="visually-hidden">Type</span>
-                        <select name="type" onchange="this.form.submit()">
+                        <select name="tx_type" onchange="this.form.submit()">
                             <option value="">All types</option>
                             <option value="expense" {{ $type === 'expense' ? 'selected' : '' }}>Expenses</option>
                             <option value="income" {{ $type === 'income' ? 'selected' : '' }}>Income</option>
@@ -279,45 +304,82 @@
         @include('nonWorking.expenses.partials.plans', ['panel' => $tab])
     @endif
 </div>
+
+@if (session('achievement'))
+    @php $achievement = session('achievement'); @endphp
+    <div class="spend-achieve-modal" id="achievementModal" role="dialog" aria-modal="true" aria-labelledby="achievementTitle">
+        <div class="spend-achieve-dialog">
+            <div class="spend-achieve-burst" aria-hidden="true"></div>
+            <div class="spend-achieve-icon"><i class="fas fa-trophy"></i></div>
+            <p class="spend-kicker" style="margin-bottom:.4rem;">Achievement unlocked</p>
+            <h3 id="achievementTitle">{{ $achievement['title'] ?? 'Congrats!' }}</h3>
+            <p>{{ $achievement['message'] ?? 'You hit your money goal.' }}</p>
+            <div class="spend-achieve-prize">
+                <strong>{{ $achievement['amount'] ?? '' }}</strong>
+                <span>{{ $achievement['name'] ?? 'Goal' }}</span>
+            </div>
+            <button type="button" class="spend-btn" id="achievementCloseBtn">
+                <i class="fas fa-thumbs-up" aria-hidden="true"></i> Awesome!
+            </button>
+        </div>
+    </div>
+@endif
 @endsection
 
 @push('scripts')
 <script>
     (function () {
+        const entryForm = document.getElementById('spendEntryForm');
         const categories = {
             expense: @json($expenseCategories),
             income: @json($incomeCategories)
         };
         const select = document.getElementById('spend-category');
-        const radios = document.querySelectorAll('input[name="type"]');
-        const current = @json($formCategory);
+        const radios = entryForm
+            ? entryForm.querySelectorAll('input[name="type"][type="radio"]')
+            : [];
+        let preferredCategory = @json($formCategory);
+        const hasIncome = entryForm ? entryForm.dataset.hasIncome === '1' : true;
 
         function fill(type) {
+            if (!select) return;
+            if (!hasIncome && type === 'expense' && !@json((bool) $editing)) {
+                type = 'income';
+            }
             const list = categories[type] || categories.expense;
             select.innerHTML = '';
             list.forEach(function (name) {
                 const option = document.createElement('option');
                 option.value = name;
                 option.textContent = name;
-                if (name === current) option.selected = true;
+                if (name === preferredCategory) option.selected = true;
                 select.appendChild(option);
             });
-            if (!list.includes(current) && select.options.length) {
+            if (!list.includes(preferredCategory) && select.options.length) {
                 select.options[0].selected = true;
+                preferredCategory = select.options[0].value;
             }
-            document.querySelectorAll('.spend-types label').forEach(function (label) {
-                const input = label.querySelector('input');
-                label.classList.toggle('is-active', input && input.checked);
-                label.classList.toggle('is-in', input && input.checked && input.value === 'income');
-            });
+            if (entryForm) {
+                entryForm.querySelectorAll('.spend-types label').forEach(function (label) {
+                    const input = label.querySelector('input[type="radio"]');
+                    label.classList.toggle('is-active', !!(input && input.checked));
+                    label.classList.toggle('is-in', !!(input && input.checked && input.value === 'income'));
+                });
+            }
         }
 
         radios.forEach(function (radio) {
-            radio.addEventListener('change', function () { fill(radio.value); });
+            radio.addEventListener('change', function () {
+                // Reset preferred category when switching expense/income so validation matches type.
+                preferredCategory = (categories[radio.value] || [])[0] || '';
+                fill(radio.value);
+            });
         });
 
-        const checked = document.querySelector('input[name="type"]:checked');
-        fill(checked ? checked.value : 'expense');
+        const checked = entryForm
+            ? entryForm.querySelector('input[name="type"][type="radio"]:checked')
+            : null;
+        fill(checked ? checked.value : (hasIncome ? 'expense' : 'income'));
 
         function sanitizeMoney(value) {
             var cleaned = String(value || '').replace(/[^\d.]/g, '');
@@ -351,6 +413,28 @@
                 input.value = sanitizeMoney(text);
             });
         });
+
+        document.querySelectorAll('.spend-preset').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = document.getElementById('achievementTarget');
+                if (!target) return;
+                target.value = btn.getAttribute('data-target') || '';
+                target.focus();
+            });
+        });
+
+        var modal = document.getElementById('achievementModal');
+        if (modal) {
+            var closeBtn = document.getElementById('achievementCloseBtn');
+            var closeModal = function () { modal.classList.add('is-hidden'); };
+            if (closeBtn) closeBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) closeModal();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') closeModal();
+            });
+        }
     })();
 </script>
 @endpush
@@ -411,8 +495,13 @@
         gap: .85rem 1.5rem;
         align-items: end;
     }
-    .spend-kicker { margin: 0 0 .75rem; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8ee0cc; }
+    .spend-kicker { margin: 0 0 .35rem; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8ee0cc; }
     .spend-hero-card { min-width: 0; }
+    .spend-balance { min-width: 0; }
+    .spend-balance-label { margin: 0; font-size: .78rem; font-weight: 700; color: #d7efe7; }
+    .spend-balance-amount { margin: .15rem 0 0; font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .spend-balance-amount.is-down { color: #ffd0c2; }
+    .spend-balance-sub { margin: .35rem 0 0; font-size: .72rem; font-weight: 600; color: #c5e4da; line-height: 1.35; }
     .spend-hero-side { display: flex; gap: 1.1rem; align-self: center; }
     .spend-hero-metric { display: flex; align-items: center; gap: .65rem; }
     .spend-hero-metric p { margin: 0; color: #d7efe7; font-size: .78rem; font-weight: 700; }
@@ -422,175 +511,6 @@
     .spend-periods { grid-column: 1 / -1; display: flex; gap: .35rem; flex-wrap: wrap; }
     .spend-periods a { color: #d7efe7; text-decoration: none; font-weight: 700; font-size: .82rem; padding: .38rem .75rem; border-radius: 999px; background: rgba(255,255,255,.08); }
     .spend-periods a.is-active { background: #e7f5f1; color: #0b1714; }
-
-    /* From Uiverse.io by Praashoo7 */
-    .flip-card {
-        background-color: transparent;
-        width: 280px;
-        height: 180px;
-        perspective: 1000px;
-        color: white;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .heading_8264 {
-        position: absolute;
-        letter-spacing: .2em;
-        font-size: .55em;
-        top: 1.6em;
-        right: 1.4em;
-        margin: 0;
-        font-weight: 700;
-    }
-    .logo { position: absolute; top: 6.2em; right: 1.15em; }
-    .chip { position: absolute; top: 2.1em; left: 1.4em; }
-    .contactless { position: absolute; top: 2.7em; left: 4.4em; opacity: .9; }
-    .number {
-        position: absolute;
-        font-weight: 800;
-        font-size: .95em;
-        top: 7.2em;
-        left: 1.35em;
-        margin: 0;
-        letter-spacing: .04em;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
-    .number.is-down { color: #ffd0c2; }
-    .valid_thru {
-        position: absolute;
-        font-weight: 700;
-        font-size: .42em;
-        top: 12.4em;
-        left: 3.1em;
-        margin: 0;
-        letter-spacing: .08em;
-        opacity: .8;
-    }
-    .date_8264 {
-        position: absolute;
-        font-weight: 700;
-        font-size: .58em;
-        top: 13.5em;
-        left: 3.1em;
-        margin: 0;
-    }
-    .name {
-        position: absolute;
-        font-weight: 700;
-        font-size: .55em;
-        top: 16.1em;
-        left: 1.8em;
-        margin: 0;
-        max-width: 70%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        text-align: left;
-    }
-    .sr-card-meta {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        border: 0;
-    }
-    .strip {
-        position: absolute;
-        width: 100%;
-        height: 1.5em;
-        top: 2.1em;
-        left: 0;
-        background: repeating-linear-gradient(
-            45deg,
-            #303030,
-            #303030 10px,
-            #202020 10px,
-            #202020 20px
-        );
-    }
-    .mstrip {
-        position: absolute;
-        background-color: rgb(255, 255, 255);
-        width: 9em;
-        height: .85em;
-        top: 5em;
-        left: .9em;
-        border-radius: 2.5px;
-    }
-    .sstrip {
-        position: absolute;
-        background-color: rgb(255, 255, 255);
-        width: 4.1em;
-        height: .85em;
-        top: 5em;
-        left: 10.3em;
-        border-radius: 2.5px;
-    }
-    .code {
-        font-weight: 700;
-        text-align: center;
-        margin: .15em 0 0;
-        color: black;
-        font-size: .75em;
-    }
-    .flip-back-stats {
-        position: absolute;
-        left: 1em;
-        right: 1em;
-        bottom: 1em;
-        display: grid;
-        gap: .35rem;
-        text-align: left;
-    }
-    .flip-back-stats p {
-        margin: 0;
-        display: flex;
-        justify-content: space-between;
-        gap: .75rem;
-        font-size: .68em;
-    }
-    .flip-back-stats span { opacity: .75; font-weight: 600; }
-    .flip-back-stats strong { font-variant-numeric: tabular-nums; }
-    .flip-card-inner {
-        position: relative;
-        width: 100%;
-        height: 100%;
-        text-align: center;
-        transition: transform .8s;
-        transform-style: preserve-3d;
-    }
-    .flip-card:hover .flip-card-inner,
-    .flip-card:focus-within .flip-card-inner {
-        transform: rotateY(180deg);
-    }
-    .flip-card-front,
-    .flip-card-back {
-        box-shadow: 0 8px 14px 0 rgba(0, 0, 0, .2);
-        position: absolute;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        width: 100%;
-        height: 100%;
-        -webkit-backface-visibility: hidden;
-        backface-visibility: hidden;
-        border-radius: 1rem;
-    }
-    .flip-card-front {
-        box-shadow: rgba(0, 0, 0, .4) 0 2px 2px, rgba(0, 0, 0, .3) 0 7px 13px -3px, rgba(0, 0, 0, .2) 0 -1px 0 inset;
-        background-color: #171717;
-    }
-    .flip-card-back {
-        box-shadow: rgba(0, 0, 0, .4) 0 2px 2px, rgba(0, 0, 0, .3) 0 7px 13px -3px, rgba(0, 0, 0, .2) 0 -1px 0 inset;
-        background-color: #171717;
-        transform: rotateY(180deg);
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .flip-card-inner { transition: none; }
-    }
     .spend-grid { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 1rem; align-items: start; }
     .spend-side { display: grid; gap: 1rem; position: sticky; top: 84px; }
     .spend-card { background: var(--spend-surface); border: 1px solid var(--spend-line); border-radius: 18px; padding: 1rem 1.05rem 1.05rem; box-shadow: 0 8px 22px rgba(15,23,42,.04); }
@@ -613,12 +533,19 @@
     .spend-amount-input input { border: 0; outline: none; background: transparent; }
     .spend-amount-input:focus-within { outline: 2px solid color-mix(in srgb, var(--spend-accent) 35%, transparent); border-color: var(--spend-accent); }
     .spend-types { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; border: 0; margin: 0; padding: 0; }
-    .spend-types label { display: flex; align-items: center; justify-content: center; gap: .4rem; border: 1.5px solid var(--spend-line); border-radius: 12px; padding: .62rem; font-weight: 700; color: var(--spend-ink); background: var(--spend-surface); cursor: pointer; }
+    .spend-types label { position: relative; display: flex; align-items: center; justify-content: center; gap: .4rem; border: 1.5px solid var(--spend-line); border-radius: 12px; padding: .62rem; font-weight: 700; color: var(--spend-ink); background: var(--spend-surface); cursor: pointer; }
     .spend-types label.is-active { background: #3f241c; color: #fff5ee; border-color: #3f241c; }
     .spend-types label.is-active.is-in { background: #0b1714; color: #f4fbf8; border-color: #0b1714; }
     [data-theme="dark"] .spend-types label.is-active { background: #9a3412; border-color: #9a3412; }
     [data-theme="dark"] .spend-types label.is-active.is-in { background: var(--spend-accent); border-color: var(--spend-accent); }
-    .spend-types input { position: absolute; opacity: 0; }
+    .spend-types input {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        margin: 0; opacity: 0; cursor: pointer; z-index: 1;
+    }
+    .spend-types label.is-disabled {
+        opacity: .45; cursor: not-allowed; filter: grayscale(.35);
+    }
+    .spend-types label.is-disabled input { cursor: not-allowed; }
     .spend-btn { border: 0; background: var(--spend-accent); color: #f4fbf8; border-radius: 12px; padding: .68rem .95rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; text-decoration: none; cursor: pointer; }
     .spend-btn:hover { filter: brightness(1.05); color: #fff; }
     .spend-btn-ghost { background: var(--spend-accent-soft); color: var(--spend-accent-2); }
@@ -664,6 +591,122 @@
     .spend-goal { align-items: flex-start; }
     .spend-add { display: flex; gap: .45rem; margin-top: .5rem; }
     .spend-add input { min-width: 0; flex: 1; }
+    .spend-achieve-list { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .85rem; }
+    .spend-achieve {
+        display: flex; align-items: flex-start; gap: .75rem;
+        padding: 1rem; border: 1px solid var(--spend-line); border-radius: 18px;
+        background: var(--spend-surface);
+    }
+    .spend-achieve.is-unlocked {
+        border-color: rgba(16,185,129,.28);
+        background: linear-gradient(135deg, rgba(16,185,129,.1), rgba(245,158,11,.08));
+    }
+    .spend-achieve-badge {
+        width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
+        display: grid; place-items: center; font-size: 1.1rem;
+        background: var(--spend-accent-soft); color: var(--spend-accent-2);
+    }
+    .spend-achieve.is-unlocked .spend-achieve-badge {
+        background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff;
+        box-shadow: 0 8px 18px rgba(217,119,6,.28);
+    }
+    .spend-achieve-body { flex: 1; min-width: 0; }
+    .spend-achieve-top { display: flex; justify-content: space-between; gap: .75rem; align-items: flex-start; }
+    .spend-achieve-top strong { display: block; color: var(--spend-ink); font-size: .98rem; }
+    .spend-achieve-tier { display: inline-block; margin-top: .2rem; font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--spend-accent-2); }
+    .spend-fill-stats {
+        display: grid; grid-template-columns: 1fr auto 1fr; gap: .55rem; align-items: end;
+        margin: .85rem 0 .55rem; text-align: center;
+    }
+    .spend-fill-label {
+        display: block; font-size: .68rem; font-weight: 800; letter-spacing: .05em;
+        text-transform: uppercase; color: var(--spend-muted); margin-bottom: .15rem;
+    }
+    .spend-fill-stats strong {
+        display: block; font-size: 1.05rem; font-weight: 800; color: var(--spend-ink);
+        font-variant-numeric: tabular-nums;
+    }
+    .spend-fill-of {
+        padding-bottom: .15rem; font-size: .78rem; font-weight: 800;
+        color: var(--spend-muted); text-transform: uppercase; letter-spacing: .04em;
+    }
+    .spend-progress { margin: .35rem 0 .55rem; }
+    .spend-progress-head {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: .5rem; margin-bottom: .4rem;
+        font-size: .78rem; font-weight: 800; color: var(--spend-muted);
+        text-transform: uppercase; letter-spacing: .04em;
+    }
+    .spend-progress-head strong { color: var(--spend-ink); font-size: .9rem; letter-spacing: 0; text-transform: none; }
+    .spend-progress-track {
+        height: 14px; border-radius: 999px; overflow: hidden;
+        background: rgba(15,23,42,.08); border: 1px solid var(--spend-line);
+    }
+    [data-theme="dark"] .spend-progress-track { background: rgba(148,163,184,.16); }
+    .spend-progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #0e7c6b, #14a38b 55%, #10b981);
+        border-radius: inherit;
+        transition: width .4s ease;
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+    }
+    .spend-progress-track.is-done .spend-progress-fill {
+        background: linear-gradient(90deg, #059669, #34d399);
+    }
+    .spend-progress-scale {
+        display: flex; justify-content: space-between; gap: .5rem;
+        margin-top: .3rem; font-size: .72rem; font-weight: 700; color: var(--spend-muted);
+    }
+    .spend-fill-caption { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
+    .spend-achieve-pill {
+        display: inline-flex; align-items: center; gap: .35rem;
+        padding: .32rem .6rem; border-radius: 999px; font-size: .74rem; font-weight: 800;
+        background: var(--spend-accent-soft); color: var(--spend-accent-2);
+    }
+    .spend-achieve-pill.is-win { background: rgba(16,185,129,.14); color: #047857; }
+    .spend-achieve-pill.is-need { background: rgba(245,158,11,.14); color: #b45309; }
+    .spend-achieve-pill.is-mute { background: transparent; border: 1px solid var(--spend-line); color: var(--spend-muted); }
+    .spend-preset-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+    .spend-preset {
+        border: 1px solid var(--spend-line); background: var(--spend-surface); color: var(--spend-ink);
+        border-radius: 999px; padding: .35rem .7rem; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer;
+    }
+    .spend-preset:hover { border-color: var(--spend-accent); color: var(--spend-accent-2); }
+    .spend-achieve-modal {
+        position: fixed; inset: 0; z-index: 12000; display: grid; place-items: center;
+        padding: 20px; background: rgba(15,23,42,.55); backdrop-filter: blur(4px);
+        animation: spendAchieveIn .25s ease both;
+    }
+    .spend-achieve-modal.is-hidden { display: none; }
+    .spend-achieve-dialog {
+        position: relative; width: min(420px, 100%); overflow: hidden;
+        background: var(--spend-surface); border: 1px solid var(--spend-line); border-radius: 22px;
+        box-shadow: 0 24px 60px rgba(15,23,42,.28); padding: 28px 22px 22px; text-align: center;
+    }
+    .spend-achieve-burst {
+        position: absolute; inset: -40% -20% auto; height: 180px;
+        background: radial-gradient(circle at 50% 80%, rgba(245,158,11,.35), transparent 65%);
+        pointer-events: none;
+    }
+    .spend-achieve-icon {
+        width: 68px; height: 68px; margin: 0 auto 12px; border-radius: 20px;
+        display: grid; place-items: center; font-size: 1.6rem; color: #fff;
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        box-shadow: 0 12px 28px rgba(217,119,6,.35);
+        animation: spendAchievePop .45s cubic-bezier(.2,1.4,.4,1) both;
+    }
+    .spend-achieve-dialog h3 {
+        margin: 0 0 8px; font-family: Fraunces, Georgia, serif; font-size: 1.55rem; color: var(--spend-ink);
+    }
+    .spend-achieve-dialog > p { margin: 0 0 14px; color: var(--spend-muted); line-height: 1.5; }
+    .spend-achieve-prize {
+        margin: 0 auto 16px; padding: 12px 14px; border-radius: 14px;
+        background: var(--spend-accent-soft); max-width: 280px;
+    }
+    .spend-achieve-prize strong { display: block; font-size: 1.35rem; color: var(--spend-accent-2); }
+    .spend-achieve-prize span { font-size: .85rem; font-weight: 700; color: var(--spend-ink); }
+    @keyframes spendAchieveIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes spendAchievePop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     .spend-pages { margin-top: .8rem; }
     .spend-pages .pagination { margin: 0; }
     .spend-pages .page-link { color: var(--spend-accent-2); }
@@ -674,7 +717,6 @@
         .spend-tabs { flex-direction: column; }
         .spend-side { position: static; }
         .spend-hero-side { justify-content: space-between; }
-        .flip-card { width: min(280px, 100%); }
         .spend-filters { width: 100%; }
         .spend-filters input { min-width: 0; flex: 1; }
     }

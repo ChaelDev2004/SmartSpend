@@ -9,19 +9,19 @@
     $accept = \App\Services\DocumentManagementService::acceptAttribute();
 @endphp
 <style>
-    .panel { background: #fff; border: 1px solid #d7e4df; border-radius: 16px; padding: 1.1rem 1.2rem 1.3rem; margin-bottom: 1rem; max-width: 820px; }
-    .meta { color: #5d6f68; line-height: 1.55; }
+    .panel { background: var(--sec-surface); border: 1px solid var(--sec-line); border-radius: 16px; padding: 1.1rem 1.2rem 1.3rem; margin-bottom: 1rem; max-width: 820px; }
+    .meta { color: var(--sec-muted); line-height: 1.55; }
     .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
-    .btn { display: inline-flex; align-items: center; gap: 0.45rem; text-decoration: none; border-radius: 12px; padding: 0.7rem 0.95rem; font-weight: 700; background: #0e7c6b; color: #fff; border: 0; cursor: pointer; }
-    .btn.secondary { background: #fff; color: #102018; border: 1px solid #d7e4df; }
-    .ok { border: 1px solid #9dcdb5; background: #eaf4ef; padding: 0.85rem 1rem; border-radius: 12px; margin-bottom: 1rem; max-width: 820px; }
+    .btn { display: inline-flex; align-items: center; gap: 0.45rem; text-decoration: none; border-radius: 12px; padding: 0.7rem 0.95rem; font-weight: 700; background: var(--sec-accent); color: var(--sec-on-accent); border: 0; cursor: pointer; }
+    .btn.secondary { background: var(--sec-surface); color: var(--sec-ink); border: 1px solid var(--sec-line); }
+    .ok { border: 1px solid color-mix(in srgb, var(--sec-ok-ink) 35%, var(--sec-line)); background: var(--sec-ok-bg); color: var(--sec-ok-ink); padding: 0.85rem 1rem; border-radius: 12px; margin-bottom: 1rem; max-width: 820px; }
     .badge { display: inline-flex; border-radius: 999px; padding: 0.2rem 0.6rem; font-size: 0.78rem; font-weight: 800; }
-    .badge.pending { background: #fff6e8; color: #8a5a00; }
-    .badge.handled { background: #e5f6ef; color: #0b6b45; }
+    .badge.pending { background: var(--sec-wait-bg); color: var(--sec-wait-ink); }
+    .badge.handled { background: var(--sec-ok-bg); color: var(--sec-ok-ink); }
     .label { display: block; font-weight: 700; margin-bottom: 0.35rem; font-size: 0.9rem; }
-    .field { width: 100%; border: 1px solid #d7e4df; border-radius: 12px; padding: 0.7rem 0.85rem; margin-bottom: 0.95rem; background: #fff; }
-    .reply { border-top: 1px solid #e6eeeb; padding-top: 0.9rem; margin-top: 0.9rem; }
-    .err { color: #c0392b; font-size: 0.82rem; margin: -0.55rem 0 0.85rem; }
+    .field { width: 100%; border: 1px solid var(--sec-line); border-radius: 12px; padding: 0.7rem 0.85rem; margin-bottom: 0.95rem; background: var(--sec-surface); color: var(--sec-ink); }
+    .reply { border-top: 1px solid var(--sec-line); padding-top: 0.9rem; margin-top: 0.9rem; }
+    .err { color: var(--sec-danger); font-size: 0.82rem; margin: -0.55rem 0 0.85rem; }
 </style>
 
 @if(session('success'))

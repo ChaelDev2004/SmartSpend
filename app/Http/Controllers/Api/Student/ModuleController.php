@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassModule;
+use App\Support\FilePreview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -71,6 +72,7 @@ class ModuleController extends Controller
         }
 
         $modules = $query
+            ->forStudents()
             ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
             ->latest()
             ->get()
@@ -110,6 +112,10 @@ class ModuleController extends Controller
             return $this->error('You are not enrolled in this class.', 403);
         }
 
+        if (! $module->isForStudents()) {
+            return $this->error('This module is not available for students.', 403);
+        }
+
         $module->recordView((int) $studentId);
         $module->refresh();
 
@@ -130,6 +136,10 @@ class ModuleController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
+        if (! $module->isForStudents()) {
+            return $this->error('This module is not available for students.', 403);
+        }
+
         $attachment = collect($module->attachments ?? [])->firstWhere('id', $attachmentId);
         if (! $attachment || empty($attachment['path']) || ! Storage::disk('public')->exists($attachment['path'])) {
             return $this->error('Attachment not found.', 404);
@@ -146,13 +156,22 @@ class ModuleController extends Controller
 
     private function formatModule(ClassModule $module, bool $withBody = false): array
     {
+        $attachments = collect($module->attachments ?? [])->map(function ($file) use ($module) {
+            $downloadUrl = isset($file['id'])
+                ? url("/api/student/modules/{$module->id}/attachments/{$file['id']}/download")
+                : null;
+
+            return FilePreview::attachmentPayload((array) $file, $downloadUrl);
+        })->values();
+
         $payload = [
             'id' => $module->id,
             'class_id' => $module->class_id,
             'class_name' => $module->classRoom->name ?? null,
             'title' => $module->title,
             'viewed_by_me' => (bool) ($module->viewed_by_me ?? false),
-            'attachments_count' => count($module->attachments ?? []),
+            'attachments_count' => $attachments->count(),
+            'attachments' => $attachments,
             'created_at' => optional($module->created_at)?->toIso8601String(),
             'updated_at' => optional($module->updated_at)?->toIso8601String(),
         ];
@@ -160,16 +179,6 @@ class ModuleController extends Controller
         if ($withBody) {
             $payload['description'] = $module->description;
             $payload['view_count'] = (int) ($module->view_count ?? 0);
-            $payload['attachments'] = collect($module->attachments ?? [])->map(fn ($file) => [
-                'id' => $file['id'] ?? null,
-                'original_name' => $file['original_name'] ?? 'File',
-                'type' => $file['type'] ?? null,
-                'size' => $file['size'] ?? null,
-                'category' => $file['category'] ?? 'file',
-                'download_url' => isset($file['id'])
-                    ? url("/api/student/modules/{$module->id}/attachments/{$file['id']}/download")
-                    : null,
-            ])->values();
             $payload['viewed_by_me'] = true;
         } else {
             $payload['description_preview'] = $module->description

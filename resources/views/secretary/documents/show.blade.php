@@ -7,21 +7,21 @@
 @section('content')
 <style>
     .panel {
-        background: #fff;
-        border: 1px solid #d7e4df;
+        background: var(--sec-surface);
+        border: 1px solid var(--sec-line);
         border-radius: 16px;
         padding: 1.1rem 1.2rem 1.3rem;
         max-width: 720px;
     }
-    .meta { color: #5d6f68; line-height: 1.55; }
+    .meta { color: var(--sec-muted); line-height: 1.55; }
     .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
     .btn {
         display: inline-flex; align-items: center; gap: 0.45rem;
         text-decoration: none; border-radius: 12px; padding: 0.7rem 0.95rem;
-        font-weight: 700; background: #0e7c6b; color: #fff; border: 0; cursor: pointer;
+        font-weight: 700; background: var(--sec-accent); color: var(--sec-on-accent); border: 0; cursor: pointer;
     }
-    .btn.secondary { background: #fff; color: #102018; border: 1px solid #d7e4df; }
-    .btn.danger { background: #c0392b; color: #fff; }
+    .btn.secondary { background: var(--sec-surface); color: var(--sec-ink); border: 1px solid var(--sec-line); }
+    .btn.danger { background: var(--sec-danger); color: #fff; }
 </style>
 
 <section class="panel">

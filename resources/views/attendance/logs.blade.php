@@ -1,507 +1,172 @@
 <x-layouts.app>
-
-
 <style>
-    /* Attendance Logs Styles */
-    .attendance-container {
-        padding: 2rem 0;
-    }
-
-    .attendance-header {
-        font-size: 1.875rem;
-        font-weight: 600;
-        color: #2d3748;
-        margin-bottom: 1.5rem;
-    }
-
-    .card {
-        background: #ffffff;
-        border-radius: 0.75rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-        overflow: hidden;
-    }
-
-    .card-body {
-        padding: 1.5rem;
-    }
-
-    .attendance-table {
-        width: 100%;
-        border-collapse: collapse;
-        background: white;
-    }
-
-    .attendance-table thead {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-    }
-
-    .attendance-table th {
-        padding: 1rem 1.5rem;
-        text-align: left;
-        font-weight: 600;
-        text-transform: uppercase;
-        font-size: 0.875rem;
-        letter-spacing: 0.05em;
-    }
-
-    .attendance-table tbody tr {
-        border-bottom: 1px solid #e2e8f0;
-        transition: all 0.2s ease;
-    }
-
-    .attendance-table tbody tr:hover {
-        background-color: #f7fafc;
-        transform: translateY(-1px);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    }
-
-    .attendance-table tbody tr:nth-child(even) {
-        background-color: #f8fafc;
-    }
-
-    .attendance-table tbody tr:nth-child(even):hover {
-        background-color: #edf2f7;
-    }
-
-    .attendance-table td {
-        padding: 1rem 1.5rem;
-        color: #4a5568;
-        font-size: 0.95rem;
-    }
-
-    .attendance-table td:first-child {
-        font-weight: 600;
-        color: #2d3748;
-    }
-
-    /* Status badges */
-    .status-badge {
-        display: inline-block;
-        padding: 0.25rem 0.75rem;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-    }
-
-    .status-present {
-        background-color: #c6f6d5;
-        color: #22543d;
-    }
-
-    .status-absent {
-        background-color: #fed7d7;
-        color: #742a2a;
-    }
-
-    .status-late {
-        background-color: #feebc8;
-        color: #744210;
-    }
-
-    .status-excused {
-        background-color: #c3dafe;
-        color: #2c5282;
-    }
-
-    /* Empty state */
-    .empty-state {
-        padding: 3rem 1.5rem;
-        text-align: center;
-        background: #f8fafc;
-        border-radius: 0.5rem;
-        margin: 1rem 0;
-    }
-
-    .empty-state-icon {
-        font-size: 3rem;
-        color: #cbd5e0;
-        margin-bottom: 1rem;
-        display: inline-block;
-    }
-
-    .empty-state-title {
-        font-size: 1.25rem;
-        font-weight: 600;
-        color: #4a5568;
-        margin-bottom: 0.5rem;
-    }
-
-    .empty-state-text {
-        color: #718096;
-        max-width: 24rem;
-        margin: 0 auto;
-    }
-
-    /* Pagination */
-    .pagination-container {
-        display: flex;
-        justify-content: flex-end;
-        margin-top: 1.5rem;
-        padding-top: 1.5rem;
-        border-top: 1px solid #e2e8f0;
-    }
-
-    .pagination {
-        display: flex;
-        list-style: none;
-        gap: 0.5rem;
-        align-items: center;
-    }
-
-    .pagination-item {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .pagination-link {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 2.5rem;
-        height: 2.5rem;
-        padding: 0 0.75rem;
-        border-radius: 0.375rem;
-        border: 1px solid #e2e8f0;
-        background: white;
-        color: #4a5568;
-        font-weight: 500;
-        text-decoration: none;
-        transition: all 0.2s ease;
-        cursor: pointer;
-    }
-
-    .pagination-link:hover:not(.pagination-disabled) {
-        background: #edf2f7;
-        border-color: #cbd5e0;
-        color: #2d3748;
-        transform: translateY(-1px);
-    }
-
-    .pagination-active {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border-color: #667eea;
-    }
-
-    .pagination-disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-
-    .pagination-ellipsis {
-        padding: 0 0.75rem;
-        color: #718096;
-    }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-        .attendance-container {
-            padding: 1rem;
-        }
-
-        .attendance-table {
-            display: block;
-            overflow-x: auto;
-        }
-
-        .attendance-table th,
-        .attendance-table td {
-            padding: 0.75rem 1rem;
-            font-size: 0.875rem;
-        }
-
-        .attendance-table th {
-            min-width: 120px;
-        }
-
-        .pagination-container {
-            justify-content: center;
-        }
-
-        .pagination {
-            flex-wrap: wrap;
-            justify-content: center;
-        }
-    }
-
-    @media (max-width: 480px) {
-        .attendance-header {
-            font-size: 1.5rem;
-        }
-
-        .card-body {
-            padding: 1rem;
-        }
-
-        .pagination-link {
-            min-width: 2.25rem;
-            height: 2.25rem;
-            padding: 0 0.5rem;
-            font-size: 0.875rem;
-        }
-    }
-
-    /* Loading state */
-    .loading-skeleton {
-        animation: pulse 1.5s ease-in-out infinite;
-    }
-
-    .loading-row {
-        height: 3.5rem;
-        background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-        background-size: 200% 100%;
-        margin-bottom: 0.5rem;
-        border-radius: 0.375rem;
-    }
-
-    @keyframes pulse {
-        0% {
-            background-position: 200% 0;
-        }
-        100% {
-            background-position: -200% 0;
-        }
-    }
-
-    /* Date filter */
-    .date-filter {
-        display: flex;
-        gap: 1rem;
-        align-items: center;
-        margin-bottom: 1.5rem;
-        padding: 1rem;
-        background: #f7fafc;
-        border-radius: 0.5rem;
-        border: 1px solid #e2e8f0;
-    }
-
-    .date-filter label {
-        font-weight: 500;
-        color: #4a5568;
-        white-space: nowrap;
-    }
-
-    .date-filter input {
-        padding: 0.5rem 0.75rem;
-        border: 1px solid #cbd5e0;
-        border-radius: 0.375rem;
-        font-size: 0.95rem;
-        transition: all 0.2s ease;
-    }
-
-    .date-filter input:focus {
-        outline: none;
-        border-color: #667eea;
-        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    }
-
-    .filter-btn {
-        padding: 0.5rem 1.5rem;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border: none;
-        border-radius: 0.375rem;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-
-    .filter-btn:hover {
-        opacity: 0.9;
-        transform: translateY(-1px);
-    }
-
-    .filter-btn:active {
-        transform: translateY(0);
-    }
+.al { --ink:#102018; --muted:#5a736e; --line:#d7e4e1; --surf:#fff; --panel:#f3f9f7; --accent:#0e7c6b; max-width:1180px; margin:0 auto; padding:28px 20px 64px; font-family:Manrope,sans-serif; color:var(--ink); }
+.al-hero { border:1px solid var(--line); border-radius:20px; background:radial-gradient(120% 90% at 100% 0%, rgba(14,124,107,.15), transparent 55%), var(--surf); padding:22px 24px; margin-bottom:16px; box-shadow:0 10px 28px rgba(16,32,24,.06); }
+.al-eyebrow { font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+.al-hero h1 { margin:6px 0 6px; font-size:clamp(1.4rem,2.3vw,1.85rem); letter-spacing:-.03em; }
+.al-hero p { margin:0; color:var(--muted); }
+.al-chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+.al-chip { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:999px; padding:8px 12px; text-decoration:none; font-weight:700; font-size:.82rem; }
+.al-chip.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+.al-chip span { opacity:.8; font-weight:800; }
+.al-filters { background:var(--surf); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:16px; box-shadow:0 8px 22px rgba(16,32,24,.04); }
+.al-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; }
+@media (max-width:1100px){ .al-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:700px){ .al-grid { grid-template-columns:1fr 1fr; } }
+.al-field label { display:block; font-size:.7rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+.al-field input, .al-field select { width:100%; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--panel); font:inherit; }
+.al-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:end; }
+.al-btn { border:0; border-radius:12px; padding:10px 14px; background:var(--accent); color:#fff; font-weight:800; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:7px; }
+.al-btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+.al-card { background:var(--surf); border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 8px 22px rgba(16,32,24,.05); }
+.al-table { width:100%; border-collapse:collapse; }
+.al-table th { text-align:left; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:12px 14px; background:#f8fbfa; border-bottom:1px solid var(--line); }
+.al-table td { padding:13px 14px; border-bottom:1px solid #eef4f2; vertical-align:middle; font-size:.9rem; }
+.al-name { font-weight:800; }
+.al-sub { color:var(--muted); font-size:.8rem; }
+.al-badge { display:inline-flex; border-radius:999px; padding:3px 9px; font-size:.72rem; font-weight:800; background:rgba(14,124,107,.12); color:var(--accent); }
+.al-empty { text-align:center; padding:48px 16px; color:var(--muted); }
+.al-pager { padding:14px; display:flex; justify-content:flex-end; }
+@media (max-width:700px){
+  .al-table thead { display:none; }
+  .al-table tr { display:block; border-bottom:1px solid var(--line); padding:12px 14px; }
+  .al-table td { display:flex; justify-content:space-between; gap:12px; border:0; padding:4px 0; }
+  .al-table td::before { content:attr(data-label); color:var(--muted); font-weight:700; font-size:.75rem; text-transform:uppercase; }
+}
 </style>
 
-<div class="attendance-container">
-    <h2 class="attendance-header">Attendance Logs</h2>
+@php
+    $defaultAvatar = \App\Models\User::defaultAvatarUrl();
+    $groupQuery = array_filter([
+        'date' => $filters['date'] ?? null,
+        'date_from' => $filters['date_from'] ?? null,
+        'date_to' => $filters['date_to'] ?? null,
+        'q' => $filters['q'] ?? null,
+    ], fn ($v) => filled($v));
+@endphp
 
-    <!-- Optional Date Filter -->
-    <div class="date-filter">
-        <label for="date-filter">Filter by Date:</label>
-        <input type="date" id="date-filter" name="date">
-        <button type="button" class="filter-btn" onclick="filterByDate()">Apply Filter</button>
-    </div>
+<div class="al">
+    <header class="al-hero">
+        <div class="al-eyebrow">Dean / Admin · Attendance</div>
+        <h1>Attendance logs</h1>
+        <p>Filter check-ins by faculty group, role, person, and date.</p>
+        <div class="al-chips">
+            <a class="al-chip {{ ($filters['group'] ?? 'all') === 'all' && empty($filters['role']) ? 'active' : '' }}"
+               href="{{ route('attendance.logs', $groupQuery) }}">All <span>{{ $summary['total'] }}</span></a>
+            @foreach($summary['groups'] as $chip)
+                <a class="al-chip {{ ($filters['group'] ?? '') === $chip['key'] ? 'active' : '' }}"
+                   href="{{ route('attendance.logs', array_merge($groupQuery, ['group' => $chip['key']])) }}">
+                    <i class="fas {{ $chip['icon'] }}"></i>
+                    {{ $chip['label'] }}
+                    <span>{{ $chip['count'] }}</span>
+                </a>
+            @endforeach
+        </div>
+    </header>
 
-    <div class="card">
-        <div class="card-body">
-            <table class="attendance-table">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Instructor</th>
-                        <th>Scanned By</th>
-                        <th>Date</th>
-                        <th>Time</th>
-                        <th>Recorded At</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($logs as $log)
-                        <tr>
-                            <td>{{ $loop->iteration + ($logs->currentPage()-1) * $logs->perPage() }}</td>
-                            <td>
-                                <div class="instructor-info">
-                                    <strong>{{ $log->instructor->name ?? 'N/A' }}</strong>
-                                    @if($log->status)
-                                        <span class="status-badge status-{{ strtolower($log->status) }}">
-                                            {{ ucfirst($log->status) }}
-                                        </span>
-                                    @endif
-                                </div>
-                            </td>
-                            <td>
-                                <div class="scanned-by-info">
-                                    {{ $log->scannedBy->name ?? 'N/A' }}
-                                    @if($log->scanned_by_role)
-                                        <small class="role-badge">({{ ucfirst($log->scanned_by_role) }})</small>
-                                    @endif
-                                </div>
-                            </td>
-                            <td>
-                                <span class="date-display">
-                                    {{ \Carbon\Carbon::parse($log->date)->format('F d, Y') }}
-                                </span>
-                            </td>
-                            <td>
-                                <span class="time-display">
-                                    {{ \Carbon\Carbon::parse($log->time)->format('h:i A') }}
-                                </span>
-                            </td>
-                            <td>
-                                <span class="timestamp">
-                                    {{ $log->created_at->format('M d, Y h:i A') }}
-                                    <small class="time-ago">
-                                        ({{ $log->created_at->diffForHumans() }})
-                                    </small>
-                                </span>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6">
-                                <div class="empty-state">
-                                    <div class="empty-state-icon">📋</div>
-                                    <h3 class="empty-state-title">No Attendance Records</h3>
-                                    <p class="empty-state-text">
-                                        No attendance logs have been recorded yet. Attendance records will appear here once they are scanned.
-                                    </p>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-
-            {{-- Pagination --}}
-            @if($logs->hasPages())
-                <div class="pagination-container">
-                    <nav aria-label="Attendance logs pagination">
-                        <ul class="pagination">
-                            {{-- Previous Page Link --}}
-                            @if($logs->onFirstPage())
-                                <li class="pagination-item">
-                                    <span class="pagination-link pagination-disabled" aria-label="Previous">
-                                        &laquo;
-                                    </span>
-                                </li>
-                            @else
-                                <li class="pagination-item">
-                                    <a href="{{ $logs->previousPageUrl() }}"
-                                       class="pagination-link"
-                                       aria-label="Previous">
-                                        &laquo;
-                                    </a>
-                                </li>
-                            @endif
-
-                            {{-- Pagination Elements --}}
-                            @foreach($logs->getUrlRange(1, $logs->lastPage()) as $page => $url)
-                                @if($page == $logs->currentPage())
-                                    <li class="pagination-item">
-                                        <span class="pagination-link pagination-active" aria-current="page">
-                                            {{ $page }}
-                                        </span>
-                                    </li>
-                                @else
-                                    <li class="pagination-item">
-                                        <a href="{{ $url }}" class="pagination-link">
-                                            {{ $page }}
-                                        </a>
-                                    </li>
-                                @endif
-                            @endforeach
-
-                            {{-- Next Page Link --}}
-                            @if($logs->hasMorePages())
-                                <li class="pagination-item">
-                                    <a href="{{ $logs->nextPageUrl() }}"
-                                       class="pagination-link"
-                                       aria-label="Next">
-                                        &raquo;
-                                    </a>
-                                </li>
-                            @else
-                                <li class="pagination-item">
-                                    <span class="pagination-link pagination-disabled" aria-label="Next">
-                                        &raquo;
-                                    </span>
-                                </li>
-                            @endif
-                        </ul>
-                    </nav>
-                </div>
+    <form method="GET" action="{{ route('attendance.logs') }}" class="al-filters">
+        <input type="hidden" name="group" value="{{ $filters['group'] ?? 'all' }}">
+        <div class="al-grid">
+            <div class="al-field">
+                <label for="role">Role</label>
+                <select id="role" name="role">
+                    <option value="">All roles in group</option>
+                    @foreach(\App\Services\InstructorAttendanceScanService::CHECK_IN_ROLES as $role)
+                        <option value="{{ $role }}" @selected(($filters['role'] ?? '') === $role)>
+                            {{ \App\Models\User::formatRoleLabel($role) }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="al-field">
+                <label for="user_id">Person</label>
+                <select id="user_id" name="user_id">
+                    <option value="">Everyone</option>
+                    @foreach($people as $person)
+                        <option value="{{ $person->id }}" @selected((int)($filters['user_id'] ?? 0) === (int)$person->id)>
+                            {{ $person->name }} ({{ \App\Models\User::formatRoleLabel($person->role) }})
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="al-field">
+                <label for="q">Search</label>
+                <input id="q" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name or email">
+            </div>
+            <div class="al-field">
+                <label for="date">Exact date</label>
+                <input id="date" type="date" name="date" value="{{ $filters['date'] ?? '' }}">
+            </div>
+            <div class="al-field">
+                <label for="date_from">From</label>
+                <input id="date_from" type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}">
+            </div>
+            <div class="al-field">
+                <label for="date_to">To</label>
+                <input id="date_to" type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}">
+            </div>
+        </div>
+        <div class="al-actions" style="margin-top:12px;">
+            <button type="submit" class="al-btn"><i class="fas fa-filter"></i> Apply filters</button>
+            <a href="{{ route('attendance.logs') }}" class="al-btn ghost">Reset</a>
+            @if(\Illuminate\Support\Facades\Route::has('superadmin.attendance-qr') && auth()->user()?->role === 'admin')
+                <a href="{{ route('superadmin.attendance-qr') }}" class="al-btn ghost"><i class="fas fa-qrcode"></i> Attendance QR</a>
             @endif
         </div>
+    </form>
+
+    <div class="al-card">
+        <table class="al-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Person</th>
+                    <th>Role</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Recorded</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($logs as $log)
+                    @php $person = $log->instructor; @endphp
+                    <tr>
+                        <td data-label="#">{{ $logs->firstItem() + $loop->index }}</td>
+                        <td data-label="Person">
+                            <div class="al-name">{{ $person->name ?? 'N/A' }}</div>
+                            <div class="al-sub">{{ $person->email ?? '' }}</div>
+                        </td>
+                        <td data-label="Role">
+                            <span class="al-badge">{{ $person?->role_label ?? 'Unknown' }}</span>
+                        </td>
+                        <td data-label="Date">
+                            {{ $log->dateFormatted('M j, Y') ?? '—' }}
+                        </td>
+                        <td data-label="Time">
+                            {{ $log->timeFormatted() ?? '—' }}
+                        </td>
+                        <td data-label="Recorded">
+                            <div>{{ $log->scannedAtFormatted() ?? '—' }}</div>
+                            <div class="al-sub">{{ $log->scannedAt()?->diffForHumans() }}</div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6">
+                            <div class="al-empty">
+                                <div style="font-size:2rem;margin-bottom:8px;">📋</div>
+                                <strong>No attendance records match these filters.</strong>
+                                <div>Try another faculty group, person, or date range.</div>
+                            </div>
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+
+        @if($logs->hasPages())
+            <div class="al-pager">{{ $logs->links() }}</div>
+        @endif
     </div>
 </div>
-
-<script>
-function filterByDate() {
-    const dateFilter = document.getElementById('date-filter');
-    const selectedDate = dateFilter.value;
-
-    if (selectedDate) {
-        // You can implement the filter logic here
-        // This is a placeholder for actual filtering functionality
-        console.log('Filter by date:', selectedDate);
-
-        // Example: Reload page with date filter
-        // window.location.href = window.location.pathname + '?date=' + selectedDate;
-    }
-}
-
-// Optional: Add keyboard shortcuts
-document.addEventListener('keydown', function(e) {
-    // Ctrl+F to focus on filter
-    if (e.ctrlKey && e.key === 'f') {
-        e.preventDefault();
-        document.getElementById('date-filter').focus();
-    }
-
-    // Escape to clear filter
-    if (e.key === 'Escape') {
-        document.getElementById('date-filter').value = '';
-    }
-});
-
-// Optional: Add date range validation
-document.getElementById('date-filter').addEventListener('change', function(e) {
-    const selectedDate = new Date(e.target.value);
-    const today = new Date();
-
-    if (selectedDate > today) {
-        alert('Cannot select a future date');
-        e.target.value = '';
-    }
-});
-</script>
-
 </x-layouts.app>

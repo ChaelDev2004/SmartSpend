@@ -18,7 +18,7 @@
         width:40px; height:40px; border-radius:12px; display:grid; place-items:center;
         background:var(--sec-surface-2); color:var(--sec-accent-2); flex-shrink:0;
     }
-    .n-item.unread .n-icon { background:var(--sec-accent); color:#fff; }
+    .n-item.unread .n-icon { background:var(--sec-accent); color:var(--sec-on-accent); }
     .n-body { flex:1; min-width:0; }
     .n-title { font-weight:800; margin:0 0 .2rem; }
     .n-msg { margin:0; color:var(--sec-muted); font-size:.9rem; line-height:1.45; }

@@ -7,8 +7,8 @@
 @section('content')
 <style>
     .toolbar, .panel {
-        background: #fff;
-        border: 1px solid #d7e4df;
+        background: var(--sec-surface);
+        border: 1px solid var(--sec-line);
         border-radius: 16px;
     }
     .toolbar {
@@ -19,12 +19,14 @@
         padding: 1rem;
         margin-bottom: 1rem;
     }
-    label { display: block; font-size: 0.78rem; font-weight: 800; color: #5d6f68; margin-bottom: 0.3rem; }
+    label { display: block; font-size: 0.78rem; font-weight: 800; color: var(--sec-muted); margin-bottom: 0.3rem; }
     input[type="date"] {
-        border: 1px solid #d7e4df;
+        border: 1px solid var(--sec-line);
         border-radius: 10px;
         padding: 0.6rem 0.7rem;
         font: inherit;
+        background: var(--sec-surface);
+        color: var(--sec-ink);
     }
     button, .clear {
         border: 0;
@@ -35,15 +37,15 @@
         cursor: pointer;
         text-decoration: none;
     }
-    button { background: #0e7c6b; color: #fff; }
-    .clear { background: #eef3f2; color: #102018; }
+    button { background: var(--sec-accent); color: var(--sec-on-accent); }
+    .clear { background: var(--sec-surface-2); color: var(--sec-ink); }
     .panel { overflow: auto; }
     table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 0.85rem 1rem; border-bottom: 1px solid #e6eeeb; }
-    th { font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; color: #5d6f68; }
-    .empty { padding: 1.5rem 1rem; color: #5d6f68; }
+    th, td { text-align: left; padding: 0.85rem 1rem; border-bottom: 1px solid var(--sec-line); }
+    th { font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sec-muted); }
+    .empty { padding: 1.5rem 1rem; color: var(--sec-muted); }
     .pager { display: flex; gap: 0.6rem; align-items: center; padding: 0.9rem 1rem; }
-    .pager a { color: #0e7c6b; font-weight: 700; }
+    .pager a { color: var(--sec-accent); font-weight: 700; }
 </style>
 
 <form class="toolbar" method="GET" action="{{ route('secretary.attendance.logs') }}">
@@ -72,8 +74,8 @@
             @forelse($logs as $log)
                 <tr>
                     <td>{{ $log->instructor->name ?? 'Instructor' }}</td>
-                    <td>{{ optional($log->date)->format('M j, Y') }}</td>
-                    <td>{{ $log->time ? \Carbon\Carbon::parse($log->time)->format('g:i A') : '—' }}</td>
+                    <td>{{ $log->dateFormatted('M j, Y') ?? '—' }}</td>
+                    <td>{{ $log->timeFormatted() ?? '—' }}</td>
                     <td>{{ $log->scannedBy->name ?? 'Staff' }}</td>
                 </tr>
             @empty

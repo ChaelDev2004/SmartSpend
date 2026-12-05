@@ -15,8 +15,8 @@
 @section('title', $editing ? 'Edit event' : 'Post event')
 @section('page-title', $editing ? 'Edit event' : 'Post event')
 @section('page-description', $canPostMop
-    ? ($editing ? 'Update your event or MOP payment settings' : 'Publish a free event, or a MOP event to earn')
-    : ($editing ? 'Update your published event' : 'Publish an event for other members to see'))
+    ? ($editing ? 'Update your event or MOP payment settings' : 'Submit a free or MOP event for Super Admin approval')
+    : ($editing ? 'Update your event' : 'Submit an event for Super Admin approval before it goes public'))
 
 @section('content')
 <form

@@ -21,6 +21,22 @@ class ClassResource extends JsonResource
             'students_count' => $this->when(isset($this->students_count), $this->students_count),
             'modules_count' => $this->when(isset($this->modules_count), $this->modules_count),
             'activities_count' => $this->when(isset($this->activities_count), $this->activities_count),
+            'academic_semester_id' => $this->academic_semester_id,
+            'academic_semester' => $this->whenLoaded('academicSemester', function () {
+                return [
+                    'id' => $this->academicSemester->id,
+                    'name' => $this->academicSemester->name,
+                    'code' => $this->academicSemester->code,
+                    'starts_on' => optional($this->academicSemester->starts_on)?->toDateString(),
+                    'ends_on' => optional($this->academicSemester->ends_on)?->toDateString(),
+                    'academic_year' => $this->academicSemester->relationLoaded('academicYear') || $this->academicSemester->academicYear
+                        ? [
+                            'id' => $this->academicSemester->academicYear?->id,
+                            'name' => $this->academicSemester->academicYear?->name,
+                        ]
+                        : null,
+                ];
+            }),
             'semester_ends_at' => optional($this->semester_ends_at)?->toDateString(),
             'semester_ending_soon' => $this->semesterEndsSoon(),
             'auto_archived' => (bool) $this->auto_archived,

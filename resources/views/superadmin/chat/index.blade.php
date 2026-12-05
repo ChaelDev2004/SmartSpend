@@ -2,15 +2,27 @@
 @php
     $chatService = app(\App\Services\ChatService::class);
     $authUser = Auth::user();
-    $chatCurrentUser = $authUser->only(['id', 'name', 'email', 'role', 'profile_image']);
+    $defaultAvatar = \App\Models\User::defaultAvatarUrl();
+    $chatCurrentUser = [
+        'id' => $authUser->id,
+        'name' => $authUser->name,
+        'email' => $authUser->email,
+        'role' => $authUser->role,
+        'profile_image' => $authUser->avatar_url,
+    ];
     $canCreateGroup = \App\Services\ChatService::canCreateGroup($authUser);
-    $chatContacts = $contacts->map(function ($contact) {
+    $chatContacts = $contacts->map(function ($contact) use ($defaultAvatar) {
+        $avatar = null;
+        if (! empty($contact->profile_image) && \App\Support\FilePreview::exists($contact->profile_image)) {
+            $avatar = \App\Support\FilePreview::storageUrl($contact->profile_image);
+        }
+
         return [
             'id' => (int) $contact->id,
             'name' => $contact->name,
             'email' => $contact->email,
             'role' => $contact->role,
-            'profile_image' => $contact->profile_image,
+            'profile_image' => $avatar ?: $defaultAvatar,
             'is_online' => (bool) $contact->is_online,
             'unread_count' => (int) ($contact->unread_count ?? 0),
         ];
@@ -908,7 +920,6 @@
             <div class="sa-chat-contacts" id="contactsList">
                 @forelse($contacts as $contact)
                     @php
-                        $initials = collect(explode(' ', $contact->name))->map(fn ($w) => strtoupper(substr($w, 0, 1)))->take(2)->implode('');
                         $last = $contact->last_message;
                         if (is_object($last)) {
                             $preview = $last->message
@@ -919,9 +930,9 @@
                         } else {
                             $preview = 'No messages yet';
                         }
-                        $avatar = $contact->profile_image
+                        $avatar = (! empty($contact->profile_image) && \App\Support\FilePreview::exists($contact->profile_image))
                             ? \App\Support\FilePreview::storageUrl($contact->profile_image)
-                            : null;
+                            : $defaultAvatar;
                     @endphp
                     <button type="button"
                         class="sa-contact"
@@ -930,11 +941,7 @@
                         data-role="{{ strtolower($chatService->getRoleDisplayName($contact->role)) }}"
                         onclick="window.pickSuperAdminContact({{ (int) $contact->id }})">
                         <div class="sa-avatar">
-                            @if($avatar)
-                                <img src="{{ $avatar }}" alt="{{ $contact->name }}" onerror="this.remove()">
-                            @else
-                                {{ $initials }}
-                            @endif
+                            <img src="{{ $avatar }}" alt="{{ $contact->name }}" onerror="this.onerror=null;this.src='{{ $defaultAvatar }}';">
                             <span class="sa-online-dot {{ $contact->is_online ? 'on' : '' }}"></span>
                         </div>
                         <div class="sa-contact-meta">
@@ -1180,7 +1187,7 @@ class ChatSystem {
     }
 
     getProfileImageUrl(contact) {
-        if (!contact?.profile_image) return null;
+        if (!contact?.profile_image) return @json($defaultAvatar);
         return this.fileUrl(contact.profile_image);
     }
 
@@ -1279,12 +1286,10 @@ class ChatSystem {
         document.getElementById('messagesContainer')?.classList.remove('is-hidden');
         document.getElementById('composer')?.classList.remove('is-hidden');
 
-        const img = this.selectedContact.profile_image_url;
+        const img = this.selectedContact.profile_image_url || @json($defaultAvatar);
         document.getElementById('chatUserInfo').innerHTML = `
             <div class="sa-avatar" style="width:44px;height:44px;border-radius:12px;">
-                ${img
-                    ? `<img src="${img}" alt="" onerror="this.parentElement.textContent='${this.initials(this.selectedContact.name)}'">`
-                    : this.initials(this.selectedContact.name)}
+                <img src="${img}" alt="" onerror="this.onerror=null;this.src='${@json($defaultAvatar)}'">
                 <span class="sa-online-dot ${this.selectedContact.is_online ? 'on' : ''}"></span>
             </div>
             <div style="min-width:0">

@@ -59,6 +59,71 @@ class FilePreview
         };
     }
 
+    public static function extensionFrom(?string ...$candidates): ?string
+    {
+        foreach ($candidates as $candidate) {
+            $candidate = trim((string) $candidate);
+            if ($candidate === '') {
+                continue;
+            }
+
+            $ext = strtolower((string) pathinfo($candidate, PATHINFO_EXTENSION));
+            if ($ext !== '') {
+                return $ext;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Normalize stored upload metadata for API clients (students/members).
+     *
+     * @param  array<string, mixed>  $file
+     * @return array<string, mixed>
+     */
+    public static function attachmentPayload(array $file, ?string $downloadUrl = null): array
+    {
+        $name = (string) ($file['original_name'] ?? $file['name'] ?? 'File');
+        $path = (string) ($file['path'] ?? $file['file_path'] ?? '');
+        $mime = trim((string) ($file['mime_type'] ?? $file['type'] ?? ''));
+        $ext = strtolower(trim((string) ($file['file_type'] ?? $file['extension'] ?? '')));
+        if ($ext === '') {
+            $ext = (string) (static::extensionFrom($name, $path) ?? '');
+        }
+
+        $kindSource = $name !== '' && $name !== 'File' ? $name : ($path !== '' ? $path : $name);
+        $kind = static::kind($kindSource, $mime);
+        $meta = static::meta($kind);
+
+        if ($mime === '' && ($name !== '' || $path !== '')) {
+            $mime = static::mime($path !== '' ? $path : $name, $mime);
+        }
+
+        $payload = [
+            'id' => $file['id'] ?? null,
+            'original_name' => $name,
+            'file_name' => $name,
+            'type' => $mime !== '' ? $mime : null,
+            'mime_type' => $mime !== '' ? $mime : null,
+            'file_type' => $ext !== '' ? $ext : null,
+            'kind' => $kind,
+            'label' => $meta['label'],
+            'category' => $file['category'] ?? $kind,
+            'size' => $file['size'] ?? null,
+        ];
+
+        if ($downloadUrl !== null) {
+            $payload['download_url'] = $downloadUrl;
+        }
+
+        if (array_key_exists('file_url', $file)) {
+            $payload['file_url'] = $file['file_url'];
+        }
+
+        return $payload;
+    }
+
     public static function item(array $file): array
     {
         $name = (string) ($file['name'] ?? 'File');
@@ -71,6 +136,7 @@ class FilePreview
         return [
             'name' => $name,
             'type' => $type !== '' ? $type : static::mime($name, $type),
+            'file_type' => static::extensionFrom($name, (string) ($file['path'] ?? '')),
             'kind' => $kind,
             'label' => $meta['label'],
             'icon' => $meta['icon'],

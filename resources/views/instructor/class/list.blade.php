@@ -6,8 +6,6 @@
 @section('content')
 @php
     $totalClasses = $classes->count();
-    $totalStudents = $classes->sum('students_count');
-    $totalActivities = $classes->sum('activities_count');
 @endphp
 
 <style>
@@ -119,94 +117,10 @@
     border: 1px solid rgba(5, 150, 105, .18);
 }
 
-.cl-kpis {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin-bottom: 22px;
-}
-
-.cl-kpi {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    padding: 16px 18px;
-    box-shadow: 0 8px 24px rgba(15,23,42,.04);
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    position: relative;
-    overflow: hidden;
-    color: inherit;
-    text-decoration: none;
-}
-
-a.cl-kpi {
-    cursor: pointer;
-    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-}
-
-a.cl-kpi:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
-    box-shadow: 0 12px 28px rgba(14,124,107,.12);
-    color: inherit;
-    text-decoration: none;
-}
-
-.cl-kpi::after {
-    content: '';
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 3px;
-    background: var(--accent);
-    opacity: .85;
-}
-
-.cl-kpi:nth-child(2)::after { background: var(--ok); }
-.cl-kpi:nth-child(3)::after { background: #0ea5e9; }
-
 .cl-stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
-}
-
-.cl-kpi-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    display: grid;
-    place-items: center;
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-size: 1.05rem;
-    flex-shrink: 0;
-}
-
-.cl-kpi:nth-child(2) .cl-kpi-icon {
-    background: var(--ok-soft);
-    color: var(--ok);
-}
-
-.cl-kpi:nth-child(3) .cl-kpi-icon {
-    background: rgba(14,165,233,.12);
-    color: #0284c7;
-}
-
-.cl-kpi-val {
-    font-family: 'Fraunces', serif;
-    font-size: 1.7rem;
-    line-height: 1;
-    margin-bottom: 4px;
-}
-
-.cl-kpi-lbl {
-    font-size: .72rem;
-    font-weight: 800;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: var(--muted);
 }
 
 .cl-grid {
@@ -242,19 +156,6 @@ a.cl-kpi:hover {
     outline-offset: 2px;
 }
 
-.cl-open-hint {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 10px;
-    font-size: .75rem;
-    font-weight: 800;
-    color: var(--accent);
-    opacity: .85;
-}
-
-.cl-card:hover .cl-open-hint { opacity: 1; }
-
 .cl-card-top {
     padding: 20px 20px 16px;
     background:
@@ -271,25 +172,6 @@ a.cl-kpi:hover {
     margin-bottom: 14px;
 }
 
-.cl-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    border-radius: 999px;
-    padding: 5px 10px;
-    font-size: .72rem;
-    font-weight: 800;
-    background: var(--ok-soft);
-    color: var(--ok);
-}
-
-.cl-badge::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-}
 
 .cl-card-icon {
     width: 42px;
@@ -546,12 +428,10 @@ a.cl-kpi:hover {
 }
 
 @media (max-width: 980px) {
-    .cl-kpis { grid-template-columns: repeat(2, 1fr); }
     .cl-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 720px) {
-    .cl-kpis { grid-template-columns: 1fr; }
     .cl-grid { grid-template-columns: 1fr; }
     .cl-stats { grid-template-columns: 1fr; }
 }
@@ -566,7 +446,7 @@ a.cl-kpi:hover {
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
             <a href="{{ route('instructor.class.archive') }}" class="cl-btn cl-btn-ghost">
-                <i class="fas fa-box-archive"></i> Archive
+                <i class="fas fa-box-archive"></i> Past classes
             </a>
             <button type="button" class="cl-btn cl-btn-primary" onclick="openCreateClassModal()">
                 <i class="fas fa-plus"></i> Create subject
@@ -595,39 +475,7 @@ a.cl-kpi:hover {
         </div>
     @endif
 
-    <form method="GET" action="{{ route('instructor.class.list') }}" class="cl-filters" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
-        @php $currentFilter = $filter ?? 'all'; @endphp
-        <a href="{{ route('instructor.class.list', ['semester' => 'all']) }}" class="cl-btn {{ $currentFilter === 'all' ? 'cl-btn-primary' : 'cl-btn-ghost' }}" style="padding:8px 12px;font-size:.8rem;">All active</a>
-        <a href="{{ route('instructor.class.list', ['semester' => 'active_term']) }}" class="cl-btn {{ $currentFilter === 'active_term' ? 'cl-btn-primary' : 'cl-btn-ghost' }}" style="padding:8px 12px;font-size:.8rem;">In semester</a>
-        <a href="{{ route('instructor.class.list', ['semester' => 'ending_soon']) }}" class="cl-btn {{ $currentFilter === 'ending_soon' ? 'cl-btn-primary' : 'cl-btn-ghost' }}" style="padding:8px 12px;font-size:.8rem;">Ending soon</a>
-        <a href="{{ route('instructor.class.list', ['semester' => 'no_end']) }}" class="cl-btn {{ $currentFilter === 'no_end' ? 'cl-btn-primary' : 'cl-btn-ghost' }}" style="padding:8px 12px;font-size:.8rem;">No end date</a>
-    </form>
-
     @if($totalClasses)
-        <div class="cl-kpis">
-            <a href="{{ route('instructor.modules.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="cl-kpi" title="View modules">
-                <div class="cl-kpi-icon"><i class="fas fa-folder-open"></i></div>
-                <div>
-                    <div class="cl-kpi-val">{{ $totalClasses }}</div>
-                    <div class="cl-kpi-lbl">Modules</div>
-                </div>
-            </a>
-            <a href="{{ route('instructor.activities.index', $firstClass ? ['class_id' => $firstClass->id] : []) }}" class="cl-kpi" title="View activities">
-                <div class="cl-kpi-icon"><i class="fas fa-tasks"></i></div>
-                <div>
-                    <div class="cl-kpi-val">{{ $totalActivities }}</div>
-                    <div class="cl-kpi-lbl">Activities</div>
-                </div>
-            </a>
-            <a href="{{ route('instructor.grades.index') }}" class="cl-kpi" title="View grades">
-                <div class="cl-kpi-icon"><i class="fas fa-medal"></i></div>
-                <div>
-                    <div class="cl-kpi-val">{{ $totalStudents }}</div>
-                    <div class="cl-kpi-lbl">Grades</div>
-                </div>
-            </a>
-        </div>
-
         <div class="cl-grid">
             @foreach($classes as $index => $class)
                 @php
@@ -649,14 +497,12 @@ a.cl-kpi:hover {
                         @if($cover)
                             <img src="{{ $cover }}" alt="{{ $class->name }}" style="width:100%; height:120px; object-fit:cover; display:block;">
                             <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(15,23,42,.05), rgba(15,23,42,.45));"></div>
-                            <div style="position:absolute; left:16px; right:16px; bottom:14px; display:flex; justify-content:space-between; align-items:flex-end; gap:10px;">
+                            <div style="position:absolute; left:16px; right:16px; bottom:14px;">
                                 <h3 style="color:#fff; margin:0; text-shadow:0 2px 8px rgba(0,0,0,.35);">{{ $class->name }}</h3>
-                                <span class="cl-badge">Active</span>
                             </div>
                         @else
                             <div class="cl-card-top-row">
                                 <div class="cl-card-icon"><i class="fas fa-book-open"></i></div>
-                                <span class="cl-badge">Active</span>
                             </div>
                             <h3>{{ $class->name }}</h3>
                             @if($class->course_code)
@@ -669,7 +515,6 @@ a.cl-kpi:hover {
                                     {{ collect([$class->subject, $class->schedule])->filter()->implode(' · ') }}
                                 </p>
                             @endif
-                            <div class="cl-open-hint"><i class="fas fa-arrow-right"></i> Open class details</div>
                         @endif
                     </div>
 
@@ -737,18 +582,6 @@ a.cl-kpi:hover {
                         </div>
                     </div>
 
-                    <div class="cl-card-foot">
-                        <i class="far fa-clock"></i>
-                        Started {{ $class->created_at->format('M j, Y') }}
-                        @if($class->semester_ends_at)
-                            · Ends {{ $class->semester_ends_at->format('M j, Y') }}
-                            @if($class->semesterEndsSoon())
-                                · <span style="color:#d97706;font-weight:800;">Ending soon</span>
-                            @endif
-                        @else
-                            · No semester end set
-                        @endif
-                    </div>
                 </article>
             @endforeach
         </div>

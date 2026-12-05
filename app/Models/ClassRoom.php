@@ -22,6 +22,7 @@ class ClassRoom extends Model
         'schedule',
         'room',
         'semester_ends_at',
+        'academic_semester_id',
         'image_path',
         'join_code',
         'qr_code_path',
@@ -111,6 +112,11 @@ class ClassRoom extends Model
     public function instructor()
     {
         return $this->belongsTo(User::class, 'instructor_id');
+    }
+
+    public function academicSemester()
+    {
+        return $this->belongsTo(AcademicSemester::class, 'academic_semester_id');
     }
 
     public function students()

@@ -326,16 +326,28 @@
                     >
                     <p class="cc-hint">Required. Letters, numbers, dashes, or underscores only. Must be unique among active classes.</p>
 
-                    <label class="cc-label" for="semester_ends_at">Semester end date</label>
-                    <input
-                        id="semester_ends_at"
-                        type="date"
-                        name="semester_ends_at"
-                        value="{{ old('semester_ends_at') }}"
-                        min="{{ now()->toDateString() }}"
-                        class="cc-input"
-                    >
-                    <p class="cc-hint">When this date passes, the class is automatically moved to archive (you can still restore it).</p>
+                    <label class="cc-label" for="academic_year_id">Academic year <span style="color:#e11d48;">*</span></label>
+                    <select id="academic_year_id" name="academic_year_id" required class="cc-input">
+                        <option value="">Select academic year</option>
+                        @foreach(($academicYears ?? collect()) as $year)
+                            <option value="{{ $year->id }}" @selected((string) old('academic_year_id') === (string) $year->id)>
+                                {{ $year->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="cc-hint">Created by the Dean. Instructors cannot create academic years.</p>
+
+                    <label class="cc-label" for="academic_semester_id">Semester <span style="color:#e11d48;">*</span></label>
+                    <select id="academic_semester_id" name="academic_semester_id" required class="cc-input" disabled>
+                        <option value="">Select semester</option>
+                    </select>
+                    <p class="cc-hint">Class archive date follows the semester end date set by the Dean.</p>
+
+                    @if(($academicYears ?? collect())->isEmpty())
+                        <div class="cc-alert cc-alert-err" style="margin-bottom:14px;">
+                            No active academic year/semester yet. Ask the Dean to create the academic calendar first.
+                        </div>
+                    @endif
 
                     <div class="cc-actions">
                         <button type="submit" class="cc-btn cc-btn-primary">
@@ -458,6 +470,43 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 @endif
+
+@php
+    $yearSemesterMap = collect($academicYears ?? [])->mapWithKeys(function ($year) {
+        return [
+            $year->id => $year->semesters->map(fn ($s) => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'ends_on' => optional($s->ends_on)->toDateString(),
+            ])->values(),
+        ];
+    });
+@endphp
+(function () {
+    const yearSelect = document.getElementById('academic_year_id');
+    const semesterSelect = document.getElementById('academic_semester_id');
+    if (!yearSelect || !semesterSelect) return;
+
+    const map = @json($yearSemesterMap);
+    const oldSemester = @json(old('academic_semester_id'));
+
+    function refreshSemesters() {
+        const yearId = yearSelect.value;
+        const list = map[yearId] || [];
+        semesterSelect.innerHTML = '<option value="">Select semester</option>';
+        list.forEach((sem) => {
+            const opt = document.createElement('option');
+            opt.value = sem.id;
+            opt.textContent = sem.name + (sem.ends_on ? ` (ends ${sem.ends_on})` : '');
+            if (oldSemester && String(oldSemester) === String(sem.id)) opt.selected = true;
+            semesterSelect.appendChild(opt);
+        });
+        semesterSelect.disabled = list.length === 0;
+    }
+
+    yearSelect.addEventListener('change', refreshSemesters);
+    refreshSemesters();
+})();
 
 function copyJoinCode() {
     const value = document.getElementById('joinCodeValue')?.textContent?.trim();

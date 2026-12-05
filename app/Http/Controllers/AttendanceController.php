@@ -86,7 +86,7 @@ class AttendanceController extends Controller
 
         return response()->json([
             'present' => (bool) $record,
-            'time'    => $record ? Carbon::parse($record->time)->format('g:i A') : null,
+            'time'    => $record?->timeFormatted(),
             'date'    => today()->toDateString(),
         ]);
     }
@@ -131,13 +131,104 @@ class AttendanceController extends Controller
         ]);
     }
 
-    public function logs()
+    public function logs(Request $request)
     {
-        $logs = Attendance::with(['instructor', 'scannedBy'])
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+        $groups = InstructorAttendanceScanService::FACULTY_GROUPS;
+        $groupKeys = array_keys($groups);
 
-        return view('attendance.logs', compact('logs'));
+        $validated = $request->validate([
+            'group' => ['nullable', 'string', 'in:'.implode(',', array_merge(['all'], $groupKeys))],
+            'role' => ['nullable', 'string', 'in:'.implode(',', InstructorAttendanceScanService::CHECK_IN_ROLES)],
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'date' => ['nullable', 'date'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+
+        $group = $validated['group'] ?? 'all';
+        $role = $validated['role'] ?? null;
+        $userId = isset($validated['user_id']) ? (int) $validated['user_id'] : null;
+        $search = trim((string) ($validated['q'] ?? ''));
+        $date = $validated['date'] ?? null;
+        $dateFrom = $validated['date_from'] ?? null;
+        $dateTo = $validated['date_to'] ?? null;
+
+        $roleFilter = [];
+        if ($role) {
+            $roleFilter = [$role];
+        } elseif ($group !== 'all' && isset($groups[$group])) {
+            $roleFilter = $groups[$group]['roles'];
+        }
+
+        $logs = Attendance::query()
+            ->with(['instructor', 'scannedBy'])
+            ->when(! empty($roleFilter), function ($query) use ($roleFilter) {
+                $query->whereHas('instructor', fn ($q) => $q->whereIn('role', $roleFilter));
+            })
+            ->when($userId, fn ($query) => $query->where('instructor_id', $userId))
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.$search.'%';
+                $query->whereHas('instructor', function ($q) use ($like) {
+                    $q->where('name', 'like', $like)
+                        ->orWhere('email', 'like', $like);
+                });
+            })
+            ->when($date, fn ($query) => $query->whereDate('date', $date))
+            ->when(! $date && $dateFrom, fn ($query) => $query->whereDate('date', '>=', $dateFrom))
+            ->when(! $date && $dateTo, fn ($query) => $query->whereDate('date', '<=', $dateTo))
+            ->orderByDesc('date')
+            ->orderByDesc('time')
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        $peopleQuery = \App\Models\User::query()
+            ->notArchived()
+            ->whereIn('role', InstructorAttendanceScanService::CHECK_IN_ROLES)
+            ->when(! empty($roleFilter), fn ($q) => $q->whereIn('role', $roleFilter))
+            ->orderBy('name');
+
+        $people = $peopleQuery->get(['id', 'name', 'role']);
+
+        $baseCount = Attendance::query()
+            ->when($userId, fn ($query) => $query->where('instructor_id', $userId))
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.$search.'%';
+                $query->whereHas('instructor', function ($q) use ($like) {
+                    $q->where('name', 'like', $like)
+                        ->orWhere('email', 'like', $like);
+                });
+            })
+            ->when($date, fn ($query) => $query->whereDate('date', $date))
+            ->when(! $date && $dateFrom, fn ($query) => $query->whereDate('date', '>=', $dateFrom))
+            ->when(! $date && $dateTo, fn ($query) => $query->whereDate('date', '<=', $dateTo));
+
+        $summary = [
+            'total' => (clone $baseCount)->count(),
+            'groups' => collect($groups)->map(function ($meta, $key) use ($baseCount) {
+                return [
+                    'key' => $key,
+                    'label' => $meta['label'],
+                    'icon' => $meta['icon'],
+                    'count' => (clone $baseCount)
+                        ->whereHas('instructor', fn ($q) => $q->whereIn('role', $meta['roles']))
+                        ->count(),
+                ];
+            })->values(),
+        ];
+
+        $filters = [
+            'group' => $group,
+            'role' => $role,
+            'user_id' => $userId,
+            'q' => $search,
+            'date' => $date,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+        ];
+
+        return view('attendance.logs', compact('logs', 'groups', 'people', 'filters', 'summary'));
     }
 
     /**

@@ -36,10 +36,18 @@
             <h3 style="margin:0 0 10px;font-size:.95rem;">Attachments</h3>
             <div class="sms-files">
                 @foreach($module->attachments as $file)
+                    @php
+                        $fileName = $file['original_name'] ?? 'File';
+                        $fileType = strtoupper($file['file_type'] ?? \App\Support\FilePreview::extensionFrom($fileName, $file['path'] ?? '') ?? '');
+                        $kind = \App\Support\FilePreview::kind($fileName, $file['type'] ?? $file['mime_type'] ?? '');
+                        $label = \App\Support\FilePreview::meta($kind)['label'];
+                    @endphp
                     <div class="sms-file">
                         <div>
-                            <strong>{{ $file['original_name'] ?? 'File' }}</strong>
-                            <div style="font-size:.75rem;color:var(--muted,#94a3b8);">{{ $file['category'] ?? 'file' }}</div>
+                            <strong>{{ $fileName }}</strong>
+                            <div style="font-size:.75rem;color:var(--muted,#94a3b8);">
+                                {{ $label }}@if($fileType) · {{ $fileType }}@endif
+                            </div>
                         </div>
                         <div style="display:flex;gap:12px;">
                             <a href="{{ route('student.modules.download-attachment', [$module, $file['id']]) }}?inline=1" target="_blank" rel="noopener">View</a>

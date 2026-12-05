@@ -124,6 +124,8 @@ class DashboardController extends Controller
                 'upcoming_deadlines' => ActivityResource::collection($upcomingDeadlines),
                 'classes' => ClassRoomResource::collection($classes),
                 'current_time' => Carbon::now()->toDateTimeString(),
+                'timezone' => config('app.timezone'),
+                'server_time_iso' => Carbon::now()->toIso8601String(),
             ]
         ]);
     }
@@ -200,7 +202,11 @@ class DashboardController extends Controller
                     'title' => $activity->title,
                     'class_name' => $activity->classRoom->name,
                     'class_id' => $activity->classRoom->id,
-                    'due_date' => $activity->due_date->format('Y-m-d H:i:s'),
+                    'due_date' => $activity->dueDateString(),
+                    'due_at' => $activity->dueDateLocal()?->toIso8601String(),
+                    'due_date_display' => $activity->dueDateLocal()?->format('M d, Y g:i A'),
+                    'timezone' => config('app.timezone'),
+                    'is_past_due' => $activity->isPastDue(),
                     'due_in_days' => Carbon::now()->diffInDays($activity->due_date, false),
                     'due_in_hours' => Carbon::now()->diffInHours($activity->due_date, false),
                     'status' => 'pending',

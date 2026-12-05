@@ -43,7 +43,7 @@ class ProfileController extends Controller
         $user = auth()->user();
 
         $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => \App\Support\PersonName::rules(),
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
         ]);
 

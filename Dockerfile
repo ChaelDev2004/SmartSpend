@@ -25,6 +25,9 @@ FROM php:8.3-cli-bookworm
 
 WORKDIR /var/www/html
 
+# Keep container clock aligned with APP_TIMEZONE (attendance Time In / due dates).
+ENV TZ=Asia/Manila
+
 
 # ============================================
 # System dependencies
@@ -192,12 +195,14 @@ EXPOSE 8080
 
 
 # ============================================
-# Start Laravel
+# Start Laravel + daily scheduler (auto-archive classes)
 # ============================================
 CMD php artisan optimize:clear && \
     php artisan migrate --force && \
     rm -rf public/storage && \
     php artisan storage:link && \
+    php artisan classes:archive-ended-semesters && \
+    php artisan schedule:work & \
     php artisan serve \
     --host=0.0.0.0 \
     --port=${PORT:-8080}

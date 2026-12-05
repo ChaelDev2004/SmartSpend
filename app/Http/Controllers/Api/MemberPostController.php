@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Content;
 use App\Models\Event;
 use App\Services\MemberEventMopService;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -227,16 +228,18 @@ class MemberPostController extends Controller
 
         $event = Event::create(array_merge($payload, [
             'created_by' => Auth::id(),
-            'status' => Event::STATUS_APPROVED,
-            'posted_by' => Auth::id(),
-            'posted_at' => now(),
+            'status' => Event::STATUS_PENDING,
+            'posted_by' => null,
+            'posted_at' => null,
         ]));
+
+        NotificationService::notifyEventCreated($event, Auth::user());
 
         return response()->json([
             'success' => true,
             'message' => $event->isMop()
-                ? 'MOP event published. Selected roles can pay using your payment details.'
-                : 'Event published. Other users can see it now.',
+                ? 'MOP event submitted for Super Admin approval. It will appear after it is posted.'
+                : 'Event submitted for Super Admin approval. It will appear after it is posted.',
             'data' => $this->eventPayload($event->fresh()),
         ], 201);
     }
@@ -348,6 +351,12 @@ class MemberPostController extends Controller
 
     private function contentPayload(Content $content): array
     {
+        $fileUrl = $content->file_url;
+        $fileType = $content->file_type
+            ?: ($content->file_path
+                ? strtolower((string) pathinfo((string) $content->file_path, PATHINFO_EXTENSION))
+                : null);
+
         return [
             'id' => $content->id,
             'title' => $content->title,
@@ -361,7 +370,19 @@ class MemberPostController extends Controller
                 'suspended' => 'Suspended',
                 default => 'Pending',
             },
-            'file_url' => $content->file_url,
+            'file_url' => $fileUrl,
+            'file_type' => $fileType ?: null,
+            'file_name' => $content->file_path ? basename((string) $content->file_path) : null,
+            'mime_type' => $fileType
+                ? \App\Support\FilePreview::mime((string) ($content->file_path ?: ('file.'.$fileType)), '')
+                : null,
+            'kind' => $content->type ?: ($fileType
+                ? \App\Support\FilePreview::kind((string) ($content->file_path ?: ('file.'.$fileType)), '')
+                : null),
+            'image_url' => $content->type === 'image' ? $fileUrl : ($content->first_image ?: null),
+            'video_url' => $content->type === 'video'
+                ? ($content->video_url ?: $fileUrl)
+                : null,
             'rejection_reason' => $content->rejection_reason,
             'suspension_reason' => $content->suspension_reason,
             'approved_at' => optional($content->approved_at)->toISOString(),

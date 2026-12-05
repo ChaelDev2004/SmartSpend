@@ -4,58 +4,53 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ExpensePlanController;
 use Illuminate\Support\Facades\Route;
 
+/*
+| Expense Tracker API
+| Docs: docs/API_EXPENSES.md
+|
+| Rules (parity with web):
+| - No expense / limit / goal funding until lifetime income > 0
+| - Spending limits reserve unspent budget from available income
+| - Goal funding creates a Savings expense (decreases income/balance)
+*/
 
 Route::middleware(['auth:sanctum', 'expense.access'])
     ->prefix('expenses')
     ->name('expenses.')
     ->group(function () {
 
-        // ── List & filter transactions ───────────────────────────────
-        // GET /api/expenses
-        // Query params: type, category, month, year, from, to, per_page
-        Route::get('/',            [ExpenseController::class, 'index'])   ->name('index');
+        // GET /api/expenses  — list + summary + available
+        // Query: type, category, month, year, from, to, per_page
+        Route::get('/', [ExpenseController::class, 'index'])->name('index');
 
-        // ── Add a new transaction ────────────────────────────────────
-        // POST /api/expenses
-        // Body: { type, amount, category, notes, transaction_date }
-        Route::post('/',           [ExpenseController::class, 'store'])   ->name('store');
+        // POST /api/expenses  — { type, amount, category, notes?, transaction_date }
+        // Expense blocked until income exists; returns available + limit_reached
+        Route::post('/', [ExpenseController::class, 'store'])->name('store');
 
-        // ── Available categories ─────────────────────────────────────
-        // GET /api/expenses/categories
-        // Returns { expense: [...], income: [...] }
-        Route::get('/categories',  [ExpenseController::class, 'categories'])->name('categories');
+        // GET /api/expenses/categories  — { expense: [...incl Savings], income: [...] }
+        Route::get('/categories', [ExpenseController::class, 'categories'])->name('categories');
 
-        // ── Summary / balance ────────────────────────────────────────
         // GET /api/expenses/summary?period=month|year|all
-        Route::get('/summary',     [ExpenseController::class, 'summary']) ->name('summary');
+        // Includes has_income, can_add_expense, free_to_spend, reserved_for_limits
+        Route::get('/summary', [ExpenseController::class, 'summary'])->name('summary');
 
-        // ── Spending limits ──────────────────────────────────────────
-        // GET    /api/expenses/limits
-        // POST   /api/expenses/limits          { category|null, amount }
-        // PUT    /api/expenses/limits/{id}
-        // DELETE /api/expenses/limits/{id}
-        Route::get('/limits',          [ExpensePlanController::class, 'indexLimits'])->name('limits.index');
-        Route::post('/limits',         [ExpensePlanController::class, 'storeLimit'])->name('limits.store');
-        Route::put('/limits/{id}',     [ExpensePlanController::class, 'updateLimit'])->name('limits.update');
-        Route::delete('/limits/{id}',  [ExpensePlanController::class, 'destroyLimit'])->name('limits.destroy');
+        // Spending limits — reserve from available income
+        // POST { category|null, amount }
+        Route::get('/limits', [ExpensePlanController::class, 'indexLimits'])->name('limits.index');
+        Route::post('/limits', [ExpensePlanController::class, 'storeLimit'])->name('limits.store');
+        Route::put('/limits/{id}', [ExpensePlanController::class, 'updateLimit'])->name('limits.update');
+        Route::delete('/limits/{id}', [ExpensePlanController::class, 'destroyLimit'])->name('limits.destroy');
 
-        // ── Saving goals ─────────────────────────────────────────────
-        // GET    /api/expenses/goals
-        // POST   /api/expenses/goals           { name, target_amount, saved_amount?, target_date? }
-        // PUT    /api/expenses/goals/{id}
-        // POST   /api/expenses/goals/{id}/add  { amount }
-        // DELETE /api/expenses/goals/{id}
-        Route::get('/goals',           [ExpensePlanController::class, 'indexGoals'])->name('goals.index');
-        Route::post('/goals',          [ExpensePlanController::class, 'storeGoal'])->name('goals.store');
-        Route::put('/goals/{id}',      [ExpensePlanController::class, 'updateGoal'])->name('goals.update');
+        // Goals — funding creates Savings expense
+        // POST /goals  { name, target_amount, saved_amount?, target_date? }
+        // POST /goals/{id}/add  { amount }
+        Route::get('/goals', [ExpensePlanController::class, 'indexGoals'])->name('goals.index');
+        Route::post('/goals', [ExpensePlanController::class, 'storeGoal'])->name('goals.store');
+        Route::put('/goals/{id}', [ExpensePlanController::class, 'updateGoal'])->name('goals.update');
         Route::post('/goals/{id}/add', [ExpensePlanController::class, 'addToGoal'])->name('goals.add');
-        Route::delete('/goals/{id}',   [ExpensePlanController::class, 'destroyGoal'])->name('goals.destroy');
+        Route::delete('/goals/{id}', [ExpensePlanController::class, 'destroyGoal'])->name('goals.destroy');
 
-        // ── Single transaction ───────────────────────────────────────
-        // GET    /api/expenses/{id}
-        // PUT    /api/expenses/{id}
-        // DELETE /api/expenses/{id}
-        Route::get('/{id}',        [ExpenseController::class, 'show'])    ->name('show');
-        Route::put('/{id}',        [ExpenseController::class, 'update'])  ->name('update');
-        Route::delete('/{id}',     [ExpenseController::class, 'destroy']) ->name('destroy');
+        Route::get('/{id}', [ExpenseController::class, 'show'])->name('show');
+        Route::put('/{id}', [ExpenseController::class, 'update'])->name('update');
+        Route::delete('/{id}', [ExpenseController::class, 'destroy'])->name('destroy');
     });

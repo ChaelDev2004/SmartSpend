@@ -267,9 +267,7 @@ class NotificationService
 
     public static function notifySecretariesAttendanceRecorded(User $staff, $attendance): void
     {
-        $time = $attendance->time
-            ? \Carbon\Carbon::parse($attendance->time)->format('g:i A')
-            : now()->format('g:i A');
+        $time = $attendance->timeFormatted() ?? now()->format('g:i A');
 
         $roleLabel = User::formatRoleLabel($staff->role);
 
@@ -281,7 +279,7 @@ class NotificationService
             'attendance_id' => $attendance->id,
             'staff_id' => $staff->id,
             'staff_name' => $staff->name,
-            'action_url' => self::namedRouteUrl('secretary.attendance.logs', ['date' => optional($attendance->date)->toDateString() ?? today()->toDateString()]),
+            'action_url' => self::namedRouteUrl('secretary.attendance.logs', ['date' => $attendance->dateString() ?? today()->toDateString()]),
             'action_text' => 'View logs',
         ], $staff->id);
     }

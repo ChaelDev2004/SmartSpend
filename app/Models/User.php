@@ -792,19 +792,41 @@ public function chatGroups()
         return $this->hasAnyRole(['admin', 'super_admin', 'sub_admin']);
     }
 
+    public static function defaultAvatarUrl(): string
+    {
+        return asset('images/default-avatar.png');
+    }
+
     public function getAvatarUrlAttribute()
     {
         $path = $this->profile_image;
 
-        if (! $path) {
-            return null;
+        if ($path && \App\Support\FilePreview::exists($path)) {
+            return \App\Support\FilePreview::storageUrl($path);
         }
 
-        if (! \App\Support\FilePreview::exists($path)) {
-            return null;
+        return static::defaultAvatarUrl();
+    }
+
+    public function hasCustomAvatar(): bool
+    {
+        $path = $this->profile_image;
+
+        return filled($path) && \App\Support\FilePreview::exists($path);
+    }
+
+    /**
+     * Never expose an email/Gmail as an instructor's display name.
+     */
+    public function getNameAttribute(?string $value): string
+    {
+        $raw = trim((string) ($value ?? ''));
+
+        if ($this->isInstructorAccount() && \App\Support\PersonName::looksLikeEmail($raw)) {
+            return 'Instructor';
         }
 
-        return \App\Support\FilePreview::storageUrl($path);
+        return $raw;
     }
 
     /**
