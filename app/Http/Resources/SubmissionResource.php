@@ -17,6 +17,7 @@ class SubmissionResource extends JsonResource
             'class_name' => $this->activity?->classRoom?->name,
             'comment' => $this->comment,
             'status' => $this->status,
+            'is_late' => (bool) $this->is_late,
             'score' => $this->score,
             'feedback' => $this->instructor_feedback,
             'submitted_at' => $this->submitted_at?->format('Y-m-d H:i:s'),

@@ -25,7 +25,7 @@
     right: 0;
     bottom: 0;
     background-color: var(--background);
-    transition: .5s;
+    transition: background-color .45s ease, box-shadow .45s ease, transform .25s ease;
     border-radius: 30px;
 }
 
@@ -39,7 +39,7 @@
     bottom: 15%;
     box-shadow: inset 8px -4px 0px 0px #fff000;
     background: var(--background);
-    transition: .5s;
+    transition: transform .45s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow .45s ease, background-color .45s ease;
 }
 
 .switch input:checked + .slider {
@@ -51,9 +51,129 @@
     box-shadow: inset 15px -4px 0px 15px #fff000;
 }
 
+.switch:active .slider {
+    transform: scale(0.96);
+}
+
+/* Page-wide theme morph */
+html.theme-animate,
+html.theme-animate body,
+html.theme-animate #sidebar,
+html.theme-animate #sidenav-main,
+html.theme-animate #topbar,
+html.theme-animate .topbar,
+html.theme-animate .nav-main,
+html.theme-animate .sidebar,
+html.theme-animate main,
+html.theme-animate .page-content,
+html.theme-animate .sa-main {
+    transition:
+        background-color .45s ease,
+        color .45s ease,
+        border-color .45s ease,
+        box-shadow .45s ease,
+        fill .45s ease,
+        stroke .45s ease !important;
+}
+
+/* Soft flash overlay when toggling */
+.theme-transition-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(circle at var(--theme-x, 50%) var(--theme-y, 12%),
+        rgba(255, 255, 255, 0.55) 0%,
+        rgba(255, 255, 255, 0.12) 28%,
+        transparent 62%);
+    mix-blend-mode: soft-light;
+    animation: themeFlash .55s ease forwards;
+}
+
+html.dark-mode .theme-transition-overlay,
+html[data-theme="dark"] .theme-transition-overlay {
+    background: radial-gradient(circle at var(--theme-x, 50%) var(--theme-y, 12%),
+        rgba(45, 212, 191, 0.28) 0%,
+        rgba(15, 23, 42, 0.35) 34%,
+        transparent 68%);
+    mix-blend-mode: screen;
+}
+
+@keyframes themeFlash {
+    0% {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    35% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.08);
+    }
+}
+
+/* View Transitions API (Chromium) */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: .45s;
+    animation-timing-function: ease;
+}
+
+::view-transition-old(root) {
+    animation-name: themeFadeOut;
+}
+
+::view-transition-new(root) {
+    animation-name: themeFadeIn;
+}
+
+@keyframes themeFadeOut {
+    from { opacity: 1; filter: blur(0); }
+    to { opacity: 0; filter: blur(4px); }
+}
+
+@keyframes themeFadeIn {
+    from { opacity: 0; filter: blur(4px); }
+    to { opacity: 1; filter: blur(0); }
+}
+
+/* Switch pulse while theme is changing */
+html.theme-switching .switch .slider {
+    animation: themeSwitchPulse .45s ease;
+}
+
+@keyframes themeSwitchPulse {
+    0% { box-shadow: 0 0 0 0 rgba(14, 124, 107, 0.35); }
+    70% { box-shadow: 0 0 0 10px rgba(14, 124, 107, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(14, 124, 107, 0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .switch .slider,
-    .switch .slider:before {
-        transition: none;
+    .switch .slider:before,
+    html.theme-animate,
+    html.theme-animate body,
+    html.theme-animate #sidebar,
+    html.theme-animate #sidenav-main,
+    html.theme-animate #topbar,
+    html.theme-animate .topbar,
+    html.theme-animate .nav-main,
+    html.theme-animate .sidebar,
+    html.theme-animate main,
+    html.theme-animate .page-content,
+    html.theme-animate .sa-main {
+        transition: none !important;
+        animation: none !important;
+    }
+
+    .theme-transition-overlay,
+    html.theme-switching .switch .slider,
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none !important;
+        display: none !important;
     }
 }

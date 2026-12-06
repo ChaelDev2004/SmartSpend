@@ -15,7 +15,7 @@
         (function () {
             var dark = localStorage.getItem('darkMode') === 'enabled'
                 || localStorage.getItem('ss_theme') === 'dark';
-            if (dark) document.documentElement.classList.add('dark-mode');
+            if (dark) { document.documentElement.classList.add('dark-mode', 'dark'); } else { document.documentElement.classList.remove('dark-mode', 'dark'); }
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
             if (localStorage.getItem('sec_sidebar') === 'collapsed') {
                 document.documentElement.classList.add('sec-sidebar-collapsed');
@@ -135,7 +135,6 @@
                         </div>
                     </div>
                 </div>
-                <x-theme-switch id="themeToggleSecretary" />
                 <div class="sec-profile" id="secProfile">
                     <button type="button" class="sec-user-chip" id="secProfileBtn" aria-haspopup="true" aria-expanded="false" aria-controls="secProfileMenu" title="{{ $user->email }}">
                         <div class="sec-avatar" aria-hidden="true">{{ $initials ?: 'S' }}</div>
@@ -159,6 +158,10 @@
                         <a class="sec-profile-item" role="menuitem" href="{{ route('secretary.notifications.index') }}">
                             <i class="fas fa-bell" aria-hidden="true"></i> Notifications
                         </a>
+                        <div class="sec-profile-item" role="menuitem" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:default;">
+                            <span><i class="fas fa-moon" aria-hidden="true"></i> Dark Mode</span>
+                            <x-theme-switch id="themeToggleSecretary" />
+                        </div>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="sec-profile-item danger" role="menuitem">

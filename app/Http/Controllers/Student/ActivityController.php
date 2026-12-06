@@ -107,13 +107,17 @@ class ActivityController extends Controller
         ? now()->greaterThan($activity->due_date)
         : false;
 
-    $canSubmit = !$isPastDue && (!$submission || $submission->status === 'draft');
+    // Late work is allowed — only block when a non-draft submission already exists.
+    $canSubmit = !$submission || $submission->status === 'draft';
+    $canResubmit = $submission
+        && in_array($submission->status, ['submitted', 'graded', 'reviewing'], true);
 
     return view('student.activities.show', compact(
         'activity',
         'submission',
         'isPastDue',
-        'canSubmit'
+        'canSubmit',
+        'canResubmit'
     ));
 }
 
@@ -134,13 +138,6 @@ class ActivityController extends Controller
             abort(403, 'You are not enrolled in this class.');
         }
 
-        if ($activity->due_date && now()->greaterThan($activity->due_date)) {
-            return redirect()->route('student.activities.show', [
-                'class'    => $classId,
-                'activity' => $activity->id
-            ])->with('error', 'The due date has passed.');
-        }
-
         $existingSubmission = ActivitySubmission::where('activity_id', $activity->id)
             ->where('user_id', $studentId)
             ->first();
@@ -152,11 +149,15 @@ class ActivityController extends Controller
             ])->with('info', 'You have already submitted this activity.');
         }
 
+        $isPastDue = $activity->due_date
+            ? now()->greaterThan($activity->due_date)
+            : false;
+
         return view('student.activities.submit', [
             'activity'          => $activity,
             'submission'        => $existingSubmission ?? null,
             'classId'           => $classId,
-            'isPastDue'         => false,
+            'isPastDue'         => $isPastDue,
             'canSubmit'         => true,
             'existingSubmission' => $existingSubmission,
         ]);
@@ -176,13 +177,6 @@ class ActivityController extends Controller
             abort(403, 'You are not enrolled in this class.');
         }
 
-        if ($activity->due_date && now()->greaterThan($activity->due_date)) {
-            return redirect()->route('student.activities.show', [
-                'class' => $activity->classRoom->id,
-                'activity' => $activity->id
-            ])->with('error', 'The due date for this activity has passed.');
-        }
-
         $request->validate([
             'comment' => 'required|string',
             'attachments.*' => 'nullable|file|max:20480',
@@ -199,6 +193,7 @@ class ActivityController extends Controller
         $submission->comment = $request->comment;
         $submission->submitted_at = now();
         $submission->status = $request->has('draft') ? 'draft' : 'submitted';
+        $submission->markLateness($activity, $submission->submitted_at);
 
         if ($request->hasFile('attachments')) {
             $attachments = $submission->attachments ?? [];
@@ -254,7 +249,9 @@ class ActivityController extends Controller
 
         $message = $request->has('draft')
             ? 'Draft saved successfully!'
-            : 'Activity submitted successfully!';
+            : ($submission->is_late
+                ? 'Activity submitted successfully (marked as late).'
+                : 'Activity submitted successfully!');
 
         return redirect($redirectRoute)->with('success', $message);
     }
@@ -447,13 +444,6 @@ class ActivityController extends Controller
             abort(403, 'You are not enrolled in this class.');
         }
 
-        if ($activity->due_date && now()->greaterThan($activity->due_date)) {
-            return redirect()->route('student.activities.show', [
-                'class' => $activity->classRoom->id,
-                'activity' => $activity->id
-            ])->with('error', 'The due date for this activity has passed.');
-        }
-
         $existingSubmission = ActivitySubmission::where('activity_id', $activity->id)
             ->where('user_id', $studentId)
             ->first();
@@ -465,8 +455,9 @@ class ActivityController extends Controller
             ])->with('info', 'No existing submission found. Please submit a new one.');
         }
 
-        // In-place draft (unique activity_id + user_id) — allowed while due date not passed
+        // In-place draft (unique activity_id + user_id) — late resubmits stay allowed
         $existingSubmission->status = 'draft';
+        $existingSubmission->is_late = false;
         $existingSubmission->score = null;
         $existingSubmission->instructor_feedback = null;
         $existingSubmission->graded_at = null;

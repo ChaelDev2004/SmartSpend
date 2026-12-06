@@ -20,6 +20,7 @@ class ActivitySubmission extends Model
         'image_path',
         'attachments',
         'status',
+        'is_late',
         'instructor_feedback',
         'score',
         'submitted_at',
@@ -30,7 +31,8 @@ class ActivitySubmission extends Model
         'attachments' => 'array',
         'submitted_at' => 'datetime',
         'graded_at' => 'datetime',
-        'score' => 'decimal:2'
+        'score' => 'decimal:2',
+        'is_late' => 'boolean',
     ];
 
     public function activity()
@@ -42,12 +44,40 @@ class ActivitySubmission extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
-        // Submission belongs to a user (student)
+
+    // Submission belongs to a user (student)
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    // Submission belongs to an activity
+    /**
+     * Whether this turn-in was submitted after the activity due date.
+     */
+    public function isLate(): bool
+    {
+        return (bool) $this->is_late;
+    }
 
+    /**
+     * Mark lateness from the activity deadline at the given moment (defaults to now).
+     * Drafts are never marked late until they are actually submitted.
+     */
+    public function markLateness(?Activity $activity = null, $at = null): self
+    {
+        if ($this->status === 'draft') {
+            $this->is_late = false;
+
+            return $this;
+        }
+
+        $activity = $activity ?: $this->activity;
+        $at = $at ? \Carbon\Carbon::parse($at) : now();
+
+        $this->is_late = $activity && $activity->due_date
+            ? $at->greaterThan($activity->due_date)
+            : false;
+
+        return $this;
+    }
 }

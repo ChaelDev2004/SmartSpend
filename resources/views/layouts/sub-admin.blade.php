@@ -718,11 +718,6 @@
                 <i class="fas fa-minimize i-cmp"></i>
             </button>
 
-            {{-- Dark / light --}}
-            <x-theme-switch id="themeToggleSubAdmin" />
-
-            <div class="tb-div"></div>
-
             {{-- Notifications --}}
             <div class="dropdown" id="notifContainer">
                 @php
@@ -857,6 +852,14 @@
                     </li>
                     <li><a class="dropdown-item" href="{{ route('account.profile') }}"><i class="fas fa-cog"></i> Settings</a></li>
                     <li><a class="dropdown-item" href="{{ route('subadmin.settings.android-app') }}"><i class="fas fa-mobile-screen"></i> Android APK</a></li>
+                    <li>
+                        <div class="dropdown-item" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:default;">
+                            <span style="display:inline-flex;align-items:center;gap:10px;">
+                                <i class="fas fa-moon"></i> Dark Mode
+                            </span>
+                            <x-theme-switch id="themeToggleSubAdmin" />
+                        </div>
+                    </li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
                         <a class="dropdown-item text-danger" href="{{ route('logout') }}"

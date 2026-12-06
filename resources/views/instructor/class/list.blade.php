@@ -352,23 +352,38 @@
 .cl-modal-card.cl-modal-form {
     width: min(520px, 100%);
     max-height: min(90vh, 720px);
-    overflow: auto;
+    overflow: hidden;
     padding: 0;
+    display: flex;
+    flex-direction: column;
 }
 .cl-modal-form .cl-modal-head,
 .cl-modal-form .cl-modal-body,
 .cl-modal-form .cl-modal-foot {
     padding: 18px 20px;
 }
+.cl-modal-form form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+}
 .cl-modal-form .cl-modal-head {
     border-bottom: 1px solid var(--line);
     margin-bottom: 0;
-    position: sticky; top: 0; background: var(--surface); z-index: 1;
+    flex-shrink: 0;
+    background: var(--surface);
+}
+.cl-modal-form .cl-modal-body {
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
 }
 .cl-modal-form .cl-modal-foot {
     border-top: 1px solid var(--line);
     display: flex; gap: 8px; flex-wrap: wrap;
-    position: sticky; bottom: 0; background: var(--surface);
+    flex-shrink: 0;
+    background: var(--surface);
 }
 .cl-label {
     display: block; font-size: .72rem; font-weight: 800;
@@ -380,6 +395,11 @@
     background: var(--surface); outline: none; margin-bottom: 12px; font: inherit;
 }
 .cl-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.cl-input:disabled {
+    opacity: .65;
+    cursor: not-allowed;
+    background: var(--surface-2, #f8fafc);
+}
 .cl-hint { margin: -6px 0 12px; font-size: .78rem; color: var(--muted); line-height: 1.45; }
 .cl-alert-err {
     background: var(--danger-soft); color: var(--danger);
@@ -449,7 +469,7 @@
                 <i class="fas fa-box-archive"></i> Past classes
             </a>
             <button type="button" class="cl-btn cl-btn-primary" onclick="openCreateClassModal()">
-                <i class="fas fa-plus"></i> Create subject
+                <i class="fas fa-plus"></i> Create class
             </button>
         </div>
     </div>
@@ -591,7 +611,7 @@
             <h3>No classes yet</h3>
             <p>Create your first class to generate a join QR, invite students, and manage your roster.</p>
             <button type="button" class="cl-btn cl-btn-primary" onclick="openCreateClassModal()">
-                <i class="fas fa-plus"></i> Create your first subject
+                <i class="fas fa-plus"></i> Create your first class
             </button>
         </div>
     @endif
@@ -601,8 +621,8 @@
     <div class="cl-modal-card cl-modal-form" role="dialog" aria-modal="true" aria-labelledby="createClassTitle">
         <div class="cl-modal-head">
             <div>
-                <div class="cl-kicker">New subject</div>
-                <h3 id="createClassTitle">Create subject</h3>
+                <div class="cl-kicker">New class</div>
+                <h3 id="createClassTitle">Create class</h3>
             </div>
             <button type="button" class="cl-icon-btn" onclick="closeCreateClassModal()" aria-label="Close">
                 <i class="fas fa-times"></i>
@@ -621,20 +641,39 @@
                     </div>
                 @endif
 
-                <label class="cl-label" for="modal-class-name">Class / subject name</label>
+                <label class="cl-label" for="modal-class-name">Class name</label>
                 <input id="modal-class-name" class="cl-input" type="text" name="name" value="{{ old('name') }}" required maxlength="255" placeholder="e.g. CBMA 2D – Financial Accounting" autocomplete="off">
 
                 <label class="cl-label" for="modal-course-code">Course code <span style="color:#e11d48;">*</span></label>
                 <input id="modal-course-code" class="cl-input" type="text" name="course_code" value="{{ old('course_code') }}" required maxlength="40" pattern="[A-Za-z0-9\-_]+" placeholder="e.g. ACCT-101" autocomplete="off" style="text-transform:uppercase; font-family:ui-monospace,monospace; letter-spacing:.04em;">
                 <p class="cl-hint">Required. Letters, numbers, dashes, or underscores. Unique among active classes.</p>
 
-                <label class="cl-label" for="modal-semester-ends">Semester end date</label>
-                <input id="modal-semester-ends" class="cl-input" type="date" name="semester_ends_at" value="{{ old('semester_ends_at') }}" min="{{ now()->toDateString() }}">
-                <p class="cl-hint">Optional. When this date ends, the class auto-archives (you can restore it).</p>
+                <label class="cl-label" for="modal-academic-year">Academic year <span style="color:#e11d48;">*</span></label>
+                <select id="modal-academic-year" class="cl-input" name="academic_year_id" required @disabled(($academicYears ?? collect())->isEmpty())>
+                    <option value="">Select academic year</option>
+                    @foreach(($academicYears ?? collect()) as $year)
+                        <option value="{{ $year->id }}" @selected((string) old('academic_year_id') === (string) $year->id)>
+                            {{ $year->name }}
+                        </option>
+                    @endforeach
+                </select>
+                <p class="cl-hint">Created by the Dean. Instructors cannot create academic years.</p>
+
+                <label class="cl-label" for="modal-academic-semester">Semester <span style="color:#e11d48;">*</span></label>
+                <select id="modal-academic-semester" class="cl-input" name="academic_semester_id" required disabled>
+                    <option value="">Select academic year first</option>
+                </select>
+                <p class="cl-hint" id="modal-semester-hint">Class archive date follows the semester end date set by the Dean.</p>
+
+                @if(($academicYears ?? collect())->isEmpty())
+                    <div class="cl-alert-err" style="margin-top:4px;">
+                        No active academic year with semesters yet. Ask the Dean to create the academic year <strong>and</strong> at least one semester first.
+                    </div>
+                @endif
             </div>
             <div class="cl-modal-foot">
                 <button type="button" class="cl-btn cl-btn-ghost" style="flex:1;" onclick="closeCreateClassModal()">Cancel</button>
-                <button type="submit" class="cl-btn cl-btn-primary" style="flex:1;">
+                <button type="submit" class="cl-btn cl-btn-primary" style="flex:1;" @disabled(($academicYears ?? collect())->isEmpty())>
                     <i class="fas fa-plus"></i> Create
                 </button>
             </div>
@@ -733,7 +772,70 @@
     </div>
 </div>
 
+@php
+    $yearSemesterMap = collect($academicYears ?? [])->mapWithKeys(function ($year) {
+        return [
+            $year->id => $year->semesters->map(fn ($s) => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'ends_on' => optional($s->ends_on)->toDateString(),
+            ])->values(),
+        ];
+    });
+@endphp
 <script>
+(function () {
+    const yearSelect = document.getElementById('modal-academic-year');
+    const semesterSelect = document.getElementById('modal-academic-semester');
+    const hint = document.getElementById('modal-semester-hint');
+    if (!yearSelect || !semesterSelect) return;
+
+    const map = @json($yearSemesterMap);
+    const oldSemester = @json(old('academic_semester_id'));
+    const defaultHint = 'Class archive date follows the semester end date set by the Dean.';
+
+    function refreshSemesters() {
+        const yearId = String(yearSelect.value || '');
+        const list = map[yearId] || map[Number(yearId)] || [];
+        semesterSelect.innerHTML = '';
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        if (!yearId) {
+            placeholder.textContent = 'Select academic year first';
+        } else if (!list.length) {
+            placeholder.textContent = 'No semesters for this year';
+        } else {
+            placeholder.textContent = 'Select semester';
+        }
+        semesterSelect.appendChild(placeholder);
+
+        list.forEach((sem) => {
+            const opt = document.createElement('option');
+            opt.value = sem.id;
+            opt.textContent = sem.name + (sem.ends_on ? ` (ends ${sem.ends_on})` : '');
+            if (oldSemester && String(oldSemester) === String(sem.id)) opt.selected = true;
+            semesterSelect.appendChild(opt);
+        });
+
+        const canPick = yearId !== '' && list.length > 0 && !yearSelect.disabled;
+        semesterSelect.disabled = !canPick;
+
+        if (hint) {
+            if (yearId && list.length === 0) {
+                hint.textContent = 'This academic year has no active semester. Ask the Dean to add one.';
+                hint.style.color = '#be123c';
+            } else {
+                hint.textContent = defaultHint;
+                hint.style.color = '';
+            }
+        }
+    }
+
+    yearSelect.addEventListener('change', refreshSemesters);
+    refreshSemesters();
+})();
+
 function copyJoinCode(code, button) {
     const runFeedback = () => {
         if (!button) return;

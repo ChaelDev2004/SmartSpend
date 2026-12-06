@@ -107,6 +107,11 @@ class SubmissionController extends Controller
             }
         }
 
+        $submittedAt = now();
+        $isLate = $activity->due_date
+            ? $submittedAt->greaterThan($activity->due_date)
+            : false;
+
         // Save submission
         $submission = ActivitySubmission::create([
             'activity_id' => $activityId,
@@ -119,11 +124,14 @@ class SubmissionController extends Controller
             'image_path' => $imagePath,
             'attachments' => !empty($attachments) ? $attachments : null,
             'status' => 'submitted',
-            'submitted_at' => now(),
+            'is_late' => $isLate,
+            'submitted_at' => $submittedAt,
         ]);
 
         return redirect()->route('student.activities.show', ['activity' => $activityId])
-            ->with('success', 'Activity submitted successfully!');
+            ->with('success', $isLate
+                ? 'Activity submitted successfully (marked as late)!'
+                : 'Activity submitted successfully!');
     }
 
     /**

@@ -421,11 +421,10 @@
 
 .ia-stats {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 12px;
     margin-top: 14px;
 }
-@media (max-width: 768px) { .ia-stats { grid-template-columns: repeat(2, 1fr); } }
 
 .ia-stat {
     background: var(--surface);
@@ -541,8 +540,6 @@
 
                     @if($selectedClass)
                         <div class="ia-class-panel">
-                            <div class="lbl">Currently Viewing</div>
-                            <div class="name">{{ $selectedClass->name }}</div>
                             <div class="ia-class-stats">
                                 <div class="ia-class-stat">
                                     <span class="num">{{ $selectedClass->students_count ?? 0 }}</span>
@@ -573,20 +570,12 @@
                         </h2>
                         <p>
                             @if($selectedClass)
-                                {{ $activities->count() }} {{ \Illuminate\Support\Str::plural('activity', $activities->count()) }}
-                                · {{ $selectedClass->students_count ?? 0 }} students enrolled
-                                · click any card to manage
+                                Click any card to manage
                             @else
                                 Select a class to view activities
                             @endif
                         </p>
                     </div>
-                    @if($selectedClass)
-                        <span class="ia-badge">
-                            <i class="fas fa-users"></i>
-                            {{ $selectedClass->students_count ?? 0 }} students
-                        </span>
-                    @endif
                 </div>
 
                 @if($selectedClass)
@@ -703,11 +692,6 @@
                     $overallRate = $maxPossibleSubs > 0 ? round(($totalSubs / $maxPossibleSubs) * 100) : 0;
                 @endphp
                 <div class="ia-stats">
-                    <div class="ia-stat">
-                        <div class="icon"><i class="fas fa-tasks"></i></div>
-                        <div class="num">{{ $activities->count() }}</div>
-                        <div class="lbl">Total Activities</div>
-                    </div>
                     <div class="ia-stat">
                         <div class="icon"><i class="fas fa-check-circle"></i></div>
                         <div class="num">{{ $totalSubs }}</div>

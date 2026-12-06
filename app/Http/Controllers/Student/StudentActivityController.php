@@ -56,7 +56,8 @@ public function show(Request $request, $classId, Activity $activity)
         ? now()->greaterThan($activity->due_date)
         : false;
 
-    $canSubmit = !$isPastDue && (!$submission || $submission->status === 'draft');
+    // Late work is allowed — only block when a non-draft submission already exists.
+    $canSubmit = !$submission || $submission->status === 'draft';
 
     return view('student.activities.show', compact(
         'activity',
@@ -163,6 +164,11 @@ public function show(Request $request, $classId, Activity $activity)
             }
         }
 
+        $submittedAt = now();
+        $isLate = $activity->due_date
+            ? $submittedAt->greaterThan($activity->due_date)
+            : false;
+
         ActivitySubmission::create([
             'activity_id' => $activityId,
             'user_id' => $student->id,
@@ -174,13 +180,16 @@ public function show(Request $request, $classId, Activity $activity)
             'image_path' => $imagePath,
             'attachments' => !empty($attachments) ? $attachments : null,
             'status' => 'submitted',
-            'submitted_at' => now(),
+            'is_late' => $isLate,
+            'submitted_at' => $submittedAt,
         ]);
 
         return redirect()->route('student.activities.show', [
             'class' => $classId,
             'activity' => $activityId,
-        ])->with('success', 'Activity submitted successfully!');
+        ])->with('success', $isLate
+            ? 'Activity submitted successfully (marked as late)!'
+            : 'Activity submitted successfully!');
     }
 
     public function viewSubmission($classId, $activityId, $submissionId)
@@ -259,13 +268,6 @@ public function createSubmission($classId, Activity $activity)
         abort(403, 'You are not enrolled in this class.');
     }
 
-    if ($activity->due_date && now()->greaterThan($activity->due_date)) {
-        return redirect()->route('student.activities.show', [
-            'class'    => $classId,
-            'activity' => $activity->id
-        ])->with('error', 'The due date has passed.');
-    }
-
     $existingSubmission = ActivitySubmission::where('activity_id', $activity->id)
         ->where('user_id', $studentId)
         ->first();
@@ -277,11 +279,15 @@ public function createSubmission($classId, Activity $activity)
         ])->with('info', 'You have already submitted this activity.');
     }
 
+    $isPastDue = $activity->due_date
+        ? now()->greaterThan($activity->due_date)
+        : false;
+
     return view('student.activities.submit', [
         'activity'          => $activity,
         'submission'        => $existingSubmission ?? null,
         'classId'           => $classId,
-        'isPastDue'         => false,
+        'isPastDue'         => $isPastDue,
         'canSubmit'         => true,
         'existingSubmission' => $existingSubmission,
     ]);
@@ -302,13 +308,6 @@ public function storeSubmission(Request $request, $class, Activity $activity)
         abort(403, 'You are not enrolled in this class.');
     }
 
-    if ($activity->due_date && now()->greaterThan($activity->due_date)) {
-        return redirect()->route('student.activities.show', [
-            'class' => $activity->classRoom->id,
-            'activity' => $activity->id
-        ])->with('error', 'The due date for this activity has passed.');
-    }
-
     $request->validate([
         'comment' => 'required|string',
         'attachments.*' => 'nullable|file|max:20480',
@@ -325,6 +324,7 @@ public function storeSubmission(Request $request, $class, Activity $activity)
     $submission->comment = $request->comment;
     $submission->submitted_at = now();
     $submission->status = $request->has('draft') ? 'draft' : 'submitted';
+    $submission->markLateness($activity, $submission->submitted_at);
 
     if ($request->hasFile('attachments')) {
         $attachments = $submission->attachments ?? [];
@@ -397,8 +397,13 @@ public function storeSubmission(Request $request, $class, Activity $activity)
             'activity' => $activity->id
         ]);
 
-    return redirect($redirectRoute)
-        ->with('success', $request->has('draft') ? 'Draft saved successfully!' : 'Activity submitted successfully!');
+    $message = $request->has('draft')
+        ? 'Draft saved successfully!'
+        : ($submission->is_late
+            ? 'Activity submitted successfully (marked as late)!'
+            : 'Activity submitted successfully!');
+
+    return redirect($redirectRoute)->with('success', $message);
 }
 
 }

@@ -66,13 +66,18 @@
         (function () {
             var dark = localStorage.getItem('darkMode') === 'enabled'
                 || localStorage.getItem('ss_theme') === 'dark';
-            if (dark) document.documentElement.classList.add('dark-mode');
+            if (dark) {
+                document.documentElement.classList.add('dark-mode', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark-mode', 'dark');
+            }
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         })();
     </script>
     <style>
         :root,
-        [data-theme="light"] {
+        html[data-theme="light"],
+        html:not(.dark-mode):not([data-theme="dark"]) {
             color-scheme: light;
             --ink: #0f1117;
             --ink-soft: #3d4152;
@@ -94,10 +99,19 @@
             --radius: 14px;
             --sidebar-w: 268px;
             --topbar-h: 68px;
+            --topbar-bg: rgba(255, 255, 255, 0.92);
+            --topbar-ink: #0f1117;
+            --topbar-border: #e8e9f0;
+            --topbar-btn-bg: #f3f4f6;
+            --topbar-btn-border: #e8e9f0;
+            --topbar-glow: linear-gradient(90deg, rgba(92,110,248,.18) 0%, transparent 42%, rgba(34,200,122,.12) 100%);
+            --sidebar-bg: rgba(255,255,255,.96);
+            --sidebar-item: #4b5563;
+            --sidebar-item-active-bg: linear-gradient(135deg, #eef0ff 0%, #e6faf2 100%);
         }
 
         html.dark-mode,
-        [data-theme="dark"] {
+        html[data-theme="dark"] {
             color-scheme: dark;
             --ink: #e8eaf2;
             --ink-soft: #c5c9d8;
@@ -116,6 +130,15 @@
             --border: #2a3040;
             --shadow-sm: 0 1px 3px rgba(0,0,0,.35);
             --shadow-md: 0 12px 32px rgba(0,0,0,.45);
+            --topbar-bg: rgba(15, 17, 23, 0.94);
+            --topbar-ink: #e8eaf2;
+            --topbar-border: rgba(255, 255, 255, 0.08);
+            --topbar-btn-bg: rgba(255, 255, 255, 0.08);
+            --topbar-btn-border: rgba(255, 255, 255, 0.14);
+            --topbar-glow: linear-gradient(90deg, rgba(92,110,248,.35) 0%, transparent 42%, rgba(34,200,122,.18) 100%);
+            --sidebar-bg: #171a22;
+            --sidebar-item: #c5c9d8;
+            --sidebar-item-active-bg: linear-gradient(135deg, rgba(139,151,255,.18) 0%, rgba(34,200,122,.12) 100%);
         }
 
         * {
@@ -132,6 +155,7 @@
                 var(--surface);
             background-attachment: fixed;
             color: var(--ink);
+            transition: background-color .25s ease, color .25s ease;
         }
 
         /* ─── Top Bar ─── */
@@ -141,23 +165,25 @@
             left: 0;
             right: 0;
             height: var(--topbar-h);
-            background: rgba(15, 17, 23, 0.92);
+            background: var(--topbar-bg);
             backdrop-filter: blur(16px);
-            box-shadow: 0 8px 32px rgba(15, 17, 23, 0.18);
+            box-shadow: var(--shadow-sm);
             display: flex;
             align-items: center;
             justify-content: space-between;
             padding: 0 28px;
             z-index: 1000;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid var(--topbar-border);
+            transition: background-color .25s ease, border-color .25s ease, box-shadow .25s ease, color .25s ease;
         }
 
         .topbar::before {
             content: '';
             position: absolute;
             inset: 0;
-            background: linear-gradient(90deg, rgba(92,110,248,.35) 0%, transparent 42%, rgba(34,200,122,.18) 100%);
+            background: var(--topbar-glow);
             pointer-events: none;
+            transition: opacity .25s ease;
         }
 
         .topbar-left {
@@ -169,9 +195,9 @@
         }
 
         .menu-toggle {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            color: white;
+            background: var(--topbar-btn-bg);
+            border: 1px solid var(--topbar-btn-border);
+            color: var(--topbar-ink);
             cursor: pointer;
             padding: 10px;
             border-radius: 10px;
@@ -182,14 +208,15 @@
         }
 
         .menu-toggle:hover {
-            background: rgba(92, 110, 248, 0.35);
-            border-color: rgba(197, 202, 252, 0.45);
+            background: var(--accent-soft);
+            border-color: var(--accent-mid);
+            color: var(--accent-deep);
         }
 
         .menu-toggle:active { transform: scale(0.96); }
 
         .topbar-title {
-            color: white;
+            color: var(--topbar-ink);
             font-family: 'Syne', sans-serif;
             font-size: 1.15rem;
             font-weight: 800;
@@ -197,6 +224,7 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            transition: color .25s ease;
         }
 
         .topbar-title::before {
@@ -222,9 +250,9 @@
         }
 
         .notif-btn {
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: white;
+            background: var(--topbar-btn-bg);
+            border: 1px solid var(--topbar-btn-border);
+            color: var(--topbar-ink);
             width: 42px;
             height: 42px;
             border-radius: 10px;
@@ -237,7 +265,8 @@
         }
 
         .notif-btn:hover {
-            background: rgba(255, 255, 255, 0.2);
+            background: var(--accent-soft);
+            color: var(--accent-deep);
             transform: scale(1.05);
         }
 
@@ -454,19 +483,19 @@
             display: flex;
             align-items: center;
             gap: 12px;
-            color: white;
-            background: rgba(255, 255, 255, 0.1);
+            color: var(--topbar-ink);
+            background: var(--topbar-btn-bg);
             padding: 8px 14px 8px 10px;
             border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            border: 1px solid var(--topbar-btn-border);
             cursor: pointer;
             transition: all 0.3s;
             user-select: none;
         }
 
         .user-trigger:hover {
-            background: rgba(255, 255, 255, 0.18);
-            border-color: rgba(255, 255, 255, 0.35);
+            background: var(--accent-soft);
+            border-color: var(--accent-mid);
         }
 
         .user-avatar {
@@ -506,7 +535,7 @@
 
         .user-role {
             font-size: 11px;
-            color: rgba(255,255,255,0.65);
+            color: var(--ink-muted);
             font-weight: 400;
         }
 
@@ -708,10 +737,10 @@
             left: 0;
             width: var(--sidebar-w);
             height: calc(100vh - var(--topbar-h));
-            background: rgba(255,255,255,.92);
+            background: var(--sidebar-bg);
             backdrop-filter: blur(12px);
             box-shadow: 4px 0 24px rgba(15, 17, 23, 0.04);
-            transition: transform 0.35s ease;
+            transition: transform 0.35s ease, background-color .25s ease, border-color .25s ease, color .25s ease;
             overflow-y: auto;
             z-index: 999;
             border-right: 1px solid var(--border);
@@ -747,7 +776,7 @@
             gap: 14px;
             padding: 14px 24px;
             margin: 4px 12px;
-            color: #4b5563;
+            color: var(--sidebar-item);
             text-decoration: none;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             border-radius: 12px;
@@ -794,7 +823,7 @@
         .menu-item:hover::before { height: 60%; }
 
         .menu-item.active {
-            background: linear-gradient(135deg, #eef0ff 0%, #e6faf2 100%);
+            background: var(--sidebar-item-active-bg);
             color: var(--accent-deep);
             font-weight: 700;
             box-shadow: var(--shadow-sm);
@@ -1001,7 +1030,6 @@
         </div>
 
         <div class="topbar-right">
-            <x-theme-switch id="themeToggleStudent" />
             {{-- Notification Bell & Dropdown --}}
             <div class="notif-wrapper" id="notifWrapper">
                 <button class="notif-btn" onclick="toggleNotifications(event)" title="Notifications" aria-label="Notifications">
@@ -1247,6 +1275,16 @@
                 </svg>
                 Settings
             </a>
+
+            <div class="menu-item" style="cursor:default; justify-content:space-between;">
+                <span style="display:inline-flex; align-items:center; gap:14px;">
+                    <svg class="menu-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                    Theme
+                </span>
+                <x-theme-switch id="themeToggleStudentSb" />
+            </div>
         </nav>
     </aside>
 

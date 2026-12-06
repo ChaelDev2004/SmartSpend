@@ -265,16 +265,7 @@ public function createClass(\App\Http\Requests\CreateClassRequest $request)
 
 public function showCreateClassForm()
 {
-    $academicYears = \App\Models\AcademicYear::query()
-        ->where('is_active', true)
-        ->where(function ($q) {
-            $q->whereNull('ends_on')
-                ->orWhereDate('ends_on', '>=', now()->toDateString());
-        })
-        ->with(['semesters' => fn ($q) => $q->where('is_active', true)->orderBy('starts_on')->orderBy('id')])
-        ->orderByDesc('starts_on')
-        ->orderByDesc('id')
-        ->get();
+    $academicYears = $this->activeAcademicYearsForClassCreate();
 
     $createdClass = null;
 
@@ -577,11 +568,34 @@ public function classList(Request $request, ClassSemesterArchiveService $semeste
             ->first();
     }
 
+    $academicYears = $this->activeAcademicYearsForClassCreate();
+
     return view('instructor.class.list', compact(
         'classes',
         'autoArchivedCount',
-        'createdClass'
+        'createdClass',
+        'academicYears'
     ));
+}
+
+/**
+ * Active Dean calendar years that instructors can attach a new class to.
+ * Only years with at least one active semester are offered (empty years leave
+ * the semester dropdown stuck disabled).
+ */
+private function activeAcademicYearsForClassCreate()
+{
+    return AcademicYear::query()
+        ->where('is_active', true)
+        ->where(function ($q) {
+            $q->whereNull('ends_on')
+                ->orWhereDate('ends_on', '>=', now()->toDateString());
+        })
+        ->whereHas('semesters', fn ($q) => $q->where('is_active', true))
+        ->with(['semesters' => fn ($q) => $q->where('is_active', true)->orderBy('starts_on')->orderBy('id')])
+        ->orderByDesc('starts_on')
+        ->orderByDesc('id')
+        ->get();
 }
 
 }

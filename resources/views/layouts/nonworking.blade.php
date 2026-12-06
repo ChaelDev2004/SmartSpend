@@ -16,7 +16,7 @@
         (function () {
             var dark = localStorage.getItem('darkMode') === 'enabled'
                 || localStorage.getItem('ss_theme') === 'dark';
-            if (dark) document.documentElement.classList.add('dark-mode');
+            if (dark) { document.documentElement.classList.add('dark-mode', 'dark'); } else { document.documentElement.classList.remove('dark-mode', 'dark'); }
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         })();
     </script>
@@ -1145,7 +1145,6 @@
                 </nav>
             </div>
             <div class="d-flex align-items-center gap-3">
-                <x-theme-switch id="themeToggleNonWorking" />
                 <div class="quick-actions">
                     <div class="icon-menu" id="notificationMenu">
                         <button type="button" class="quick-action-btn" title="Notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notificationDropdown" onclick="toggleIconMenu('notificationMenu', event)">

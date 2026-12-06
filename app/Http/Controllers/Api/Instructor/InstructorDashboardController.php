@@ -299,6 +299,8 @@ class InstructorDashboardController extends Controller
      */
     /**
      * Active academic years + semesters created by Dean (for class creation pickers).
+     * Only years that already have at least one active semester are returned so
+     * mobile clients never show a year that leaves the semester picker empty/disabled.
      */
     public function academicYears()
     {
@@ -308,6 +310,7 @@ class InstructorDashboardController extends Controller
                 $q->whereNull('ends_on')
                     ->orWhereDate('ends_on', '>=', now()->toDateString());
             })
+            ->whereHas('semesters', fn ($q) => $q->where('is_active', true))
             ->with(['semesters' => fn ($q) => $q->where('is_active', true)->orderBy('starts_on')->orderBy('id')])
             ->orderByDesc('starts_on')
             ->orderByDesc('id')
@@ -324,6 +327,7 @@ class InstructorDashboardController extends Controller
                         'code' => $sem->code,
                         'starts_on' => optional($sem->starts_on)?->toDateString(),
                         'ends_on' => optional($sem->ends_on)?->toDateString(),
+                        'is_active' => (bool) $sem->is_active,
                     ])->values(),
                 ];
             })
@@ -331,6 +335,10 @@ class InstructorDashboardController extends Controller
 
         return response()->json([
             'success' => true,
+            'message' => $years->isEmpty()
+                ? 'No active academic year with semesters yet. Ask the Dean to create the academic calendar first.'
+                : 'Academic years loaded.',
+            'can_create_class' => $years->isNotEmpty(),
             'data' => $years,
         ]);
     }
@@ -356,6 +364,7 @@ class InstructorDashboardController extends Controller
 
         $class->generateJoinQr();
         $chatGroup = ClassChatService::ensureGroup($class);
+        $class->load('academicSemester.academicYear');
         $class->setRelation('chatGroup', $chatGroup);
         $joinUrl = $class->joinUrl();
 
@@ -367,11 +376,13 @@ class InstructorDashboardController extends Controller
             'message' => 'Class created successfully',
             'data' => [
                 'class' => new ClassResource($class),
+                'academic_year_id' => $semester->academic_year_id,
+                'academic_semester_id' => $semester->id,
                 'chat_group_id' => $chatGroup->id,
                 'qr_code_url' => asset($class->qr_code_path),
                 'qr_code_base64' => $qrCodeBase64,
                 'join_url' => $joinUrl,
-                'join_code' => $class->join_code
+                'join_code' => $class->join_code,
             ]
         ], 201);
     }

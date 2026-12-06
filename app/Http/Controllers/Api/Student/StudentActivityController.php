@@ -100,11 +100,10 @@ class StudentActivityController extends Controller
         $due = $activity->dueDatePayload();
         $isPastDue = $due['is_past_due'];
 
-        // First submit / draft edit while due date has not passed
-        $canSubmit = !$isPastDue && (!$submission || $submission->status === 'draft');
-        // Replace an existing submission while due date has not passed
-        $canResubmit = !$isPastDue
-            && $submission
+        // Late work is allowed — only block when a non-draft submission already exists.
+        $canSubmit = !$submission || $submission->status === 'draft';
+        // Replace an existing submission (including after the due date)
+        $canResubmit = $submission
             && in_array($submission->status, ['submitted', 'graded', 'reviewing'], true);
 
         // Format attachments
@@ -140,6 +139,7 @@ class StudentActivityController extends Controller
                 'submission' => $submission ? [
                     'id' => $submission->id,
                     'status' => $submission->status,
+                    'is_late' => (bool) $submission->is_late,
                     'comment' => $submission->comment,
                     'submitted_at' => $submission->submitted_at?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
                     'score' => $submission->score,
@@ -184,21 +184,14 @@ class StudentActivityController extends Controller
             ], 403);
         }
 
-        // Check due date
-        if ($activity->due_date && now()->greaterThan($activity->due_date)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The due date has passed',
-                'can_submit' => false
-            ], 400);
-        }
-
         $existingSubmission = ActivitySubmission::where('activity_id', $activity->id)
             ->where('user_id', $studentId)
             ->first();
 
         $canResubmit = $existingSubmission
             && in_array($existingSubmission->status, ['submitted', 'graded', 'reviewing'], true);
+
+        $due = $activity->dueDatePayload();
 
         return response()->json([
             'success' => true,
@@ -209,10 +202,11 @@ class StudentActivityController extends Controller
                     'instructions' => $activity->instructions,
                     'points' => $activity->points,
                     'max_points' => $activity->maxPoints(),
-                ], $activity->dueDatePayload()),
+                ], $due),
                 'server_time' => now()->format('Y-m-d H:i:s'),
                 'server_time_iso' => now()->toIso8601String(),
                 'existing_submission' => $existingSubmission ? new SubmissionResource($existingSubmission) : null,
+                'is_past_due' => $due['is_past_due'],
                 'can_submit' => !$existingSubmission || $existingSubmission->status === 'draft',
                 'can_resubmit' => (bool) $canResubmit,
             ]
@@ -245,14 +239,6 @@ class StudentActivityController extends Controller
                 'success' => false,
                 'message' => 'You are not enrolled in this class'
             ], 403);
-        }
-
-        // Check due date
-        if ($activity->due_date && now()->greaterThan($activity->due_date)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The due date for this activity has passed'
-            ], 400);
         }
 
         // Normalize multipart: a single file named "attachments" is an UploadedFile,
@@ -310,8 +296,9 @@ class StudentActivityController extends Controller
         $submission->comment = $comment;
         $submission->submitted_at = now();
         $submission->status = $request->boolean('draft') ? 'draft' : 'submitted';
+        $submission->markLateness($activity, $submission->submitted_at);
 
-        // Resubmitting before due date clears previous grade so instructor re-grades
+        // Resubmitting clears previous grade so instructor re-grades
         if ($isResubmit) {
             $submission->score = null;
             $submission->instructor_feedback = null;
@@ -389,11 +376,17 @@ class StudentActivityController extends Controller
             );
         }
 
-        $message = $request->boolean('draft')
-            ? 'Draft saved successfully'
-            : ($isResubmit
+        if ($request->boolean('draft')) {
+            $message = 'Draft saved successfully';
+        } elseif ($submission->is_late) {
+            $message = $isResubmit
+                ? 'Activity resubmitted successfully (marked as late)'
+                : 'Activity submitted successfully (marked as late)';
+        } else {
+            $message = $isResubmit
                 ? 'Activity resubmitted successfully'
-                : 'Activity submitted successfully');
+                : 'Activity submitted successfully';
+        }
 
         return response()->json([
             'success' => true,
@@ -709,14 +702,6 @@ class StudentActivityController extends Controller
             ], 404);
         }
 
-        // Check due date
-        if ($activity->due_date && now()->greaterThan($activity->due_date)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The due date for this activity has passed'
-            ], 400);
-        }
-
         $existingSubmission = ActivitySubmission::where('activity_id', $activity->id)
             ->where('user_id', $studentId)
             ->first();
@@ -728,8 +713,9 @@ class StudentActivityController extends Controller
             ], 404);
         }
 
-        // Allowed while due date has not passed (including graded — clears grade)
+        // Late resubmits stay allowed (including graded — clears grade)
         $existingSubmission->status = 'draft';
+        $existingSubmission->is_late = false;
         $existingSubmission->score = null;
         $existingSubmission->instructor_feedback = null;
         $existingSubmission->graded_at = null;
@@ -752,7 +738,7 @@ class StudentActivityController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Resubmission started. You can update and submit again before the due date.',
+            'message' => 'Resubmission started. You can update and submit again.',
             'data' => new SubmissionResource($existingSubmission)
         ]);
     }

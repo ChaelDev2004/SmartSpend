@@ -35,6 +35,12 @@
 .ia-pill.ok { background:rgba(16,185,129,.14); color:#059669; }
 .ia-pill.sky { background:rgba(14,165,233,.14); color:#0284c7; }
 .ia-pill.amber { background:rgba(245,158,11,.16); color:#d97706; }
+.ia-pill.late { background:rgba(249,115,22,.16); color:#c2410c; }
+.ia-late-banner {
+    display:flex; align-items:center; gap:8px; margin-bottom:14px; padding:10px 12px;
+    border-radius:12px; background:rgba(249,115,22,.1); border:1px solid rgba(249,115,22,.28);
+    color:#c2410c; font-size:13px; font-weight:700;
+}
 .ia-meta { display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; margin-bottom:16px; }
 .ia-meta div { font-size:13px; }
 .ia-meta span { display:block; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-bottom:2px; }
@@ -78,10 +84,20 @@
         <div class="ia-card">
             <div class="ia-card-h"><h2>Student work</h2></div>
             <div class="ia-body">
+                @if($submission->is_late)
+                    <div class="ia-late-banner"><i class="ri-time-line"></i> Late submission — turned in after the due date</div>
+                @endif
+
                 <div class="ia-meta">
                     <div><span>Student</span>{{ $student->name ?? 'N/A' }}</div>
                     <div><span>Email</span>{{ $student->email ?? 'N/A' }}</div>
-                    <div><span>Status</span><span class="ia-pill {{ $statusMeta['tone'] }}">{{ $statusMeta['label'] }}</span></div>
+                    <div>
+                        <span>Status</span>
+                        <span class="ia-pill {{ $statusMeta['tone'] }}">{{ $statusMeta['label'] }}</span>
+                        @if($submission->is_late)
+                            <span class="ia-pill late" style="margin-left:6px;">Late</span>
+                        @endif
+                    </div>
                     <div><span>Submitted</span>{{ optional($submission->submitted_at ?? $submission->created_at)->format('M j, Y g:i A') ?? '—' }}</div>
                 </div>
 

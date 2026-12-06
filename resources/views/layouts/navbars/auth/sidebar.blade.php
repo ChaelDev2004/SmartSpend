@@ -20,7 +20,9 @@
         height: calc(100vh - 2rem);
         max-height: calc(100vh - 2rem);
         overflow: hidden !important;
-        transition: max-width .22s ease, width .22s ease;
+        background-color: #ffffff !important;
+        border: 1px solid #e5e7eb !important;
+        transition: max-width .22s ease, width .22s ease, background-color .25s ease, border-color .25s ease, color .25s ease, box-shadow .25s ease;
     }
 
     #sidenav-main .h-19.5 {
@@ -85,9 +87,24 @@
         color: #fff;
     }
 
-    html.dark-mode #sidenav-main {
+    html.dark-mode #sidenav-main,
+    html[data-theme="dark"] #sidenav-main {
         background-color: #111827 !important;
         border-color: #1f2937 !important;
+        color: #cbd5e1;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    html.dark-mode #sidenav-main .sa-sidenav-brand-text,
+    html.dark-mode #sidenav-main .text-slate-700,
+    html[data-theme="dark"] #sidenav-main .sa-sidenav-brand-text,
+    html[data-theme="dark"] #sidenav-main .text-slate-700 {
+        color: #f8fafc !important;
+    }
+
+    html.dark-mode #sidenav-main h6,
+    html[data-theme="dark"] #sidenav-main h6 {
+        color: #94a3b8 !important;
     }
 
     html.dark-mode #sidenav-main ul a {
@@ -232,11 +249,10 @@
 @if (Request::is('virtual-reality'))
 <aside
   id="sidenav-main"
-  class="fixed inset-y-0 xl:animate-fade-up z-990 xl:scale-60 xl:left-[18%] flex-wrap items-center justify-between block w-full p-0 my-4 xl:ml-4 overflow-y-auto antialiased transition-transform duration-200 -translate-x-full bg-white border-0 shadow-none max-w-62.5 ease-nav-brand rounded-2xl xl:translate-x-0 dark-mode:bg-gray-900 dark-mode:border-gray-800">
+  class="fixed inset-y-0 xl:animate-fade-up z-990 xl:scale-60 xl:left-[18%] flex-wrap items-center justify-between block w-full p-0 my-4 xl:ml-4 overflow-y-auto antialiased transition-transform duration-200 -translate-x-full bg-white border-0 shadow-none max-w-62.5 ease-nav-brand rounded-2xl xl:translate-x-0">
 @else
-<aside id="sidenav-main" class="max-w-62.5 ease-nav-brand z-990 fixed inset-y-0 my-4 block w-full flex-wrap items-center justify-between overflow-y-auto rounded-2xl border-0 bg-white p-0 antialiased shadow-none transition-transform duration-200
-    {{ (Request::is('rtl') ? 'xl:right-0 mr-4 translate-x-full' : 'xl:left-0 ml-4 -translate-x-full ') }} xl:translate-x-0 xl:bg-transparent
-    dark-mode:bg-gray-900 dark-mode:border-gray-800 dark-mode:xl:bg-transparent">
+<aside id="sidenav-main" class="max-w-62.5 ease-nav-brand z-990 fixed inset-y-0 my-4 block w-full flex-wrap items-center justify-between overflow-y-auto rounded-2xl border-0 bg-white p-0 antialiased shadow-xl shadow-slate-200/40 transition-transform duration-200
+    {{ (Request::is('rtl') ? 'xl:right-0 mr-4 translate-x-full' : 'xl:left-0 ml-4 -translate-x-full ') }} xl:translate-x-0">
 @endif
 
     <div class="h-19.5">

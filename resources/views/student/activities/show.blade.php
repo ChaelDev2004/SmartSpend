@@ -608,10 +608,15 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                         <i class="bi {{ $r[1] }}"></i>
                     </div>
                     <div class="status-label">{{ $r[2] }}</div>
+                    @if($sub && $sub->is_late)
+                        <div class="meta-chip due-past" style="margin-top:.45rem;">
+                            <i class="bi bi-clock-history"></i> Late submission
+                        </div>
+                    @endif
                     @if($sub && $sub->submitted_at)
                         <div class="status-date">
                             <i class="bi bi-clock me-1"></i>
-                            {{ \Carbon\Carbon::parse($sub->submitted_at)->format('M d, Y Â· h:i A') }}
+                            {{ \Carbon\Carbon::parse($sub->submitted_at)->format('M d, Y · h:i A') }}
                         </div>
                     @endif
                 </div>
@@ -686,7 +691,12 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                     <div class="sidebar-stats">
                         <div class="stat-row">
                             <span class="lbl"><i class="bi bi-circle-fill" style="font-size:.45rem;"></i> Status</span>
-                            <span class="val">{{ ucfirst($status) }}</span>
+                            <span class="val">
+                                {{ ucfirst($status) }}
+                                @if($sub->is_late)
+                                    <span style="color:var(--danger);font-weight:700;"> · Late</span>
+                                @endif
+                            </span>
                         </div>
                         @if($sub->submitted_at)
                             <div class="stat-row">
@@ -716,11 +726,12 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                         <h3>No Submission Yet</h3>
                         @if($isPastDue ?? false)
                             <div class="past-due-warn">
-                                <i class="bi bi-exclamation-triangle"></i> Due date has passed.
+                                <i class="bi bi-exclamation-triangle"></i> Due date has passed — you can still submit, but it will be marked late.
                             </div>
-                            <button class="btn-sa outline" disabled style="opacity:.5;cursor:not-allowed;">
-                                <i class="bi bi-lock"></i> Submission Closed
-                            </button>
+                            <a href="{{ route('student.activities.submit', ['class' => $activity->class_id, 'activity' => $activity->id]) }}"
+                               class="btn-sa success">
+                                <i class="bi bi-upload"></i> Submit Late
+                            </a>
                         @else
                             <p>Submit your work before the due date.</p>
                             <a href="{{ route('student.activities.submit', ['class' => $activity->class_id, 'activity' => $activity->id]) }}"

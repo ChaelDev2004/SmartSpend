@@ -43,6 +43,10 @@
 .ia-pill.ok { background:rgba(16,185,129,.14); color:#059669; }
 .ia-pill.sky { background:rgba(14,165,233,.14); color:#0284c7; }
 .ia-pill.amber { background:rgba(245,158,11,.16); color:#d97706; }
+.ia-pill.late { background:rgba(249,115,22,.16); color:#c2410c; }
+.ia-status-stack { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.ia-row-late { background:rgba(249,115,22,.07); }
+.ia-row-late td { border-top-color:rgba(249,115,22,.18); }
 .ia-empty { text-align:center; padding:42px 18px; color:var(--muted); }
 .ia-flash { margin-bottom:14px; padding:12px 16px; border-radius:14px; font-size:13px; font-weight:700; background:rgba(16,185,129,.12); color:#047857; }
 .ia-actions { display:flex; flex-wrap:wrap; gap:6px; }
@@ -102,13 +106,23 @@
                     </thead>
                     <tbody>
                         @foreach($submissions as $submission)
-                            @php $meta = $statusMeta[$submission->status] ?? ['label' => ucfirst($submission->status ?? 'Unknown'), 'tone' => 'amber']; @endphp
-                            <tr>
+                            @php
+                                $meta = $statusMeta[$submission->status] ?? ['label' => ucfirst($submission->status ?? 'Unknown'), 'tone' => 'amber'];
+                                $isLate = (bool) ($submission->is_late ?? false);
+                            @endphp
+                            <tr class="{{ $isLate ? 'ia-row-late' : '' }}">
                                 <td>
                                     <div class="ia-name">{{ $submission->user->name ?? 'Unknown' }}</div>
                                     <div class="ia-mail">{{ $submission->user->email ?? '' }}</div>
                                 </td>
-                                <td><span class="ia-pill {{ $meta['tone'] }}">{{ $meta['label'] }}</span></td>
+                                <td>
+                                    <div class="ia-status-stack">
+                                        <span class="ia-pill {{ $meta['tone'] }}">{{ $meta['label'] }}</span>
+                                        @if($isLate)
+                                            <span class="ia-pill late"><i class="ri-time-line"></i> Late</span>
+                                        @endif
+                                    </div>
+                                </td>
                                 <td>
                                     @if($submission->score !== null)
                                         <strong>{{ rtrim(rtrim(number_format((float) $submission->score, 2), '0'), '.') }}</strong>
@@ -117,7 +131,12 @@
                                         <span style="color:var(--muted);">—</span>
                                     @endif
                                 </td>
-                                <td>{{ $submission->submitted_at ? $submission->submitted_at->format('M j, Y g:i A') : ($submission->created_at->format('M j, Y g:i A')) }}</td>
+                                <td>
+                                    {{ $submission->submitted_at ? $submission->submitted_at->format('M j, Y g:i A') : ($submission->created_at->format('M j, Y g:i A')) }}
+                                    @if($isLate)
+                                        <div style="font-size:11px;font-weight:800;color:#c2410c;margin-top:2px;">Late submission</div>
+                                    @endif
+                                </td>
                                 <td>
                                     <div class="ia-actions">
                                         <a class="ia-btn ia-btn-ghost ia-btn-sm" href="{{ route('instructor.activities.view-submission', [$activity->id, $submission->id]) }}">View</a>

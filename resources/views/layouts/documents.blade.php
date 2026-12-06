@@ -15,7 +15,7 @@
         (function () {
             var dark = localStorage.getItem('darkMode') === 'enabled'
                 || localStorage.getItem('ss_theme') === 'dark';
-            if (dark) document.documentElement.classList.add('dark-mode');
+            if (dark) { document.documentElement.classList.add('dark-mode', 'dark'); } else { document.documentElement.classList.remove('dark-mode', 'dark'); }
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         })();
     </script>
@@ -203,9 +203,6 @@
 
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto align-items-lg-center">
-                    <li class="nav-item me-2 d-flex align-items-center">
-                        <x-theme-switch id="themeToggleDocuments" />
-                    </li>
                          <li class="nav-item">
                         <a class="nav-link" href="{{ route('nonWorking.dashboard') }}">
                            <x-icon-dashboard class="me-1" />Dashboard

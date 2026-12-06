@@ -21,7 +21,7 @@
         (function () {
             var dark = localStorage.getItem('darkMode') === 'enabled'
                 || localStorage.getItem('ss_theme') === 'dark';
-            if (dark) document.documentElement.classList.add('dark-mode');
+            if (dark) { document.documentElement.classList.add('dark-mode', 'dark'); } else { document.documentElement.classList.remove('dark-mode', 'dark'); }
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         })();
     </script>
@@ -1725,7 +1725,6 @@
         </form>
 
         <div class="navbar-actions">
-            <x-theme-switch id="themeToggleWorking" />
             <!-- Messages Button -->
             <button class="nav-icon-btn" id="msgToggle" title="Messages" type="button">
                 <x-icon-message />
@@ -1824,6 +1823,14 @@
                                   style="margin-left:auto;background:var(--accent);color:white;font-size:0.7rem;font-weight:700;padding:2px 7px;border-radius:999px;"
                                   @if($unreadCount < 1) hidden @endif>{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
                         </a>
+                    </li>
+                    <li>
+                        <div class="dropdown-item" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:default;">
+                            <span style="display:inline-flex;align-items:center;gap:10px;">
+                                <i class="fas fa-moon"></i> Dark Mode
+                            </span>
+                            <x-theme-switch id="themeToggleWorking" />
+                        </div>
                     </li>
                     <li><div class="dropdown-divider"></div></li>
                     <li>

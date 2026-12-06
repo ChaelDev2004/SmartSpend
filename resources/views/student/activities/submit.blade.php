@@ -143,6 +143,13 @@
                     <div class="su-desc">{{ $activity->description ?: 'No instructions provided.' }}</div>
                 </div>
 
+                @if($pastDue)
+                    <div class="su-alert warn" style="background:#fff0f2;border-color:#fbb4bf;color:#be123c;">
+                        <i class="fas fa-clock"></i>
+                        <div>This activity is past due. You can still submit, but it will be labeled as a <strong>late submission</strong>.</div>
+                    </div>
+                @endif
+
                 @if($existing && $existing->status === 'draft')
                     <div class="su-alert warn">
                         <i class="fas fa-save"></i>
@@ -273,10 +280,10 @@
                     <h2><i class="fas fa-list-check" style="color:var(--accent)"></i> Checklist</h2>
                     <ul class="su-notes">
                         <li>Complete your answer before final submit</li>
-                        <li>Drafts can be resumed anytime before the due date</li>
+                        <li>Drafts can be resumed anytime</li>
                         <li>Submitted work may be locked from further edits</li>
                         @if($pastDue)
-                            <li style="color:var(--danger)">This activity is past due — late work may not be accepted</li>
+                            <li style="color:var(--danger)">This activity is past due — your turn-in will be labeled as a late submission</li>
                         @endif
                     </ul>
                 </div>

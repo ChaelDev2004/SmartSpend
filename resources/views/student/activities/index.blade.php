@@ -216,8 +216,13 @@
 }
 .badge-submitted { background: var(--success-soft); color: #14854f; border: 1px solid #a5e8cb; }
 .badge-graded    { background: var(--purple-soft);  color: var(--purple); border: 1px solid #d8b4fe; }
+.badge-late      { background: #fff4ed; color: #c2410c; border: 1px solid #fdba74; }
 .badge-missed    { background: var(--danger-soft);  color: var(--danger); border: 1px solid #fbb4bf; }
 .badge-pending   { background: var(--warning-soft); color: #a3670a; border: 1px solid #fdd88a; }
+.act-card.is-late {
+    border-color: #fdba74;
+    background: linear-gradient(180deg, #fff8f3 0%, #fff 55%);
+}
 
 /* Meta pills */
 .act-meta { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .9rem; }
@@ -424,18 +429,23 @@
                                 $submissionCount = $activity->submissions_count ?? $activity->submissions->count();
                                 $isPastDue      = $activity->due_date && now()->greaterThan($activity->due_date);
                                 $isGraded       = $submission && $submission->status === 'graded';
-                                $isSubmitted    = $submission && !$isGraded;
+                                $isLate         = $submission && (bool) ($submission->is_late ?? false);
+                                $isSubmitted    = $submission && !$isGraded && $submission->status !== 'draft';
 
-                                if ($isGraded)        $statusKey = 'graded';
-                                elseif ($isSubmitted)  $statusKey = 'submitted';
-                                elseif ($isPastDue)    $statusKey = 'missed';
-                                else                   $statusKey = 'pending';
+                                if ($isGraded && $isLate)      $statusKey = 'late_graded';
+                                elseif ($isGraded)             $statusKey = 'graded';
+                                elseif ($isSubmitted && $isLate) $statusKey = 'late';
+                                elseif ($isSubmitted)          $statusKey = 'submitted';
+                                elseif ($isPastDue)            $statusKey = 'overdue';
+                                else                           $statusKey = 'pending';
 
                                 $statusMap = [
-                                    'graded'    => ['class' => 'badge-graded',    'icon' => 'bi-star-fill',       'label' => 'Graded'],
-                                    'submitted' => ['class' => 'badge-submitted', 'icon' => 'bi-check-circle-fill','label' => 'Submitted'],
-                                    'missed'    => ['class' => 'badge-missed',    'icon' => 'bi-x-circle-fill',   'label' => 'Missed'],
-                                    'pending'   => ['class' => 'badge-pending',   'icon' => 'bi-clock-fill',      'label' => 'Pending'],
+                                    'graded'      => ['class' => 'badge-graded',    'icon' => 'bi-star-fill',        'label' => 'Graded'],
+                                    'late_graded' => ['class' => 'badge-late',      'icon' => 'bi-star-fill',        'label' => 'Graded · Late'],
+                                    'submitted'   => ['class' => 'badge-submitted', 'icon' => 'bi-check-circle-fill','label' => 'Submitted'],
+                                    'late'        => ['class' => 'badge-late',      'icon' => 'bi-clock-history',    'label' => 'Late'],
+                                    'overdue'     => ['class' => 'badge-missed',    'icon' => 'bi-exclamation-circle-fill', 'label' => 'Overdue'],
+                                    'pending'     => ['class' => 'badge-pending',   'icon' => 'bi-clock-fill',       'label' => 'Pending'],
                                 ];
                                 $s = $statusMap[$statusKey];
 
@@ -446,7 +456,7 @@
                                 }
                             @endphp
 
-                            <div class="act-card">
+                            <div class="act-card {{ $isLate ? 'is-late' : '' }}">
                                 <div class="act-card-body">
 
                                     {{-- Title + Status --}}

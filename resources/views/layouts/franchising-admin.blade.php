@@ -15,7 +15,7 @@
         (function () {
             var dark = localStorage.getItem('darkMode') === 'enabled'
                 || localStorage.getItem('ss_theme') === 'dark';
-            if (dark) document.documentElement.classList.add('dark-mode');
+            if (dark) { document.documentElement.classList.add('dark-mode', 'dark'); } else { document.documentElement.classList.remove('dark-mode', 'dark'); }
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         })();
     </script>
@@ -550,8 +550,6 @@
 
     {{-- Right: search + messages + notifications + user --}}
     <div style="display:flex; align-items:center; gap:6px;">
-        <x-theme-switch id="themeToggleFranchising" />
-
         {{-- Search --}}
         <div id="globalSearchWrap" style="position:relative; margin-right:4px;">
             <input type="text" id="globalSearch" placeholder="Search…"
@@ -677,6 +675,12 @@
                        onmouseover="this.style.background='#f9f9f9'" onmouseout="this.style.background='transparent'">
                         <i class="fas fa-cog" style="width:16px; color:#9ca3af;"></i> Settings
                     </a>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 10px; border-radius:8px; font-size:0.83rem; font-weight:500; color:#374151;">
+                        <span style="display:inline-flex; align-items:center; gap:10px;">
+                            <i class="fas fa-moon" style="width:16px; color:#9ca3af;"></i> Dark Mode
+                        </span>
+                        <x-theme-switch id="themeToggleFranchising" />
+                    </div>
                     <div style="height:1px; background:#f5f5f5; margin:6px 0;"></div>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf

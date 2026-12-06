@@ -36,7 +36,11 @@
                 var dark = localStorage.getItem('darkMode') === 'enabled'
                     || localStorage.getItem('ss_theme') === 'dark'
                     || localStorage.getItem('instructor-theme') === 'dark';
-                if (dark) document.documentElement.classList.add('dark-mode');
+                if (dark) {
+                    document.documentElement.classList.add('dark-mode', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark-mode', 'dark');
+                }
                 document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
             } catch (e) {}
         })();
@@ -89,9 +93,10 @@
             top: 0;
             left: 0;
             z-index: 50;
-            transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
-            border-right: 1px solid rgba(255,255,255,0.04);
+            transition: transform 0.3s cubic-bezier(0.4,0,0.2,1), background-color .25s ease, border-color .25s ease;
+            border-right: 1px solid var(--sidebar-border);
             overflow: hidden;
+            color: var(--sidebar-ink);
         }
 
         #sidebar::before {
@@ -99,8 +104,8 @@
             position: absolute;
             inset: 0;
             background:
-                radial-gradient(ellipse 140px 140px at 10% 12%, rgba(20,163,139,0.18) 0%, transparent 70%),
-                radial-gradient(ellipse 120px 120px at 90% 85%, rgba(14,124,107,0.12) 0%, transparent 70%);
+                radial-gradient(ellipse 140px 140px at 10% 12%, var(--sidebar-glow-a) 0%, transparent 70%),
+                radial-gradient(ellipse 120px 120px at 90% 85%, var(--sidebar-glow-b) 0%, transparent 70%);
             pointer-events: none;
         }
 
@@ -115,7 +120,7 @@
             align-items: center;
             gap: 10px;
             padding: 20px 16px 16px;
-            border-bottom: 1px solid rgba(255,255,255,0.06);
+            border-bottom: 1px solid var(--sidebar-border);
             position: relative;
             z-index: 1;
         }
@@ -135,12 +140,12 @@
         }
 
         .sb-brand-text { line-height: 1.2; }
-        .sb-brand-title { color: #f1f5f9; font-size: 15px; font-weight: 800; letter-spacing: 0.2px; font-family: 'Fraunces', serif; }
-        .sb-brand-sub { color: rgba(148,163,184,.9); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; }
+        .sb-brand-title { color: var(--sidebar-ink); font-size: 15px; font-weight: 800; letter-spacing: 0.2px; font-family: 'Fraunces', serif; transition: color .25s ease; }
+        .sb-brand-sub { color: var(--sidebar-muted); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; transition: color .25s ease; }
 
         #close-sidebar-btn {
             margin-left: auto;
-            color: #64748b;
+            color: var(--sidebar-muted);
             background: none;
             border: none;
             cursor: pointer;
@@ -149,7 +154,7 @@
             display: none;
             transition: color 0.2s, background 0.2s;
         }
-        #close-sidebar-btn:hover { color: #f1f5f9; background: rgba(255,255,255,0.07); }
+        #close-sidebar-btn:hover { color: var(--sidebar-ink); background: var(--sidebar-hover); }
         @media (max-width: 768px) { #close-sidebar-btn { display: flex; align-items: center; } }
 
         /* ── User mini card ── */
@@ -157,13 +162,14 @@
             margin: 12px 10px;
             padding: 10px 12px;
             border-radius: 12px;
-            background: rgba(255,255,255,0.04);
-            border: 1px solid rgba(255,255,255,0.06);
+            background: var(--sidebar-bg2);
+            border: 1px solid var(--sidebar-border);
             display: flex;
             align-items: center;
             gap: 10px;
             position: relative;
             z-index: 1;
+            transition: background-color .25s ease, border-color .25s ease;
         }
 
         .sb-user-avatar {
@@ -184,8 +190,8 @@
 
         .sb-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-        .sb-user-name { color: #e2e8f0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
-        .sb-user-role { color: #475569; font-size: 10px; margin-top: 1px; }
+        .sb-user-name { color: var(--sidebar-ink); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+        .sb-user-role { color: var(--sidebar-muted); font-size: 10px; margin-top: 1px; }
 
         .sb-user-dot {
             width: 7px; height: 7px; border-radius: 50%;
@@ -198,13 +204,14 @@
         /* ── Nav Section Labels ── */
         .sb-section-label {
             padding: 14px 16px 6px;
-            color: #334155;
+            color: var(--sidebar-muted);
             font-size: 9px;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 1.2px;
             position: relative;
             z-index: 1;
+            transition: color .25s ease;
         }
 
         /* ── Nav Items ── */
@@ -216,7 +223,7 @@
             gap: 10px;
             padding: 9px 12px;
             border-radius: 10px;
-            color: #64748b;
+            color: var(--sidebar-muted);
             text-decoration: none;
             font-size: 13px;
             font-weight: 500;
@@ -231,16 +238,22 @@
         }
 
         .sb-item:hover {
-            background: rgba(255,255,255,0.06);
-            color: #e2e8f0;
+            background: var(--sidebar-hover);
+            color: var(--sidebar-ink);
             transform: translateX(3px);
         }
 
         .sb-item.active {
             background: var(--accent-glow);
-            color: var(--accent-light);
+            color: var(--accent);
             font-weight: 600;
-            border: 1px solid rgba(20,163,139,0.28);
+            border: 1px solid rgba(14,124,107,0.28);
+        }
+
+        html.dark-mode .sb-item.active,
+        html[data-theme="dark"] .sb-item.active {
+            color: var(--accent-light);
+            border-color: rgba(20,163,139,0.28);
         }
 
         .sb-item.active::before {
@@ -261,17 +274,17 @@
             justify-content: center;
             font-size: 15px;
             flex-shrink: 0;
-            background: rgba(255,255,255,0.04);
-            transition: background 0.2s, transform 0.2s;
+            background: var(--sidebar-bg2);
+            transition: background 0.2s, transform 0.2s, color 0.2s;
         }
 
-        .sb-item:hover .sb-item-icon { background: rgba(255,255,255,0.08); transform: scale(1.05); }
-        .sb-item.active .sb-item-icon { background: rgba(20,163,139,0.22); color: var(--accent-light); }
+        .sb-item:hover .sb-item-icon { background: var(--sidebar-hover); transform: scale(1.05); }
+        .sb-item.active .sb-item-icon { background: var(--accent-soft); color: var(--accent); }
 
         /* ── Logout at bottom ── */
         .sb-bottom {
             padding: 10px 8px 14px;
-            border-top: 1px solid rgba(255,255,255,0.05);
+            border-top: 1px solid var(--sidebar-border);
             position: relative;
             z-index: 1;
             display: grid;
@@ -284,21 +297,21 @@
             gap: 10px;
             padding: 9px 12px;
             border-radius: 10px;
-            color: #cbd5e1;
+            color: var(--sidebar-ink);
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
-            border: 1px solid rgba(255,255,255,0.08);
-            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--sidebar-border);
+            background: var(--sidebar-bg2);
             width: 100%;
             text-align: left;
         }
 
         .sb-theme-btn:hover {
-            background: rgba(20,163,139,0.14);
-            color: #fff;
-            border-color: rgba(20,163,139,0.3);
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-color: rgba(14,124,107,0.3);
         }
 
         .sb-theme-btn .sb-item-icon {
@@ -1075,8 +1088,6 @@
             </div>
 
             <div class="topbar-right">
-
-                <x-theme-switch id="themeToggleInstructor" />
 
                 {{-- Chat Message Button --}}
                 <div class="chat-wrapper" id="chatWrapper">

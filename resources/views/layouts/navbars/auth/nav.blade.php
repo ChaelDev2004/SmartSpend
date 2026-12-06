@@ -31,9 +31,6 @@
       </div>
 
       <ul class="nav-actions">
-        <li class="nav-theme-switch" style="display:flex;align-items:center;margin-right:8px;">
-          <x-theme-switch id="themeToggleNav" />
-        </li>
         <!-- Notifications Dropdown for SUPER ADMIN -->
         <li class="nav-notifications">
           <div class="dropdown-hidden"></div>
@@ -378,8 +375,11 @@
   justify-content: space-between;
   padding: 0.5rem 1.5rem;
   margin: 0 1.5rem;
-  transition: all 0.25s ease;
+  transition: background-color .25s ease, border-color .25s ease, color .25s ease, box-shadow .25s ease;
   border-radius: 1rem;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
 }
 
 .nav-container {
@@ -1359,31 +1359,57 @@
   color: #1f2937;
 }
 
-/* Dark Mode Styles */
+/* Dark Mode Styles — scoped to html so toggle updates immediately */
+html.dark-mode .nav-main,
+html[data-theme="dark"] .nav-main,
 .dark-mode .nav-main {
-  background-color: #1f2937;
+  background-color: #111827;
+  border-color: #1f2937;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
+html.dark-mode .breadcrumb-link,
+html[data-theme="dark"] .breadcrumb-link,
 .dark-mode .breadcrumb-link {
   color: #d1d5db;
 }
 
+html.dark-mode .page-title,
+html[data-theme="dark"] .page-title,
 .dark-mode .page-title {
   color: #f9fafb;
 }
 
+html.dark-mode .search-wrapper .search-input,
+html[data-theme="dark"] .search-wrapper .search-input,
 .dark-mode .search-wrapper .search-input {
   background-color: #374151;
   border-color: #4b5563;
   color: #f9fafb;
 }
 
+html.dark-mode .search-wrapper .search-input::placeholder,
+html[data-theme="dark"] .search-wrapper .search-input::placeholder,
 .dark-mode .search-wrapper .search-input::placeholder {
   color: #9ca3af;
 }
 
+html.dark-mode .search-wrapper .search-input:focus,
+html[data-theme="dark"] .search-wrapper .search-input:focus,
 .dark-mode .search-wrapper .search-input:focus {
   border-color: #a855f7;
+}
+
+html.dark-mode .search-icon,
+html[data-theme="dark"] .search-icon,
+.dark-mode .search-icon {
+  color: #9ca3af;
+}
+
+html.dark-mode .menu-bar,
+html[data-theme="dark"] .menu-bar,
+.dark-mode .menu-bar {
+  background-color: #cbd5e1;
 }
 
 .dark-mode .notifications-bell {
@@ -2289,37 +2315,32 @@ function showToast(type, message) {
   }, 5000);
 }
 
-// Dark Mode Toggle
+// Prefer shared theme helper; keep a thin legacy wrapper
 function toggleDarkMode() {
+  if (window.SmartSpendTheme && typeof window.SmartSpendTheme.toggle === 'function') {
+    window.SmartSpendTheme.toggle();
+    return;
+  }
   const html = document.documentElement;
-  const isDark = html.classList.toggle('dark-mode');
-  const status = document.getElementById('darkModeStatus');
+  const isDark = !html.classList.contains('dark-mode');
   const theme = isDark ? 'dark' : 'light';
-
+  html.classList.toggle('dark-mode', isDark);
+  html.classList.toggle('dark', isDark);
   html.setAttribute('data-theme', theme);
+  if (document.body) {
+    document.body.classList.toggle('dark-mode', isDark);
+    document.body.classList.toggle('dark', isDark);
+    document.body.setAttribute('data-theme', theme);
+  }
   localStorage.setItem('darkMode', isDark ? 'enabled' : 'disabled');
   localStorage.setItem('ss_theme', theme);
-
+  const status = document.getElementById('darkModeStatus');
   if (status) status.textContent = isDark ? 'On' : 'Off';
   window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
 }
 
 // Check for saved dark mode preference
 document.addEventListener('DOMContentLoaded', function() {
-  // Dark mode
-  const isDark = localStorage.getItem('darkMode') === 'enabled'
-    || localStorage.getItem('ss_theme') === 'dark';
-  if (isDark) {
-    document.documentElement.classList.add('dark-mode');
-    document.documentElement.setAttribute('data-theme', 'dark');
-    const statusElement = document.getElementById('darkModeStatus');
-    if (statusElement) {
-      statusElement.textContent = 'On';
-    }
-  } else {
-    document.documentElement.setAttribute('data-theme', 'light');
-  }
-
   // Close modal when clicking outside
   document.addEventListener('click', function(e) {
     if (e.target.classList.contains('modal-overlay')) {

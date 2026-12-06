@@ -345,7 +345,7 @@
 
                     @if(($academicYears ?? collect())->isEmpty())
                         <div class="cc-alert cc-alert-err" style="margin-bottom:14px;">
-                            No active academic year/semester yet. Ask the Dean to create the academic calendar first.
+                            No active academic year with semesters yet. Ask the Dean to create the academic year <strong>and</strong> at least one semester first.
                         </div>
                     @endif
 
@@ -491,9 +491,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const oldSemester = @json(old('academic_semester_id'));
 
     function refreshSemesters() {
-        const yearId = yearSelect.value;
-        const list = map[yearId] || [];
-        semesterSelect.innerHTML = '<option value="">Select semester</option>';
+        const yearId = String(yearSelect.value || '');
+        const list = map[yearId] || map[Number(yearId)] || [];
+        semesterSelect.innerHTML = '';
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = !yearId
+            ? 'Select academic year first'
+            : (list.length ? 'Select semester' : 'No semesters for this year');
+        semesterSelect.appendChild(placeholder);
+
         list.forEach((sem) => {
             const opt = document.createElement('option');
             opt.value = sem.id;
@@ -501,7 +509,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (oldSemester && String(oldSemester) === String(sem.id)) opt.selected = true;
             semesterSelect.appendChild(opt);
         });
-        semesterSelect.disabled = list.length === 0;
+
+        semesterSelect.disabled = !(yearId && list.length);
     }
 
     yearSelect.addEventListener('change', refreshSemesters);

@@ -10,7 +10,11 @@
         (function () {
             var dark = localStorage.getItem('darkMode') === 'enabled'
                 || localStorage.getItem('ss_theme') === 'dark';
-            if (dark) document.documentElement.classList.add('dark-mode');
+            if (dark) {
+                document.documentElement.classList.add('dark-mode', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark-mode', 'dark');
+            }
             document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         })();
     </script>

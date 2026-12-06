@@ -889,6 +889,7 @@ public function getUnreadCount(Request $request)
             ] : null,
             'comment'             => $submission->comment,
             'status'              => $submission->status,
+            'is_late'             => (bool) $submission->is_late,
             'score'               => $submission->score,
             'instructor_feedback' => $submission->instructor_feedback,
             'file_path'           => $submission->file_path,

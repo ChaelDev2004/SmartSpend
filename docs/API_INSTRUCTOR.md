@@ -171,6 +171,133 @@ Example option label:
 
 ---
 
+## Create class (academic year + semester)
+
+Instructors **cannot** invent academic years/semesters. The Dean creates the calendar; instructors only pick from it.
+
+### How it works
+
+1. App calls `GET /api/instructor/academic-years` to fill the year + semester pickers.
+2. User picks a **year**, then a **semester** belonging to that year.
+3. App posts `POST /api/instructor/classes` with name, course code, year id, and semester id.
+4. Server attaches the class to that semester and sets `semester_ends_at` from the Dean semester end date (auto-archive later).
+
+If `data` from academic-years is empty (`can_create_class: false`), disable Create and show: ask the Dean to add a year **and** at least one semester.
+
+### 1) List calendar options
+
+`GET /api/instructor/academic-years`
+
+Only **active** years that still have at least one **active** semester are returned (years with zero semesters are hidden so the semester dropdown never looks “stuck”).
+
+```json
+{
+  "success": true,
+  "message": "Academic years loaded.",
+  "can_create_class": true,
+  "data": [
+    {
+      "id": 1,
+      "name": "2026-2027",
+      "starts_on": "2026-08-01",
+      "ends_on": "2027-07-31",
+      "semesters": [
+        {
+          "id": 1,
+          "name": "1st Semester",
+          "code": "1st",
+          "starts_on": "2026-08-01",
+          "ends_on": "2026-12-15",
+          "is_active": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+**Empty calendar**
+
+```json
+{
+  "success": true,
+  "message": "No active academic year with semesters yet. Ask the Dean to create the academic calendar first.",
+  "can_create_class": false,
+  "data": []
+}
+```
+
+**Mobile UI pattern**
+
+1. Bind year dropdown to `data[]`.
+2. On year change, bind semester dropdown to that year’s `semesters[]`.
+3. Keep semester disabled until a year with `semesters.length > 0` is selected.
+4. If `can_create_class === false`, hide/disable the create form.
+
+### 2) Create the class
+
+`POST /api/instructor/classes`  
+`Content-Type: application/json`
+
+```json
+{
+  "name": "CBMA 2D – Financial Accounting",
+  "course_code": "ACCT-101",
+  "academic_year_id": 1,
+  "academic_semester_id": 1
+}
+```
+
+| Field | Required | Notes |
+|--------|----------|--------|
+| `name` | Yes | Class display name |
+| `course_code` | Yes | Letters/numbers/`-`/`_`; unique among active classes |
+| `academic_year_id` | Yes | Must exist in Dean calendar |
+| `academic_semester_id` | Yes | Must belong to that year and be active |
+
+**Success (201)**
+
+```json
+{
+  "success": true,
+  "message": "Class created successfully",
+  "data": {
+    "class": {
+      "id": 42,
+      "name": "CBMA 2D – Financial Accounting",
+      "course_code": "ACCT-101",
+      "join_code": "CBMAX9K2",
+      "academic_semester_id": 1,
+      "academic_semester": {
+        "id": 1,
+        "name": "1st Semester",
+        "code": "1st",
+        "academic_year": { "id": 1, "name": "2026-2027" }
+      },
+      "semester_ends_at": "2026-12-15"
+    },
+    "academic_year_id": 1,
+    "academic_semester_id": 1,
+    "chat_group_id": 18,
+    "join_code": "CBMAX9K2",
+    "join_url": "https://example.com/join/CBMAX9K2",
+    "qr_code_url": "https://example.com/qrcodes/...",
+    "qr_code_base64": "..."
+  }
+}
+```
+
+**Common validation errors (422)**
+
+| Message | Cause |
+|---------|--------|
+| `Select an academic year created by the Dean.` | Missing `academic_year_id` |
+| `Select a semester for this class.` | Missing `academic_semester_id` |
+| `That semester is not available for the selected academic year.` | Semester not in that year / inactive |
+| `Course code is required.` / `already used` | Bad or duplicate `course_code` |
+
+---
+
 ## Auth note
 
 - Most `/api/instructor/*` routes use `auth:sanctum`.
@@ -183,4 +310,5 @@ Example option label:
 1. **New module button** → `POST .../modules` with `{}` → navigate to module detail with returned `id`.  
 2. **New activity button** → `POST .../activities` with `{}` → navigate to activity detail.  
 3. **Dashboard filter** → use `filter.options` + `?class_id=` + `class_charts` / `summary`.  
-4. **Grade** → pending list then `POST .../grade`.
+4. **Grade** → pending list then `POST .../grade`.  
+5. **Create class** → `GET .../academic-years` → pick year/semester → `POST .../classes` with both ids.
