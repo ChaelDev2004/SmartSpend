@@ -167,6 +167,7 @@ class ActivityController extends Controller
         $request->validate([
             'title' => 'required|string|max:255',
             'due_date' => 'nullable|date',
+            'due_at' => 'nullable|date',
             'points' => 'nullable|integer|min:0|max:1000',
             'description' => 'nullable|string',
             'attachments' => 'nullable|array',
@@ -176,13 +177,19 @@ class ActivityController extends Controller
             'attachments_to_remove' => 'nullable|array',
         ]);
 
-        // Update basic info
-        $activity->update([
+        $wasVisible = $activity->isVisibleToStudents();
+
+        // Update basic info. Leave the stored due date alone unless the form sent one.
+        $updates = [
             'title' => $request->title,
-            'due_date' => $request->due_date,
             'points' => $request->points,
             'description' => $request->description,
-        ]);
+        ];
+        if (Activity::requestHasDueDate($request->all())) {
+            $updates['due_date'] = Activity::dueDateInput($request->all());
+        }
+        $activity->update($updates);
+        $activity->refresh();
 
         $attachments = $activity->attachments ?? [];
 
@@ -240,8 +247,11 @@ class ActivityController extends Controller
 
         $activity->save();
 
-        // Send notification to students about activity update
-        $this->sendActivityUpdatedNotification($activity);
+        if (! $wasVisible && $activity->isVisibleToStudents()) {
+            $this->sendNewActivityNotification($activity);
+        } elseif ($activity->isVisibleToStudents()) {
+            $this->sendActivityUpdatedNotification($activity);
+        }
 
         return redirect()->route('instructor.activities.show', $activity->id)
             ->with('success', 'Activity updated successfully!');

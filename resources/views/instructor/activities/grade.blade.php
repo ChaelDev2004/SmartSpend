@@ -61,7 +61,7 @@
                         <span class="badge bg-{{ $statusClasses[$status] ?? 'secondary' }}">
                             {{ ucfirst($status) }}
                         </span>
-                        @if($submission->is_late)
+                        @if($submission->isLate($activity))
                             <span class="badge" style="background:#c2410c;">Late</span>
                         @endif
                     </div>
@@ -71,7 +71,7 @@
                         {{ $submission->submitted_at
                             ? \Carbon\Carbon::parse($submission->submitted_at)->format('M d, Y h:i A')
                             : 'Not submitted yet' }}
-                        @if($submission->is_late)
+                        @if($submission->isLate($activity))
                             <span class="text-danger fw-semibold ms-1">(Late submission)</span>
                         @endif
                     </div>

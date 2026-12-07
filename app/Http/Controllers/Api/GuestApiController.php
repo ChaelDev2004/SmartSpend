@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\MemberModuleResource;
 use App\Models\Content;
 use App\Models\Document;
+use App\Models\MemberModule;
 use App\Models\DocumentView;
 use App\Models\DocumentDownload;
 use App\Models\Notification;
@@ -785,9 +787,17 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
             ->get();
 
         // Statistics
+        $recentModules = MemberModule::query()
+            ->visibleForRole($guestRole)
+            ->with(['creator', 'classModule'])
+            ->latest()
+            ->take(6)
+            ->get();
+
         $stats = [
             'total_documents' => Document::where('is_published', true)->count(),
             'total_contents' => Content::where('status', 'approved')->count(),
+            'total_modules' => MemberModule::visibleForRole($guestRole)->count(),
             'total_announcements' => DB::table('notifications')
                 ->where('type', 'public')
                 ->orWhere('type', 'announcement')
@@ -813,6 +823,7 @@ if (\Schema::hasColumn('contents', 'expires_at')) {
                 'recent_announcements' => NotificationResource::collection($recentAnnouncements),
                 'featured_documents' => DocumentResource::collection($featuredDocuments),
                 'recent_contents' => ContentResource::collection($recentContents),
+                'recent_modules' => MemberModuleResource::collection($recentModules)->resolve(),
                 'stats' => $stats,
                 'user' => $user ? new UserResource($user) : null,
                 'can_post' => $user?->canCreateMemberPosts() ?? false,

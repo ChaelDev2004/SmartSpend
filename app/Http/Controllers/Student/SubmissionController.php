@@ -22,6 +22,10 @@ class SubmissionController extends Controller
         // Load activity with its class and students
         $activity = Activity::with('classRoom.students')->findOrFail($activityId);
 
+        if (!$activity->isVisibleToStudents()) {
+            abort(404);
+        }
+
         // Check if student is enrolled in the class
         if (!$activity->classRoom->students->contains($studentId)) {
             abort(403, 'You are not enrolled in this class.');
@@ -43,6 +47,10 @@ class SubmissionController extends Controller
         $studentId = Auth::id();
 
         $activity = Activity::with('classRoom.students')->findOrFail($activityId);
+
+        if (!$activity->isVisibleToStudents()) {
+            abort(404);
+        }
 
         // Check enrollment
         if (!$activity->classRoom->students->contains($studentId)) {

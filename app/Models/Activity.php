@@ -96,37 +96,110 @@ class Activity extends Model
 
     public function isPastDue(): bool
     {
-        return $this->due_date
-            ? now()->greaterThan($this->due_date)
-            : false;
+        $due = $this->dueDateLocal();
+
+        if (! $due) {
+            return false;
+        }
+
+        return now(config('app.timezone', 'Asia/Manila'))->greaterThan($due);
     }
 
     /**
-     * Mobile-safe due date fields. Prefer `is_past_due` + `due_at` on clients
-     * so device timezone parsing does not shift the instructor's due time.
+     * Instructor and student APIs must return this same due-date contract.
+     * Overdue is true only when a real due date exists and server time is past it.
      */
     public function dueDatePayload(): array
     {
         $timezone = config('app.timezone', 'Asia/Manila');
         $local = $this->dueDateLocal();
+        $serverNow = now($timezone);
+
+        $payload = [
+            'due_date' => null,
+            'due_at' => null,
+            'due_date_display' => null,
+            'has_due_date' => false,
+            'timezone' => $timezone,
+            'is_past_due' => false,
+            'server_time' => $serverNow->format('Y-m-d H:i:s'),
+            'server_time_iso' => $serverNow->toIso8601String(),
+        ];
 
         if (! $local) {
-            return [
-                'due_date' => null,
-                'due_at' => null,
-                'due_date_display' => null,
-                'timezone' => $timezone,
-                'is_past_due' => false,
-            ];
+            return $payload;
         }
 
-        return [
-            'due_date' => $local->format('Y-m-d H:i:s'),
-            'due_at' => $local->toIso8601String(),
-            'due_date_display' => $local->format('M d, Y g:i A'),
-            'timezone' => $timezone,
-            'is_past_due' => $this->isPastDue(),
-        ];
+        $payload['due_date'] = $local->format('Y-m-d H:i:s');
+        $payload['due_at'] = $local->toIso8601String();
+        $payload['due_date_display'] = $local->format('M d, Y g:i A');
+        $payload['has_due_date'] = true;
+        $payload['is_past_due'] = $this->isPastDue();
+
+        return $payload;
+    }
+
+    /**
+     * Prefer an offset-aware due_at from mobile clients, then due_date.
+     * Empty values clear the deadline. Missing keys mean "leave unchanged".
+     */
+    public static function dueDateInput(array $input): mixed
+    {
+        foreach (['due_at', 'due_date'] as $key) {
+            if (! array_key_exists($key, $input)) {
+                continue;
+            }
+
+            $value = $input[$key];
+
+            return ($value === null || $value === '') ? null : $value;
+        }
+
+        return null;
+    }
+
+    public static function requestHasDueDate(array $input): bool
+    {
+        return array_key_exists('due_at', $input) || array_key_exists('due_date', $input);
+    }
+
+    public function studentOpenStatus(): string
+    {
+        return $this->isPastDue() ? 'Overdue' : 'Pending';
+    }
+
+    /**
+     * Instant-create drafts stay hidden from students until the instructor
+     * saves a real title. Students should not see a due date, including the
+     * create timestamp, for unpublished work.
+     */
+    public function isVisibleToStudents(): bool
+    {
+        $title = trim((string) $this->title);
+
+        return $title !== '' && strcasecmp($title, 'Untitled Activity') !== 0;
+    }
+
+    /**
+     * Instructor submission tools stay hidden on a freshly created draft
+     * until the activity has been saved.
+     */
+    public function hasBeenSavedByInstructor(): bool
+    {
+        if ($this->isVisibleToStudents()) {
+            return true;
+        }
+
+        return $this->created_at
+            && $this->updated_at
+            && $this->updated_at->greaterThan($this->created_at);
+    }
+
+    public function scopeVisibleToStudents($query)
+    {
+        return $query->whereNotNull('title')
+            ->where('title', '!=', '')
+            ->where('title', '!=', 'Untitled Activity');
     }
 
     /**

@@ -14,6 +14,7 @@ class ClassModule extends Model
     public const AUDIENCE_STUDENT = 'student';
     public const AUDIENCE_GUEST = 'guest';
     public const AUDIENCE_BOTH = 'both';
+    public const DRAFT_TITLE = 'Untitled Module';
 
     protected $fillable = [
         'title',
@@ -40,6 +41,32 @@ class ClassModule extends Model
             self::AUDIENCE_STUDENT,
             self::AUDIENCE_GUEST,
             self::AUDIENCE_BOTH,
+        ];
+    }
+
+    /**
+     * Choices the instructor sees when picking who can open the module.
+     *
+     * @return array<int, array{value: string, label: string, hint: string}>
+     */
+    public static function audienceOptions(): array
+    {
+        return [
+            [
+                'value' => self::AUDIENCE_STUDENT,
+                'label' => 'Students',
+                'hint' => 'Enrolled class students only',
+            ],
+            [
+                'value' => self::AUDIENCE_GUEST,
+                'label' => 'Guests',
+                'hint' => 'Guest accounts in the modules feed',
+            ],
+            [
+                'value' => self::AUDIENCE_BOTH,
+                'label' => 'Students & Guests',
+                'hint' => 'Enrolled students and guests',
+            ],
         ];
     }
 
@@ -98,6 +125,82 @@ class ClassModule extends Model
     public function scopeForGuests(Builder $query): Builder
     {
         return $query->whereIn('audience', [self::AUDIENCE_GUEST, self::AUDIENCE_BOTH]);
+    }
+
+    /**
+     * Instant-create drafts stay hidden until the instructor saves a real title.
+     */
+    public function isReadyForViewers(): bool
+    {
+        $title = trim((string) $this->title);
+
+        return $title !== '' && strcasecmp($title, self::DRAFT_TITLE) !== 0;
+    }
+
+    public function isVisibleToStudents(): bool
+    {
+        return $this->isForStudents() && $this->isReadyForViewers();
+    }
+
+    public function isVisibleToGuests(): bool
+    {
+        return $this->isForGuests() && $this->isReadyForViewers();
+    }
+
+    public function scopeReadyForViewers(Builder $query): Builder
+    {
+        return $query->whereNotNull('title')
+            ->where('title', '!=', '')
+            ->where('title', '!=', self::DRAFT_TITLE);
+    }
+
+    public function scopeVisibleToStudents(Builder $query): Builder
+    {
+        return $query->forStudents()->readyForViewers();
+    }
+
+    public function scopeVisibleToGuests(Builder $query): Builder
+    {
+        return $query->forGuests()->readyForViewers();
+    }
+
+    /**
+     * Publish this class module into the guest modules feed, or remove it.
+     */
+    public function syncGuestPublication(?int $createdBy = null): void
+    {
+        if (! $this->isVisibleToGuests()) {
+            MemberModule::where('class_module_id', $this->id)->delete();
+
+            return;
+        }
+
+        $type = 'text';
+        $filePath = null;
+        $fileType = null;
+        $first = collect($this->attachments ?? [])->first();
+        if ($first && ! empty($first['path'])) {
+            $type = (($first['category'] ?? '') === 'image') ? 'image' : 'file';
+            $filePath = $first['path'];
+            $fileType = pathinfo((string) $first['path'], PATHINFO_EXTENSION) ?: null;
+        }
+
+        $this->loadMissing('classRoom');
+
+        MemberModule::updateOrCreate(
+            ['class_module_id' => $this->id],
+            [
+                'title' => $this->title,
+                'description' => $this->description,
+                'type' => $type,
+                'file_path' => $filePath,
+                'file_type' => $fileType,
+                'video_url' => null,
+                'viewable_by' => ['guest'],
+                'is_published' => true,
+                'created_by' => $createdBy ?? auth()->id() ?? optional($this->classRoom)->instructor_id,
+            ]
+        );
     }
 
     /**

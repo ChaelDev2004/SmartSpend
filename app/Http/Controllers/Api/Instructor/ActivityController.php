@@ -93,6 +93,7 @@ class ActivityController extends Controller
             'title'       => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'due_date'    => 'nullable|date',
+            'due_at'      => 'nullable|date',
             'points'      => 'nullable|integer|min:0|max:1000',
             'draft'       => 'sometimes|boolean',
             'notify'      => 'sometimes|boolean',
@@ -104,11 +105,12 @@ class ActivityController extends Controller
             $title = 'Untitled Activity';
         }
 
-        // Keep due_date as the instructor-entered local time (Asia/Manila).
+        // Drafts never take a due date. Students must not see the create time
+        // as a deadline before the instructor actually sets one.
         $activity = Activity::create([
             'title' => $title,
             'description' => $validated['description'] ?? null,
-            'due_date' => $validated['due_date'] ?? null,
+            'due_date' => $isDraft ? null : Activity::dueDateInput($request->all()),
             'points' => $validated['points'] ?? null,
             'class_id' => $classId,
         ]);
@@ -179,8 +181,9 @@ class ActivityController extends Controller
 
         $request->validate([
             'title'                   => 'sometimes|required|string|max:255',
-            'description'             => 'required|string',
-            'due_date'                => 'nullable|date',
+            'description'             => 'sometimes|nullable|string',
+            'due_date'                => 'sometimes|nullable|date',
+            'due_at'                  => 'sometimes|nullable|date',
             'points'                  => 'nullable|integer|min:0|max:1000',
             'attachment_file'         => 'nullable|file|max:20480',      // 20 MB
             'instruction_images.*'    => 'nullable|image|max:5120',      // 5 MB each
@@ -188,8 +191,14 @@ class ActivityController extends Controller
             'attachments_to_remove.*' => 'string',
         ]);
 
-        // Update scalar fields
-        $activity->update($request->only(['title', 'description', 'due_date', 'points']));
+        $wasVisible = $activity->isVisibleToStudents();
+
+        $updates = $request->only(['title', 'description', 'points']);
+        if (Activity::requestHasDueDate($request->all())) {
+            $updates['due_date'] = Activity::dueDateInput($request->all());
+        }
+        $activity->update($updates);
+        $activity->refresh();
 
         $attachments = $activity->attachments ?? [];
 
@@ -242,8 +251,11 @@ class ActivityController extends Controller
         $activity->attachments = $attachments;
         $activity->save();
 
-        // Send notification to students about activity update
-        $this->sendActivityUpdatedNotification($activity);
+        if (! $wasVisible && $activity->isVisibleToStudents()) {
+            $this->sendNewActivityNotification($activity);
+        } elseif ($activity->isVisibleToStudents()) {
+            $this->sendActivityUpdatedNotification($activity);
+        }
 
         return $this->success(
             ['activity' => $this->formatActivity($activity)],
@@ -828,21 +840,24 @@ public function getUnreadCount(Request $request)
             'due_date'           => $due['due_date'],
             'due_at'             => $due['due_at'],
             'due_date_display'   => $due['due_date_display'],
+            'has_due_date'       => $due['has_due_date'],
             'timezone'           => $due['timezone'],
             'is_past_due'        => $due['is_past_due'],
+            'is_draft'           => ! $activity->isVisibleToStudents(),
             'points'             => $activity->points,
             'max_points'         => $activity->maxPoints(),
             'attachments'        => $attachments,
             'submissions_count'  => $activity->submissions_count ?? null,
             'created_at'         => optional($activity->created_at)?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
             'updated_at'         => optional($activity->updated_at)?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
-            'server_time'        => now()->format('Y-m-d H:i:s'),
-            'server_time_iso'    => now()->toIso8601String(),
+            'server_time'        => $due['server_time'],
+            'server_time_iso'    => $due['server_time_iso'],
         ];
     }
 
     private function formatSubmission(ActivitySubmission $submission): array
     {
+        $submission->loadMissing('activity');
         $base = "/api/instructor/activities/{$submission->activity_id}/submissions/{$submission->id}";
 
         $attachments = collect($submission->attachments ?? [])
@@ -889,7 +904,9 @@ public function getUnreadCount(Request $request)
             ] : null,
             'comment'             => $submission->comment,
             'status'              => $submission->status,
-            'is_late'             => (bool) $submission->is_late,
+            'is_late'             => $submission->isLate(),
+            'display_status'      => $submission->statusLabel(),
+            'status_label'        => $submission->statusLabel(),
             'score'               => $submission->score,
             'instructor_feedback' => $submission->instructor_feedback,
             'file_path'           => $submission->file_path,

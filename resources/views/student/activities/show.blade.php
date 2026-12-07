@@ -237,6 +237,7 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
 .ring-submitted { background: var(--success-soft); color: var(--success); border-color: #a5e8cb; }
 .ring-reviewing { background: var(--info-soft); color: var(--info); border-color: #7dd3fc; }
 .ring-draft     { background: var(--warning-soft); color: var(--warning); border-color: #fdd88a; }
+.ring-late      { background: #fff4ed; color: #c2410c; border-color: #fdba74; }
 .ring-none      { background: var(--surface); color: var(--ink-muted); border-color: var(--border); border-style: dashed; }
 .status-label   { font-family: 'Syne', sans-serif; font-size: 1.05rem; font-weight: 700; margin: 0 0 .25rem; }
 .status-date    { font-size: .75rem; color: var(--ink-muted); }
@@ -592,6 +593,8 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                 @php
                     $sub    = $submission ?? null;
                     $status = $sub ? ($sub->status ?? 'unknown') : 'none';
+                    $isLateSub = $sub ? $sub->isLate($activity) : false;
+                    $displayLabel = $sub ? $sub->statusLabel($activity) : 'Not Submitted';
                     $ringMap = [
                         'graded'    => ['ring-graded',    'bi-star-fill',         'Graded'],
                         'submitted' => ['ring-submitted', 'bi-send-check-fill',   'Submitted'],
@@ -600,6 +603,9 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                         'none'      => ['ring-none',      'bi-cloud-upload',      'Not Submitted'],
                     ];
                     $r = $ringMap[$status] ?? $ringMap['none'];
+                    if ($isLateSub && $status !== 'graded') {
+                        $r = ['ring-late', 'bi-clock-history', 'Late'];
+                    }
                 @endphp
 
                 {{-- Status ring --}}
@@ -607,8 +613,8 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                     <div class="status-ring {{ $r[0] }}">
                         <i class="bi {{ $r[1] }}"></i>
                     </div>
-                    <div class="status-label">{{ $r[2] }}</div>
-                    @if($sub && $sub->is_late)
+                    <div class="status-label">{{ $displayLabel }}</div>
+                    @if($isLateSub)
                         <div class="meta-chip due-past" style="margin-top:.45rem;">
                             <i class="bi bi-clock-history"></i> Late submission
                         </div>
@@ -692,10 +698,7 @@ $submission = ActivitySubmission::where('activity_id', $activity->id)
                         <div class="stat-row">
                             <span class="lbl"><i class="bi bi-circle-fill" style="font-size:.45rem;"></i> Status</span>
                             <span class="val">
-                                {{ ucfirst($status) }}
-                                @if($sub->is_late)
-                                    <span style="color:var(--danger);font-weight:700;"> · Late</span>
-                                @endif
+                                {{ $displayLabel }}
                             </span>
                         </div>
                         @if($sub->submitted_at)

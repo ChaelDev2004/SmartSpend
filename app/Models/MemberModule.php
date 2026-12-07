@@ -96,6 +96,40 @@ class MemberModule extends Model
         });
     }
 
+    public function scopeVisibleForRole($query, ?string $role)
+    {
+        $role = trim((string) $role);
+
+        return $query->published()
+            ->viewableBy($role)
+            ->where(function ($q) use ($role) {
+                $q->whereNull('class_module_id');
+
+                if ($role === 'guest') {
+                    $q->orWhereHas('classModule', fn ($classModule) => $classModule->visibleToGuests());
+                }
+            });
+    }
+
+    public function isVisibleForRole(?string $role): bool
+    {
+        if (! $this->is_published || ! $this->isViewableBy($role)) {
+            return false;
+        }
+
+        if ($this->class_module_id) {
+            if ($role !== 'guest') {
+                return false;
+            }
+
+            $this->loadMissing('classModule');
+
+            return (bool) $this->classModule?->isVisibleToGuests();
+        }
+
+        return true;
+    }
+
     public function getFileUrlAttribute(): ?string
     {
         if (! $this->file_path) {

@@ -217,13 +217,13 @@ class ModuleController extends Controller
         $module->attachments = $attachments;
         $module->save();
 
-        $this->syncGuestPublication($module);
+        $module->syncGuestPublication(auth()->id());
 
         if ($module->isForStudents()) {
             $this->notifyStudents($module, 'module_updated', 'Module Updated: '.$module->title,
                 'The module "'.$module->title.'" was updated in '.$module->classRoom->name);
         }
-        if ($module->isForGuests()) {
+        if ($module->isVisibleToGuests()) {
             $this->notifyGuests($module, 'module_updated', 'Module Updated: '.$module->title,
                 'The guest module "'.$module->title.'" was updated.');
         }
@@ -274,40 +274,6 @@ class ModuleController extends Controller
                 'Content-Disposition' => 'inline; filename="'.$name.'"',
             ])
             : Storage::disk('public')->download($path, $name);
-    }
-
-    private function syncGuestPublication(ClassModule $module): void
-    {
-        if (! $module->isForGuests()) {
-            MemberModule::where('class_module_id', $module->id)->delete();
-
-            return;
-        }
-
-        $type = 'text';
-        $filePath = null;
-        $fileType = null;
-        $first = collect($module->attachments ?? [])->first();
-        if ($first && ! empty($first['path'])) {
-            $type = (($first['category'] ?? '') === 'image') ? 'image' : 'file';
-            $filePath = $first['path'];
-            $fileType = pathinfo((string) $first['path'], PATHINFO_EXTENSION) ?: null;
-        }
-
-        MemberModule::updateOrCreate(
-            ['class_module_id' => $module->id],
-            [
-                'title' => $module->title,
-                'description' => $module->description,
-                'type' => $type,
-                'file_path' => $filePath,
-                'file_type' => $fileType,
-                'video_url' => null,
-                'viewable_by' => ['guest'],
-                'is_published' => true,
-                'created_by' => auth()->id() ?? optional($module->classRoom)->instructor_id,
-            ]
-        );
     }
 
     private function notifyGuests(ClassModule $module, string $type, string $title, string $body): void

@@ -20,13 +20,24 @@ Web and API now follow the same flow:
 1. **Create** with little or no body → server makes an **Untitled** draft.
 2. Open the **detail** resource (`GET` show).
 3. **Update** title, description, due date, audience, and upload files there.
-4. Students are **not** notified on draft create. Full create (with a real title) still notifies.
+4. Students are **not** notified on draft create, and unpublished `Untitled Activity` drafts stay hidden from student lists. Full create (with a real title) still notifies.
+5. `due_date` is optional. Draft create always stores `due_date: null`. Students only see a due date after the instructor sets one. The create timestamp is never used as a deadline.
+6. Instructor and student APIs return the **same** due-date contract from `Activity::dueDatePayload()`:
+   - `due_date`: `Y-m-d H:i:s` in `Asia/Manila`, or `null`
+   - `due_at`: ISO-8601 with `+08:00`, or `null`
+   - `has_due_date`, `is_past_due`, `timezone`, `server_time`, `server_time_iso`
+   - `is_past_due` is `true` only when a real due date exists and server time is past it. A newly created activity with a future due date, or with no due date, is **not** overdue.
+7. Accept either `due_date` or `due_at` on create/update. Offset-aware `due_at` wins when both are sent. Naive datetimes are stored as Manila wall-clock time. Date-only values become `23:59:59` that local day.
+
+Full instructor due-date request/response examples, storage rules, and mobile checklist: [`docs/API_INSTRUCTOR_DUE_DATE.md`](API_INSTRUCTOR_DUE_DATE.md).
 
 | | Draft | Full create |
 |---|---|---|
 | Trigger | Empty/omitted `title`, or `draft: true` | Non-empty `title` |
 | Default title | `Untitled Module` / `Untitled Activity` | Your title |
 | Notify students | No (unless you force `notify: true`) | Yes (default) |
+| Visible to students | No, until a real title is saved | Yes |
+| Due date | Ignored / stored as `null` | Only if the instructor sends `due_date` |
 | Next step | `PUT` detail + attachments | Already live |
 
 ---
@@ -79,6 +90,8 @@ or `{ "draft": true }`
 
 `audience`: `student` | `guest` | `both` (draft default: `student`)
 
+The instructor chooses who can see the module. `guest` and `both` publish it to the guest modules feed after a real title is saved. Responses include `audience_options`, `guest_can_see`, and `guest_feed_id`.
+
 **Response (201) highlights**
 
 ```json
@@ -101,6 +114,8 @@ Then:
 
 - `GET /api/instructor/modules/{id}` — detail + view stats  
 - `PUT /api/instructor/modules/{id}` — title, description, audience, files (`multipart/form-data` supported)
+
+Who can see the module, and how students/guests open every attachment: [`docs/API_MODULES.md`](API_MODULES.md).
 
 ---
 

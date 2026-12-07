@@ -124,6 +124,29 @@ class FilePreview
         return $payload;
     }
 
+    /**
+     * Attachment metadata plus URLs a viewer can open or download.
+     *
+     * @param  array<string, mixed>  $file
+     * @return array<string, mixed>
+     */
+    public static function attachmentWithAccess(array $file, ?string $downloadUrl = null): array
+    {
+        $payload = static::attachmentPayload($file, $downloadUrl);
+        $path = (string) ($file['path'] ?? $file['file_path'] ?? '');
+        $media = $path !== '' ? static::storageUrl($path) : '';
+        $fileUrl = $media !== '' ? url($media) : $downloadUrl;
+        $preview = $downloadUrl ? $downloadUrl.'?inline=1' : $fileUrl;
+
+        $payload['file_url'] = $fileUrl;
+        $payload['media_url'] = $fileUrl;
+        $payload['view_url'] = $preview;
+        $payload['preview_url'] = $preview;
+        $payload['can_preview'] = in_array($payload['kind'] ?? '', ['image', 'pdf', 'video', 'audio', 'text'], true);
+
+        return $payload;
+    }
+
     public static function item(array $file): array
     {
         $name = (string) ($file['name'] ?? 'File');

@@ -7,7 +7,9 @@ use App\Models\Document;
 use App\Models\DocumentView;
 use App\Models\Event;
 use App\Models\FranchiseApplyRequest;
+use App\Models\MemberModule;
 use App\Models\Notification;
+use App\Support\FilePreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,9 @@ class GuestController extends Controller
             'clearAllNotifications',
             'eventsIndex',
             'showEvent',
+            'modules',
+            'showModule',
+            'downloadModuleAttachment',
         ]);
     }
 
@@ -789,6 +794,7 @@ class GuestController extends Controller
             'total_documents' => Document::where('is_published', true)->count(),
             'total_contents' => Content::where('status', 'approved')->count(),
             'total_events' => Event::visible()->whereNull('cancelled_at')->count(),
+            'total_modules' => MemberModule::visibleForRole('guest')->count(),
             'total_announcements' => DB::table('notifications')
                 ->where('type', 'public')
                 ->orWhere('type', 'announcement')
@@ -854,5 +860,86 @@ class GuestController extends Controller
             });
 
         return view('guest.search.results', compact('query', 'documents', 'contents', 'announcements'));
+    }
+
+    public function modules(Request $request)
+    {
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? $this->getGuestRole();
+
+        $query = MemberModule::query()
+            ->visibleForRole($viewerRole)
+            ->with(['creator', 'classModule'])
+            ->latest();
+
+        if ($request->filled('search')) {
+            $search = (string) $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $modules = $query->paginate(12)->withQueryString();
+
+        return view('guest.modules.index', compact('modules'));
+    }
+
+    public function showModule(MemberModule $module)
+    {
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? $this->getGuestRole();
+
+        if (! $module->isVisibleForRole($viewerRole)) {
+            abort(404);
+        }
+
+        $module->loadMissing(['creator', 'classModule']);
+        $module->increment('view_count');
+
+        $attachments = collect($module->classModule?->attachments ?? []);
+        if ($attachments->isEmpty() && $module->file_path) {
+            $attachments = collect([[
+                'id' => 'file',
+                'original_name' => basename((string) $module->file_path),
+                'path' => $module->file_path,
+                'type' => $module->file_type,
+            ]]);
+        }
+
+        return view('guest.modules.show', compact('module', 'attachments'));
+    }
+
+    public function downloadModuleAttachment(Request $request, MemberModule $module, string $attachmentId)
+    {
+        $viewerRole = Auth::user()?->effectiveMemberRole() ?? $this->getGuestRole();
+
+        if (! $module->isVisibleForRole($viewerRole)) {
+            abort(404);
+        }
+
+        $module->loadMissing('classModule');
+        $classModule = $module->classModule;
+
+        if ($classModule) {
+            $attachment = FilePreview::findAttachment($classModule->attachments ?? [], $attachmentId);
+            abort_if(! $attachment || empty($attachment['path']), 404);
+
+            return FilePreview::respond(
+                $request,
+                (string) $attachment['path'],
+                (string) ($attachment['original_name'] ?? basename((string) $attachment['path'])),
+                $attachment['mime_type'] ?? $attachment['type'] ?? null,
+                $request->boolean('inline')
+            );
+        }
+
+        abort_if(! $module->file_path || ! in_array($attachmentId, ['file', (string) $module->id], true), 404);
+
+        return FilePreview::respond(
+            $request,
+            (string) $module->file_path,
+            basename((string) $module->file_path),
+            $module->file_type,
+            $request->boolean('inline')
+        );
     }
 }

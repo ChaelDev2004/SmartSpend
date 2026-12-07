@@ -54,9 +54,59 @@ class ActivitySubmission extends Model
     /**
      * Whether this turn-in was submitted after the activity due date.
      */
-    public function isLate(): bool
+    public function isLate(?Activity $activity = null): bool
     {
-        return (bool) $this->is_late;
+        if (in_array($this->status, ['draft', null, ''], true)) {
+            return false;
+        }
+
+        if ((bool) $this->is_late) {
+            return true;
+        }
+
+        $activity = $activity
+            ?: ($this->relationLoaded('activity') ? $this->activity : null);
+
+        if (! $activity?->due_date || ! $this->submitted_at) {
+            return false;
+        }
+
+        return \Carbon\Carbon::parse($this->submitted_at)->greaterThan($activity->due_date);
+    }
+
+    /**
+     * Student/instructor-facing status key. Late turn-ins report "late"
+     * until they are graded ("graded_late").
+     */
+    public function displayStatus(?Activity $activity = null): string
+    {
+        $status = $this->status ?: 'submitted';
+
+        if ($status === 'draft') {
+            return 'draft';
+        }
+
+        if ($this->isLate($activity)) {
+            return $status === 'graded' ? 'graded_late' : 'late';
+        }
+
+        return $status;
+    }
+
+    /**
+     * Human label such as "Late" or "Graded · Late".
+     */
+    public function statusLabel(?Activity $activity = null): string
+    {
+        return match ($this->displayStatus($activity)) {
+            'late' => 'Late',
+            'graded_late' => 'Graded · Late',
+            'graded' => 'Graded',
+            'submitted' => 'Submitted',
+            'reviewing' => 'Under Review',
+            'draft' => 'Draft',
+            default => ucfirst(str_replace('_', ' ', $this->displayStatus($activity))),
+        };
     }
 
     /**

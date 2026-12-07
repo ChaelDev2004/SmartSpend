@@ -9,6 +9,8 @@ class SubmissionResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $this->resource->loadMissing(['activity', 'activity.classRoom']);
+
         return [
             'id' => $this->id,
             'activity_id' => $this->activity_id,
@@ -17,7 +19,9 @@ class SubmissionResource extends JsonResource
             'class_name' => $this->activity?->classRoom?->name,
             'comment' => $this->comment,
             'status' => $this->status,
-            'is_late' => (bool) $this->is_late,
+            'is_late' => $this->isLate(),
+            'display_status' => $this->statusLabel(),
+            'status_label' => $this->statusLabel(),
             'score' => $this->score,
             'feedback' => $this->instructor_feedback,
             'submitted_at' => $this->submitted_at?->format('Y-m-d H:i:s'),

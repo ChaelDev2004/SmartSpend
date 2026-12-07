@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\MemberModuleResource;
 use App\Models\MemberModule;
 use App\Models\User;
+use App\Support\FilePreview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,17 +15,16 @@ class MemberModuleApiController extends Controller
 {
     /**
      * GET .../modules
-     * Role-specific modules posted by Super Admin (not Content).
+     * Role-specific modules posted by Super Admin, plus instructor modules
+     * published to guests.
      */
     public function index(Request $request): JsonResponse
     {
         $user = Auth::user();
         $moduleRole = $this->moduleRole($user);
 
-        $query = MemberModule::query()
-            ->published()
-            ->viewableBy($moduleRole)
-            ->with('creator')
+        $query = $this->visibleQuery($moduleRole)
+            ->with(['creator', 'classModule'])
             ->latest();
 
         if ($request->filled('search')) {
@@ -66,20 +66,18 @@ class MemberModuleApiController extends Controller
         $user = Auth::user();
         $moduleRole = $this->moduleRole($user);
 
-        if (! $module->is_published || ! $module->isViewableBy($moduleRole)) {
+        if (! $this->canView($module, $moduleRole)) {
             return response()->json([
                 'success' => false,
                 'message' => 'This module is not available for your role.',
             ], 404);
         }
 
-        $module->loadMissing('creator');
+        $module->loadMissing(['creator', 'classModule']);
         $module->increment('view_count');
 
-        $related = MemberModule::query()
-            ->published()
-            ->viewableBy($moduleRole)
-            ->with('creator')
+        $related = $this->visibleQuery($moduleRole)
+            ->with(['creator', 'classModule'])
             ->where('id', '!=', $module->id)
             ->when($module->type, fn ($q) => $q->where('type', $module->type))
             ->latest()
@@ -95,6 +93,68 @@ class MemberModuleApiController extends Controller
                 'related' => MemberModuleResource::collection($related)->resolve(),
             ],
         ]);
+    }
+
+    /**
+     * GET .../modules/{module}/attachments/{attachmentId}/download
+     */
+    public function downloadAttachment(Request $request, MemberModule $module, string $attachmentId): mixed
+    {
+        $user = Auth::user();
+        $moduleRole = $this->moduleRole($user);
+
+        if (! $this->canView($module, $moduleRole)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This module is not available for your role.',
+            ], 404);
+        }
+
+        $module->loadMissing('classModule');
+        $classModule = $module->classModule;
+
+        if ($classModule) {
+            $attachment = FilePreview::findAttachment($classModule->attachments ?? [], $attachmentId);
+            if (! $attachment || empty($attachment['path'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Attachment not found.',
+                ], 404);
+            }
+
+            return FilePreview::respond(
+                $request,
+                (string) $attachment['path'],
+                (string) ($attachment['original_name'] ?? basename((string) $attachment['path'])),
+                $attachment['mime_type'] ?? $attachment['type'] ?? null,
+                $request->boolean('inline')
+            );
+        }
+
+        if ($module->file_path && in_array($attachmentId, ['file', (string) $module->id], true)) {
+            return FilePreview::respond(
+                $request,
+                (string) $module->file_path,
+                basename((string) $module->file_path),
+                $module->file_type,
+                $request->boolean('inline')
+            );
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Attachment not found.',
+        ], 404);
+    }
+
+    private function visibleQuery(string $moduleRole)
+    {
+        return MemberModule::query()->visibleForRole($moduleRole);
+    }
+
+    private function canView(MemberModule $module, string $moduleRole): bool
+    {
+        return $module->isVisibleForRole($moduleRole);
     }
 
     private function moduleRole(?User $user): string

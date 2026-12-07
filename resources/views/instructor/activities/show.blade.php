@@ -619,9 +619,11 @@
                     </p>
                 </div>
                 <div class="ia-hero-actions">
-                    <a href="{{ route('instructor.activities.submissions', $activity->id) }}" class="ia-btn ia-btn-ok">
-                        <i class="fas fa-graduation-cap"></i> Grade ({{ $submissionCount }})
-                    </a>
+                    @if($activity->hasBeenSavedByInstructor())
+                        <a href="{{ route('instructor.activities.submissions', $activity->id) }}" class="ia-btn ia-btn-ok">
+                            <i class="fas fa-graduation-cap"></i> Grade ({{ $submissionCount }})
+                        </a>
+                    @endif
                     <button type="button" class="ia-btn ia-btn-danger" id="openDeleteModal">
                         <i class="fas fa-trash"></i> Delete
                     </button>
@@ -761,10 +763,12 @@
                                 <div class="ia-savebar">
                                     <span>Save to update title, due date, instructions, and files.</span>
                                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                                        <a href="{{ route('instructor.activities.submissions', $activity->id) }}"
-                                           class="ia-btn ia-btn-ok ia-btn-sm">
-                                            <i class="fas fa-graduation-cap"></i> Submissions
-                                        </a>
+                                        @if($activity->hasBeenSavedByInstructor())
+                                            <a href="{{ route('instructor.activities.submissions', $activity->id) }}"
+                                               class="ia-btn ia-btn-ok ia-btn-sm">
+                                                <i class="fas fa-graduation-cap"></i> Submissions
+                                            </a>
+                                        @endif
                                         <button type="submit" class="ia-btn ia-btn-primary">
                                             <i class="fas fa-save"></i> Save activity
                                         </button>
@@ -864,10 +868,12 @@
                             <h2>Quick Actions</h2>
                         </div>
                         <div class="ia-card-body ia-actions">
-                            <a href="{{ route('instructor.activities.submissions', $activity->id) }}">
-                                <span><i class="fas fa-graduation-cap" style="margin-right:8px;color:var(--ok);"></i>Grade Submissions</span>
-                                <span class="pill">{{ $submissionCount }}</span>
-                            </a>
+                            @if($activity->hasBeenSavedByInstructor())
+                                <a href="{{ route('instructor.activities.submissions', $activity->id) }}">
+                                    <span><i class="fas fa-graduation-cap" style="margin-right:8px;color:var(--ok);"></i>Grade Submissions</span>
+                                    <span class="pill">{{ $submissionCount }}</span>
+                                </a>
+                            @endif
                             <a href="{{ route('instructor.class.students', $activity->class_id) }}">
                                 <span><i class="fas fa-users" style="margin-right:8px;color:var(--accent);"></i>View Class Students</span>
                             </a>

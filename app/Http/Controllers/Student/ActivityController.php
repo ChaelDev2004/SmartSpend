@@ -48,6 +48,7 @@ class ActivityController extends Controller
 
         if ($selectedClass) {
             $activities = Activity::where('class_id', $selectedClass->id)
+                ->visibleToStudents()
                 ->with(['classRoom', 'submissions' => function ($query) use ($studentId) {
                     $query->where('user_id', $studentId);
                 }])
@@ -62,6 +63,7 @@ class ActivityController extends Controller
         $classIds = $classes->pluck('id');
         if ($classIds->isNotEmpty()) {
             $activities = Activity::whereIn('class_id', $classIds)
+                ->visibleToStudents()
                 ->with(['classRoom', 'submissions' => function ($query) use ($studentId) {
                     $query->where('user_id', $studentId);
                 }])
@@ -90,7 +92,7 @@ class ActivityController extends Controller
 
     $activity->load('classRoom');
 
-    if ((int) $activity->class_id !== (int) $classId) {
+    if ((int) $activity->class_id !== (int) $classId || !$activity->isVisibleToStudents()) {
         abort(404);
     }
 
@@ -103,9 +105,7 @@ class ActivityController extends Controller
         ->where('user_id', $studentId)
         ->first();
 
-    $isPastDue = $activity->due_date
-        ? now()->greaterThan($activity->due_date)
-        : false;
+    $isPastDue = $activity->isPastDue();
 
     // Late work is allowed — only block when a non-draft submission already exists.
     $canSubmit = !$submission || $submission->status === 'draft';
@@ -130,7 +130,7 @@ class ActivityController extends Controller
 
         $activity->load('classRoom');
 
-        if ((int) $activity->class_id !== (int) $classId) {
+        if ((int) $activity->class_id !== (int) $classId || !$activity->isVisibleToStudents()) {
             abort(404);
         }
 
@@ -149,9 +149,7 @@ class ActivityController extends Controller
             ])->with('info', 'You have already submitted this activity.');
         }
 
-        $isPastDue = $activity->due_date
-            ? now()->greaterThan($activity->due_date)
-            : false;
+        $isPastDue = $activity->isPastDue();
 
         return view('student.activities.submit', [
             'activity'          => $activity,
@@ -172,6 +170,10 @@ class ActivityController extends Controller
         $student = auth()->user();
 
         $activity->load('classRoom');
+
+        if (!$activity->isVisibleToStudents()) {
+            abort(404);
+        }
 
         if (!$activity->classRoom || !$activity->classRoom->hasStudent($studentId)) {
             abort(403, 'You are not enrolled in this class.');
@@ -263,6 +265,10 @@ class ActivityController extends Controller
     {
         $studentId = auth()->id();
         $activity->load('classRoom.students');
+
+        if (!$activity->isVisibleToStudents()) {
+            abort(404);
+        }
 
         if (!$activity->classRoom || !$activity->classRoom->hasStudent($studentId)) {
             abort(403);
@@ -387,7 +393,7 @@ class ActivityController extends Controller
         }
 
         $activity = $submission->activity;
-        $isPastDue = $activity->due_date ? now()->greaterThan($activity->due_date) : false;
+        $isPastDue = $activity->isPastDue();
 
         return view('student.activities.view-submission', compact('submission', 'activity', 'isPastDue'));
     }
@@ -401,6 +407,10 @@ class ActivityController extends Controller
         $student = auth()->user();
 
         $activity->load('classRoom.students');
+
+        if (!$activity->isVisibleToStudents()) {
+            abort(404);
+        }
 
         if (!$activity->classRoom || !$activity->classRoom->hasStudent($studentId)) {
             abort(403, 'You are not enrolled in this class.');
@@ -439,6 +449,10 @@ class ActivityController extends Controller
         $student = auth()->user();
 
         $activity->load('classRoom.students');
+
+        if (!$activity->isVisibleToStudents()) {
+            abort(404);
+        }
 
         if (!$activity->classRoom || !$activity->classRoom->hasStudent($studentId)) {
             abort(403, 'You are not enrolled in this class.');
@@ -487,6 +501,7 @@ class ActivityController extends Controller
 
         // Get all activities from enrolled classes with submission status
         $activities = Activity::whereIn('class_id', $classes->pluck('id'))
+            ->visibleToStudents()
             ->with(['classRoom', 'submissions' => function ($query) use ($studentId) {
                 $query->where('user_id', $studentId);
             }])
@@ -502,9 +517,9 @@ class ActivityController extends Controller
                     'title' => $activity->title,
                     'class_name' => $activity->classRoom->name,
                     'class_id' => $activity->classRoom->id,
-                    'due_date' => $activity->due_date->format('Y-m-d'),
-                    'due_time' => $activity->due_date->format('H:i'),
-                    'due_at' => $activity->due_date->toIso8601String(),
+                    'due_date' => $activity->dueDateLocal()?->format('Y-m-d'),
+                    'due_time' => $activity->dueDateLocal()?->format('H:i'),
+                    'due_at' => $activity->dueDateLocal()?->toIso8601String(),
                     'status' => $status,
                     'status_color' => $this->getStatusColor($status),
                     'description' => $activity->description,
@@ -523,27 +538,29 @@ class ActivityController extends Controller
 
         // Get upcoming deadlines (next 7 days)
         $upcomingDeadlines = $activities->filter(function ($activity) use ($sevenDaysOut) {
-            if (in_array($activity['status'], ['submitted', 'graded'], true)) {
+            if (in_array($activity['status'], ['submitted', 'graded', 'late'], true)) {
                 return false;
             }
 
-            $dueAt = \Carbon\Carbon::parse($activity['due_at']);
+            $dueAt = $activity['due_at']
+                ? \Carbon\Carbon::parse($activity['due_at'])
+                : null;
 
-            return $dueAt->isFuture() && $dueAt->lessThanOrEqualTo($sevenDaysOut);
+            return $dueAt && $dueAt->isFuture() && $dueAt->lessThanOrEqualTo($sevenDaysOut);
         })->values();
 
         // Get overdue activities (anything still unsubmitted past its deadline)
         $overdueActivities = $activities->filter(function ($activity) {
-            if (in_array($activity['status'], ['submitted', 'graded'], true)) {
+            if (in_array($activity['status'], ['submitted', 'graded', 'late'], true)) {
                 return false;
             }
 
-            return \Carbon\Carbon::parse($activity['due_at'])->isPast();
+            return ! empty($activity['due_at']) && \Carbon\Carbon::parse($activity['due_at'])->isPast();
         })->values();
 
         // Get completed activities
         $completedActivities = $activities->filter(function ($activity) {
-            return in_array($activity['status'], ['submitted', 'graded']);
+            return in_array($activity['status'], ['submitted', 'graded', 'late'], true);
         })->values();
 
         if ($request->ajax()) {
@@ -585,6 +602,7 @@ class ActivityController extends Controller
         })->pluck('id');
 
         $activities = Activity::whereIn('class_id', $classes)
+            ->visibleToStudents()
             ->with(['classRoom', 'submissions' => function ($query) use ($studentId) {
                 $query->where('user_id', $studentId);
             }])
@@ -600,8 +618,8 @@ class ActivityController extends Controller
                     'id' => $activity->id,
                     'title' => $activity->title,
                     'class' => $activity->classRoom->name,
-                    'start' => $activity->due_date->format('Y-m-d\TH:i:s'),
-                    'end' => $activity->due_date->copy()->addHours(1)->format('Y-m-d\TH:i:s'),
+                    'start' => $activity->dueDateLocal()?->format('Y-m-d\TH:i:s'),
+                    'end' => $activity->dueDateLocal()?->copy()->addHours(1)->format('Y-m-d\TH:i:s'),
                     'color' => $this->getStatusColor($status),
                     'textColor' => '#ffffff',
                     'url' => route('student.activities.show', [
@@ -867,7 +885,7 @@ class ActivityController extends Controller
 
         foreach ($activities as $activity) {
             // Skip if already submitted or graded
-            if (in_array($activity['status'], ['submitted', 'graded'], true)) {
+            if (in_array($activity['status'], ['submitted', 'graded', 'late'], true)) {
                 continue;
             }
 
@@ -931,14 +949,21 @@ class ActivityController extends Controller
     private function getActivityStatus($activity, $submission = null)
     {
         if (!$submission) {
-            return now()->greaterThan($activity->due_date) ? 'overdue' : 'pending';
+            return $activity->isPastDue() ? 'overdue' : 'pending';
+        }
+
+        if ($submission->status === 'draft') {
+            return 'draft';
+        }
+
+        if ($submission->isLate($activity)) {
+            return $submission->status === 'graded' ? 'graded' : 'late';
         }
 
         return match($submission->status) {
-            'draft' => 'draft',
             'submitted' => 'submitted',
             'graded' => 'graded',
-            default => now()->greaterThan($activity->due_date) ? 'overdue' : 'pending'
+            default => $activity->isPastDue() ? 'overdue' : 'pending'
         };
     }
 
@@ -952,6 +977,7 @@ class ActivityController extends Controller
             'pending' => '#f59e0b', // amber-500
             'draft' => '#6b7280',    // gray-500
             'submitted' => '#3b82f6', // blue-500
+            'late' => '#c2410c',
             'graded' => '#10b981',    // emerald-500
             default => '#6b7280'      // gray-500
         };

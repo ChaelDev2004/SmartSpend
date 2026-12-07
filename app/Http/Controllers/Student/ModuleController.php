@@ -17,7 +17,7 @@ class ModuleController extends Controller
 
         // All active classes this student is enrolled in.
         $classes = $student->classes()
-            ->withCount('modules')
+            ->withCount(['modules as modules_count' => fn ($q) => $q->visibleToStudents()])
             ->orderBy('name')
             ->get();
 
@@ -35,7 +35,7 @@ class ModuleController extends Controller
 
             if ($selectedClass && $classIds->contains((int) $selectedClass->id)) {
                 $modules = ClassModule::where('class_id', $selectedClass->id)
-                    ->forStudents()
+                    ->visibleToStudents()
                     ->with('classRoom')
                     ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
                     ->latest()
@@ -43,7 +43,7 @@ class ModuleController extends Controller
             }
         } elseif ($classIds->isNotEmpty()) {
             $modules = ClassModule::whereIn('class_id', $classIds)
-                ->forStudents()
+                ->visibleToStudents()
                 ->with('classRoom')
                 ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
                 ->latest()
@@ -72,7 +72,7 @@ class ModuleController extends Controller
                 ->with('error', 'You are not enrolled in this class.');
         }
 
-        if (! $module->isForStudents()) {
+        if (! $module->isVisibleToStudents()) {
             return redirect()->route('student.modules.index')
                 ->with('error', 'This module is not available for students.');
         }
@@ -91,7 +91,7 @@ class ModuleController extends Controller
             abort(403);
         }
 
-        if (! $module->isForStudents()) {
+        if (! $module->isVisibleToStudents()) {
             abort(403, 'This module is not available for students.');
         }
 

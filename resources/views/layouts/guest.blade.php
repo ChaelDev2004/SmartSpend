@@ -42,6 +42,10 @@
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.dashboard') ? 'is-active' : '' }}">Home</a>
                 <a href="{{ route('guest.contents.index') }}"
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.contents.*') ? 'is-active' : '' }}">Content</a>
+                @auth
+                    <a href="{{ route('guest.modules.index') }}"
+                       class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.modules.*') ? 'is-active' : '' }}">Modules</a>
+                @endauth
                 <a href="{{ route('guest.events.index') }}"
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.events.*') ? 'is-active' : '' }}">Events</a>
                 @auth

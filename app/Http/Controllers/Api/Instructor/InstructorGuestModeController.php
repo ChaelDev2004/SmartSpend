@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Instructor;
 
+use App\Http\Controllers\Api\MemberModuleApiController;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\EventResource;
 use App\Http\Resources\FranchiseApplicationResource;
@@ -61,6 +62,37 @@ class InstructorGuestModeController extends Controller
             'message' => 'Returned to instructor mode.',
             'data' => $this->guestModePayload($user?->fresh() ?? $user),
         ]);
+    }
+
+    public function modules(Request $request): JsonResponse
+    {
+        if ($deny = $this->requireGuestMode()) {
+            return $deny;
+        }
+
+        return app(MemberModuleApiController::class)->index($request);
+    }
+
+    public function showModule($module): JsonResponse
+    {
+        if ($deny = $this->requireGuestMode()) {
+            return $deny;
+        }
+
+        $memberModule = \App\Models\MemberModule::findOrFail($module);
+
+        return app(MemberModuleApiController::class)->show($memberModule);
+    }
+
+    public function downloadModuleAttachment(Request $request, $module, string $attachmentId)
+    {
+        if ($deny = $this->requireGuestMode()) {
+            return $deny;
+        }
+
+        $memberModule = \App\Models\MemberModule::findOrFail($module);
+
+        return app(MemberModuleApiController::class)->downloadAttachment($request, $memberModule, $attachmentId);
     }
 
     /**
@@ -290,6 +322,7 @@ class InstructorGuestModeController extends Controller
             'can_apply_franchise' => (bool) $user?->isInGuestMode(),
             'franchise_open' => Event::forApplicants()->exists(),
             'endpoints' => [
+                'modules' => url('/api/instructor/guest/modules'),
                 'events' => url('/api/instructor/guest/events'),
                 'franchise_status' => url('/api/instructor/guest/franchise/status'),
                 'franchise_request' => url('/api/instructor/guest/franchise/events/{event}/request'),

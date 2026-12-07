@@ -5,7 +5,7 @@
 @section('content')
 @php
     $existing = $existingSubmission ?? $submission ?? null;
-    $pastDue = $activity->due_date && now()->greaterThan($activity->due_date);
+    $pastDue = $activity->isPastDue();
 @endphp
 <style>
 .su-page { max-width: 900px; margin: 0 auto; animation: suIn .4s ease both; }
@@ -123,6 +123,8 @@
                     Due {{ $activity->due_date->format('M d, Y · h:i A') }}
                     @if($pastDue) · Past due @endif
                 </span>
+            @else
+                <span class="su-chip"><i class="fas fa-calendar"></i> No due date</span>
             @endif
             @if($activity->points)
                 <span class="su-chip"><i class="fas fa-trophy"></i> {{ $activity->points }} pts</span>
@@ -298,7 +300,7 @@
                     </div>
                     <div class="su-side-stat">
                         <span>Status</span>
-                        <strong>{{ $existing ? ucfirst($existing->status) : 'Not started' }}</strong>
+                        <strong>{{ $existing ? $existing->statusLabel($activity) : ($pastDue ? 'Overdue' : 'Not started') }}</strong>
                     </div>
                 </div>
             </div>

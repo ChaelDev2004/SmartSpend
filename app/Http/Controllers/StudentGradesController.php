@@ -14,7 +14,8 @@ class StudentGradesController extends Controller
 
     $classes = ClassRoom::whereHas('students', fn($q) => $q->where('users.id', $studentId))
         ->with(['activities' => function($q) use ($studentId) {
-            $q->with(['submissions' => fn($q) => $q->where('user_id', $studentId)]);
+            $q->visibleToStudents()
+                ->with(['submissions' => fn($q) => $q->where('user_id', $studentId)]);
         }])
         ->get();
 

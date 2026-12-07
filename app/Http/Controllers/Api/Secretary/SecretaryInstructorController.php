@@ -586,13 +586,14 @@ class SecretaryInstructorController extends Controller
             'due_date' => $due['due_date'],
             'due_at' => $due['due_at'],
             'due_date_display' => $due['due_date_display'],
+            'has_due_date' => $due['has_due_date'],
             'timezone' => $due['timezone'],
             'is_past_due' => $due['is_past_due'],
             'points' => $activity->points,
             'submissions_count' => (int) ($activity->submissions_count ?? 0),
             'created_at' => optional($activity->created_at)?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
-            'server_time' => now()->format('Y-m-d H:i:s'),
-            'server_time_iso' => now()->toIso8601String(),
+            'server_time' => $due['server_time'],
+            'server_time_iso' => $due['server_time_iso'],
         ];
     }
 

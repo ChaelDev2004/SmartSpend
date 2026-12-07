@@ -305,7 +305,6 @@
 
 .ia-activity {
     display: block;
-    text-decoration: none;
     color: inherit;
     border: 1px solid var(--line);
     border-radius: 16px;
@@ -314,6 +313,18 @@
     transition: transform .18s, box-shadow .18s, border-color .18s;
     position: relative;
     overflow: hidden;
+    cursor: pointer;
+}
+.ia-activity-hit {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    text-decoration: none;
+}
+.ia-activity-hit:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
 }
 .ia-activity::before {
     content: '';
@@ -397,6 +408,8 @@
     border-top: 1px solid var(--line);
     gap: 8px;
     flex-wrap: wrap;
+    position: relative;
+    z-index: 2;
 }
 .ia-ac-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ia-updated { font-size: .75rem; color: var(--muted); }
@@ -563,7 +576,7 @@
                     <div>
                         <h2>
                             @if($selectedClass)
-                                {{ $selectedClass->name }}
+                                Activities
                             @else
                                 All Activities
                             @endif
@@ -597,8 +610,10 @@
                                     $attCount = $activity->attachments ? count($activity->attachments) : 0;
                                 @endphp
 
-                                <a href="{{ route('instructor.activities.show', $activity->id) }}"
-                                   class="ia-activity {{ $isPast ? 'past-due' : '' }}">
+                                <div class="ia-activity {{ $isPast ? 'past-due' : '' }}">
+                                    <a href="{{ route('instructor.activities.show', $activity->id) }}"
+                                       class="ia-activity-hit"
+                                       aria-label="Open {{ $activity->title }}"></a>
                                     <div class="ia-ac-top">
                                         <div style="flex:1;min-width:0;">
                                             <div class="ia-ac-title">{{ $activity->title }}</div>
@@ -635,8 +650,7 @@
                                         <div class="ia-ac-actions">
                                             <form method="POST"
                                                   action="{{ route('instructor.activities.destroy', $activity->id) }}"
-                                                  onsubmit="return confirm('Delete this activity and all its submissions?')"
-                                                  onclick="event.stopPropagation()">
+                                                  onsubmit="return confirm('Delete this activity and all its submissions?')">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="ia-btn ia-btn-danger">
@@ -644,18 +658,21 @@
                                                 </button>
                                             </form>
 
-                                            @if($subCount > 0)
+                                            @if($activity->hasBeenSavedByInstructor())
                                                 <a href="{{ route('instructor.activities.submissions', $activity->id) }}"
-                                                   class="ia-btn ia-btn-ok"
-                                                   onclick="event.stopPropagation()">
+                                                   class="ia-btn ia-btn-ok">
                                                     <i class="fas fa-graduation-cap"></i>
-                                                    Grade ({{ $subCount }})
+                                                    @if($subCount > 0)
+                                                        Grade ({{ $subCount }})
+                                                    @else
+                                                        Submissions
+                                                    @endif
                                                 </a>
                                             @endif
                                         </div>
                                         <div class="ia-updated">Updated {{ $activity->updated_at->diffForHumans() }}</div>
                                     </div>
-                                </a>
+                                </div>
                             @endforeach
                         </div>
                     @else

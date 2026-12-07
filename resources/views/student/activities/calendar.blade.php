@@ -10,6 +10,7 @@
         'pending'   => ['label' => 'Pending',   'color' => '#f59e0b', 'soft' => '#fff8ee', 'icon' => 'bi-clock-fill'],
         'draft'     => ['label' => 'Draft',     'color' => '#6b7280', 'soft' => '#f4f5fb', 'icon' => 'bi-pencil-fill'],
         'submitted' => ['label' => 'Submitted', 'color' => '#3b82f6', 'soft' => '#eff6ff', 'icon' => 'bi-check-circle-fill'],
+        'late'      => ['label' => 'Late',      'color' => '#c2410c', 'soft' => '#fff4ed', 'icon' => 'bi-clock-history'],
         'graded'    => ['label' => 'Graded',    'color' => '#10b981', 'soft' => '#ecfdf5', 'icon' => 'bi-star-fill'],
     ];
 
@@ -22,7 +23,7 @@
 
     // Still-actionable items due later today (past-due ones live in the Overdue panel).
     $dueToday = $activities->filter(function ($a) {
-        if (in_array($a['status'], ['submitted', 'graded'], true)) {
+        if (in_array($a['status'], ['submitted', 'graded', 'late'], true)) {
             return false;
         }
 

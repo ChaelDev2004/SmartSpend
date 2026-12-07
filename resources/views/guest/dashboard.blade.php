@@ -15,6 +15,9 @@
     <a href="{{ route('guest.contents.index') }}" class="rounded-full bg-emerald-50 text-emerald-700 px-3 py-1.5 hover:bg-emerald-100">{{ $stats['total_contents'] ?? 0 }} Content</a>
     <a href="{{ route('guest.events.index') }}" class="rounded-full bg-sky-50 text-sky-700 px-3 py-1.5 hover:bg-sky-100">{{ $stats['total_events'] ?? 0 }} Events</a>
     <a href="{{ route('guest.documents.index') }}" class="rounded-full bg-amber-50 text-amber-700 px-3 py-1.5 hover:bg-amber-100">{{ $stats['total_documents'] ?? 0 }} Docs</a>
+    @auth
+        <a href="{{ route('guest.modules.index') }}" class="rounded-full bg-violet-50 text-violet-700 px-3 py-1.5 hover:bg-violet-100">{{ $stats['total_modules'] ?? 0 }} Modules</a>
+    @endauth
 </div>
 
 @if(($recentAnnouncements ?? collect())->isNotEmpty())

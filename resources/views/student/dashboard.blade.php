@@ -268,7 +268,9 @@
 .sd-badge.submitted { background: #e6faf2; color: #0b8a55; }
 .sd-badge.draft { background: #f3eeff; color: #6d28d9; }
 .sd-badge.graded { background: #eef0ff; color: #3f51e8; }
+.sd-badge.late { background: #fff4ed; color: #c2410c; }
 .sd-badge.not_started { background: #f3f4f6; color: #6b7280; }
+.sd-badge.overdue { background: #fff0f2; color: #be123c; }
 .sd-empty {
     text-align: center;
     padding: 2rem 1rem;
@@ -449,7 +451,17 @@
                     @foreach($recentActivities as $activity)
                         @php
                             $submission = $activity->submissions->where('user_id', Auth::id())->first();
-                            $status = $submission ? $submission->status : 'not_started';
+                            $isPastDue = $activity->isPastDue();
+                            if ($submission && $submission->status !== 'draft') {
+                                $status = $submission->displayStatus($activity);
+                                $statusLabel = $submission->statusLabel($activity);
+                            } elseif ($submission && $submission->status === 'draft') {
+                                $status = 'draft';
+                                $statusLabel = 'Draft';
+                            } else {
+                                $status = $isPastDue ? 'overdue' : 'not_started';
+                                $statusLabel = $isPastDue ? 'Overdue' : 'Not started';
+                            }
                         @endphp
                         <tr>
                             <td data-label="Activity">
@@ -460,7 +472,7 @@
                             <td data-label="Class">{{ $activity->classRoom->name ?? 'N/A' }}</td>
                             <td data-label="Due">{{ $activity->due_date ? $activity->due_date->format('M d, Y') : '—' }}</td>
                             <td data-label="Status">
-                                <span class="sd-badge {{ $status }}">{{ ucfirst(str_replace('_', ' ', $status)) }}</span>
+                                <span class="sd-badge {{ $status }}">{{ $statusLabel }}</span>
                             </td>
                             <td data-label="Score">
                                 @if($submission && $submission->score !== null)

@@ -338,6 +338,7 @@
 
 .grade-card.graded::before    { background: var(--purple); }
 .grade-card.submitted::before { background: var(--success); }
+.grade-card.late::before      { background: #c2410c; }
 .grade-card.pending::before   { background: var(--warning); }
 .grade-card.missed::before    { background: var(--danger); }
 
@@ -434,6 +435,12 @@
     color: #14854f;
 }
 
+.gc-avatar.late {
+    background: #fff4ed;
+    border-color: #fdba74;
+    color: #c2410c;
+}
+
 .gc-avatar.pending {
     background: var(--warning-soft);
     border-color: #fdd88a;
@@ -526,6 +533,7 @@
 
 .pill-graded    { background: var(--purple-soft); color: var(--purple); border-color: var(--purple-mid); }
 .pill-submitted { background: var(--success-soft); color: #14854f; border-color: #a5e8cb; }
+.pill-late      { background: #fff4ed; color: #c2410c; border-color: #fdba74; }
 .pill-pending   { background: var(--warning-soft); color: #a3670a; border-color: #fdd88a; }
 .pill-missed    { background: var(--danger-soft);  color: var(--danger); border-color: #fbb4bf; }
 .pill-date      { background: var(--surface); color: var(--ink-muted); border-color: var(--border); }
@@ -718,8 +726,8 @@ button:focus-visible {
 
         $gradedItems   = $allSubmissions->filter(fn($i) => $i['submission'] && $i['submission']->status === 'graded');
         $submittedItems= $allSubmissions->filter(fn($i) => $i['submission'] && in_array($i['submission']->status, ['submitted', 'reviewing']));
-        $pendingItems  = $allSubmissions->filter(fn($i) => !$i['submission'] && !($i['activity']->due_date && now()->gt($i['activity']->due_date)));
-        $missedItems   = $allSubmissions->filter(fn($i) => !$i['submission'] && $i['activity']->due_date && now()->gt($i['activity']->due_date));
+        $pendingItems  = $allSubmissions->filter(fn($i) => !$i['submission'] && !$i['activity']->isPastDue());
+        $missedItems   = $allSubmissions->filter(fn($i) => !$i['submission'] && $i['activity']->isPastDue());
 
         // Overall average
         $scoredItems = $gradedItems->filter(fn($i) => $i['submission']->score !== null);
@@ -830,9 +838,11 @@ button:focus-visible {
                     $act = $item['activity'];
                     $cls = $item['class'];
                     $sub = $item['submission'];
-                    $isPast = $act->due_date && now()->gt($act->due_date);
+                    $isPast = $act->isPastDue();
 
+                    $isLate = $sub ? $sub->isLate($act) : false;
                     if ($sub && $sub->status === 'graded')         $statusKey = 'graded';
+                    elseif ($sub && in_array($sub->status, ['submitted', 'reviewing']) && $isLate) $statusKey = 'late';
                     elseif ($sub && in_array($sub->status, ['submitted', 'reviewing']))  $statusKey = 'submitted';
                     elseif ($isPast && !$sub)                      $statusKey = 'missed';
                     else                                           $statusKey = 'pending';
@@ -846,8 +856,8 @@ button:focus-visible {
                         ? ($pct >= 75 ? 'var(--purple)' : ($pct >= 50 ? 'var(--warning)' : 'var(--danger)'))
                         : 'var(--border)';
 
-                    $dueDate = $act->due_date ? \Carbon\Carbon::parse($act->due_date) : null;
-                    $isOverdue = $dueDate && now()->gt($dueDate) && !$sub;
+                    $dueDate = $act->dueDateLocal();
+                    $isOverdue = $act->isPastDue() && !$sub;
                 @endphp
 
                 <a href="{{ route('student.activities.show', ['class' => $cls->id, 'activity' => $act->id]) }}"
@@ -869,11 +879,13 @@ button:focus-visible {
                             @php
                                 $avatarIcon = match($statusKey) {
                                     'submitted' => 'bi-hourglass-split',
+                                    'late'      => 'bi-clock-history',
                                     'missed'    => 'bi-exclamation-triangle-fill',
                                     default     => 'bi-journal-text',
                                 };
                                 $avatarTag = match($statusKey) {
                                     'submitted' => 'Grading',
+                                    'late'      => 'Late',
                                     'missed'    => 'Missed',
                                     default     => 'To do',
                                 };
@@ -893,7 +905,11 @@ button:focus-visible {
                             <div class="gc-pills">
                                 @if($statusKey === 'graded')
                                     <span class="pill pill-graded">
-                                        <i class="bi bi-star-fill" aria-hidden="true"></i> Graded
+                                        <i class="bi bi-star-fill" aria-hidden="true"></i> {{ $isLate ? 'Graded · Late' : 'Graded' }}
+                                    </span>
+                                @elseif($statusKey === 'late')
+                                    <span class="pill pill-late">
+                                        <i class="bi bi-clock-history" aria-hidden="true"></i> Late
                                     </span>
                                 @elseif($statusKey === 'submitted')
                                     <span class="pill pill-submitted">
@@ -944,10 +960,11 @@ button:focus-visible {
                                     </div>
                                 @endif
                             </div>
-                        @elseif($statusKey === 'submitted')
+                        @elseif(in_array($statusKey, ['submitted', 'late'], true))
                             <div class="gc-score-wrap">
-                                <div class="no-grade-note" style="color:#14854f;border-color:#a5e8cb;background:var(--success-soft);">
-                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i> Awaiting grade
+                                <div class="no-grade-note" style="{{ $statusKey === 'late' ? 'color:#c2410c;border-color:#fdba74;background:#fff4ed;' : 'color:#14854f;border-color:#a5e8cb;background:var(--success-soft);' }}">
+                                    <i class="bi {{ $statusKey === 'late' ? 'bi-clock-history' : 'bi-hourglass-split' }}" aria-hidden="true"></i>
+                                    {{ $statusKey === 'late' ? 'Late · awaiting grade' : 'Awaiting grade' }}
                                 </div>
                                 @if($sub->submitted_at)
                                     <div class="pct-sub" style="margin-top:.35rem;">

@@ -34,7 +34,7 @@ class StudentActivityController extends Controller
 
         $query = Activity::whereHas('classRoom.students', function($q) use ($studentId) {
             $q->where('users.id', $studentId);
-        });
+        })->visibleToStudents();
 
         if ($classId) {
             $query->where('class_id', $classId);
@@ -62,6 +62,27 @@ class StudentActivityController extends Controller
     }
 
     /**
+     * Class activity list for the student app (same due-date contract as /activities).
+     */
+    public function forClass(Request $request, $classId): JsonResponse
+    {
+        $enrolled = Auth::user()->studentClasses()
+            ->where('class_rooms.id', $classId)
+            ->exists();
+
+        if (! $enrolled) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not enrolled in this class',
+            ], 403);
+        }
+
+        $request->merge(['class_id' => $classId]);
+
+        return $this->index($request);
+    }
+
+    /**
      * Get specific activity details
      */
     public function show($classId, $activityId): JsonResponse
@@ -70,10 +91,10 @@ class StudentActivityController extends Controller
 
         $activity = Activity::where('id', $activityId)
             ->where('class_id', $classId)
-            ->with(['classRoom', 'attachments'])
+            ->with(['classRoom'])
             ->first();
 
-        if (!$activity) {
+        if (!$activity || !$activity->classRoom || !$activity->isVisibleToStudents()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Activity not found'
@@ -112,9 +133,13 @@ class StudentActivityController extends Controller
             foreach ($activity->attachments as $attachment) {
                 $payload = \App\Support\FilePreview::attachmentPayload((array) $attachment);
                 $payload['id'] = $attachment['id'] ?? (string) Str::uuid();
-                $payload['file_url'] = ! empty($attachment['path'])
-                    ? asset('storage/'.$attachment['path'])
-                    : null;
+                $path = (string) ($attachment['path'] ?? '');
+                $payload['path'] = $path !== '' ? $path : null;
+                $media = $path !== '' ? \App\Support\FilePreview::storageUrl($path) : '';
+                $payload['file_url'] = $media !== ''
+                    ? url($media)
+                    : (! empty($attachment['url']) ? $attachment['url'] : null);
+                $payload['media_url'] = $payload['file_url'];
                 $attachments[] = $payload;
             }
         }
@@ -132,14 +157,18 @@ class StudentActivityController extends Controller
                 'due_date' => $due['due_date'],
                 'due_at' => $due['due_at'],
                 'due_date_display' => $due['due_date_display'],
+                'has_due_date' => $due['has_due_date'],
                 'timezone' => $due['timezone'],
+                'is_past_due' => $due['is_past_due'],
                 'class_id' => $activity->class_id,
                 'class_name' => $activity->classRoom->name,
                 'attachments' => $attachments,
                 'submission' => $submission ? [
                     'id' => $submission->id,
                     'status' => $submission->status,
-                    'is_late' => (bool) $submission->is_late,
+                    'is_late' => $submission->isLate($activity),
+                    'display_status' => $submission->statusLabel($activity),
+                    'status_label' => $submission->statusLabel($activity),
                     'comment' => $submission->comment,
                     'submitted_at' => $submission->submitted_at?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
                     'score' => $submission->score,
@@ -147,12 +176,17 @@ class StudentActivityController extends Controller
                     'graded_at' => $submission->graded_at?->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
                     'attachments' => $submission->attachments,
                 ] : null,
-                'is_past_due' => $isPastDue,
                 'can_submit' => $canSubmit,
                 'can_resubmit' => $canResubmit,
+                'display_status' => $submission
+                    ? $submission->statusLabel($activity)
+                    : $activity->studentOpenStatus(),
+                'status_label' => $submission
+                    ? $submission->statusLabel($activity)
+                    : $activity->studentOpenStatus(),
                 'created_at' => $activity->created_at->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
-                'server_time' => now()->format('Y-m-d H:i:s'),
-                'server_time_iso' => now()->toIso8601String(),
+                'server_time' => $due['server_time'],
+                'server_time_iso' => $due['server_time_iso'],
             ]
         ]);
     }
@@ -169,7 +203,7 @@ class StudentActivityController extends Controller
             ->with('classRoom.students')
             ->first();
 
-        if (!$activity) {
+        if (!$activity || !$activity->isVisibleToStudents()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Activity not found'
@@ -202,13 +236,19 @@ class StudentActivityController extends Controller
                     'instructions' => $activity->instructions,
                     'points' => $activity->points,
                     'max_points' => $activity->maxPoints(),
+                    'display_status' => $activity->studentOpenStatus(),
+                    'status_label' => $activity->studentOpenStatus(),
                 ], $due),
-                'server_time' => now()->format('Y-m-d H:i:s'),
-                'server_time_iso' => now()->toIso8601String(),
+                'server_time' => $due['server_time'],
+                'server_time_iso' => $due['server_time_iso'],
                 'existing_submission' => $existingSubmission ? new SubmissionResource($existingSubmission) : null,
                 'is_past_due' => $due['is_past_due'],
                 'can_submit' => !$existingSubmission || $existingSubmission->status === 'draft',
                 'can_resubmit' => (bool) $canResubmit,
+                'will_be_late' => (bool) $due['is_past_due'],
+                'display_status' => $existingSubmission
+                    ? $existingSubmission->statusLabel($activity)
+                    : $activity->studentOpenStatus(),
             ]
         ]);
     }
@@ -226,7 +266,7 @@ class StudentActivityController extends Controller
             ->with('classRoom.students')
             ->first();
 
-        if (!$activity) {
+        if (!$activity || !$activity->isVisibleToStudents()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Activity not found'
@@ -404,7 +444,7 @@ class StudentActivityController extends Controller
 
         $activity = Activity::find($activityId);
 
-        if (!$activity) {
+        if (!$activity || !$activity->isVisibleToStudents()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Activity not found'
@@ -451,7 +491,7 @@ class StudentActivityController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'url' => asset('storage/' . $attachment['path']),
+                'url' => url(\App\Support\FilePreview::storageUrl($attachment['path'])),
                 'original_name' => $attachment['original_name'],
                 'type' => $attachment['type'],
                 'size' => $attachment['size'],
@@ -633,7 +673,7 @@ class StudentActivityController extends Controller
 
         $activity = Activity::find($activityId);
 
-        if (!$activity) {
+        if (!$activity || !$activity->isVisibleToStudents()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Activity not found'
@@ -695,7 +735,7 @@ class StudentActivityController extends Controller
 
         $activity = Activity::with('classRoom')->find($activityId);
 
-        if (!$activity) {
+        if (!$activity || !$activity->isVisibleToStudents()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Activity not found'
@@ -750,20 +790,28 @@ class StudentActivityController extends Controller
     {
         $studentId = Auth::id();
 
-        $start = $request->get('start', now()->startOfMonth());
-        $end = $request->get('end', now()->endOfMonth());
+        $timezone = config('app.timezone', 'Asia/Manila');
+        $start = $request->filled('start')
+            ? \Carbon\Carbon::parse($request->get('start'), $timezone)
+            : now($timezone)->startOfMonth();
+        $end = $request->filled('end')
+            ? \Carbon\Carbon::parse($request->get('end'), $timezone)
+            : now($timezone)->endOfMonth();
 
-        $classes = Auth::user()->studentClasses()->pluck('id');
+        $classes = Auth::user()->studentClasses()->pluck('class_rooms.id');
 
         $activities = Activity::whereIn('class_id', $classes)
+            ->visibleToStudents()
             ->with(['classRoom', 'submissions' => function($q) use ($studentId) {
                 $q->where('user_id', $studentId);
             }])
+            ->whereNotNull('due_date')
             ->whereBetween('due_date', [$start, $end])
             ->get()
             ->map(function($activity) use ($studentId) {
                 $submission = $activity->submissions->first();
                 $status = $this->getActivityStatus($activity, $submission);
+                $due = $activity->dueDatePayload();
 
                 return [
                     'id' => $activity->id,
@@ -771,9 +819,14 @@ class StudentActivityController extends Controller
                     'class_name' => $activity->classRoom->name,
                     'start' => $activity->dueDateLocal()?->format('Y-m-d\TH:i:s'),
                     'end' => $activity->dueDateLocal()?->copy()->addHours(1)->format('Y-m-d\TH:i:s'),
-                    'due_date' => $activity->dueDateString(),
-                    'due_at' => $activity->dueDateLocal()?->toIso8601String(),
-                    'timezone' => config('app.timezone'),
+                    'due_date' => $due['due_date'],
+                    'due_at' => $due['due_at'],
+                    'due_date_display' => $due['due_date_display'],
+                    'has_due_date' => $due['has_due_date'],
+                    'is_past_due' => $due['is_past_due'],
+                    'timezone' => $due['timezone'],
+                    'server_time' => $due['server_time'],
+                    'server_time_iso' => $due['server_time_iso'],
                     'color' => $this->getStatusColor($status),
                     'status' => $status,
                     'url' => null, // Frontend will handle navigation
@@ -797,8 +850,15 @@ class StudentActivityController extends Controller
             return $activity->isPastDue() ? 'overdue' : 'pending';
         }
 
+        if ($submission->status === 'draft') {
+            return 'draft';
+        }
+
+        if ($submission->isLate($activity)) {
+            return $submission->status === 'graded' ? 'graded' : 'late';
+        }
+
         return match($submission->status) {
-            'draft' => 'draft',
             'submitted' => 'submitted',
             'graded' => 'graded',
             default => $activity->isPastDue() ? 'overdue' : 'pending'
@@ -815,6 +875,7 @@ class StudentActivityController extends Controller
             'pending' => '#f59e0b',
             'draft' => '#6b7280',
             'submitted' => '#3b82f6',
+            'late' => '#c2410c',
             'graded' => '#10b981',
             default => '#6b7280'
         };

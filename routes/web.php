@@ -1662,6 +1662,12 @@ Route::get('/chat', fn () => redirect()->route('nonWorking.chat'))->name('chat')
 
     // Events + engagement (authenticated guests)
     Route::middleware(['auth', 'role:guest'])->group(function () {
+        Route::get('/modules', [GuestController::class, 'modules'])->name('modules.index');
+        Route::get('/modules/{module}', [GuestController::class, 'showModule'])->name('modules.show')->whereNumber('module');
+        Route::get('/modules/{module}/attachments/{attachmentId}/download', [GuestController::class, 'downloadModuleAttachment'])
+            ->name('modules.download-attachment')
+            ->whereNumber('module');
+
         Route::prefix('events')->name('events.')->group(function () {
             Route::get('/', [GuestController::class, 'eventsIndex'])->name('index');
             Route::get('/registrations/{registration}/ticket', [EventRegistrationController::class, 'ticket'])->name('ticket');

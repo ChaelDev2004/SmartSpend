@@ -120,6 +120,7 @@ class StudentAlertService
 
         return Activity::query()
             ->with('classRoom')
+            ->visibleToStudents()
             ->whereIn('class_id', $classIds)
             ->whereNotNull('due_date')
             ->whereBetween('due_date', [now(), now()->addHours(self::REMINDER_WINDOW_HOURS)])
@@ -221,6 +222,7 @@ class StudentAlertService
         }
 
         $activities = Activity::query()
+            ->visibleToStudents()
             ->whereIn('class_id', $classes->keys())
             ->with(['submissions:id,activity_id,user_id,status'])
             ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')
@@ -261,8 +263,8 @@ class StudentAlertService
                 'title' => $activity->title,
                 'class_id' => $class->id,
                 'class_name' => $class->name,
-                'due_date' => $activity->due_date,
-                'is_overdue' => $activity->due_date && $activity->due_date->isPast(),
+                'due_date' => $activity->dueDateString(),
+                'is_overdue' => $activity->isPastDue(),
                 'enrolled_count' => $class->students->count(),
                 'missing_count' => $missing->count(),
                 'students' => $missing->map(fn (User $student) => [
@@ -337,10 +339,11 @@ class StudentAlertService
     private function createMissingSubmissionReminder(User $student, Activity $activity, User $instructor): void
     {
         $className = $activity->classRoom->name ?? 'your class';
-        $dueText = $activity->due_date
-            ? ($activity->due_date->isPast()
-                ? 'was due ' . $activity->due_date->format('M d, g:i A')
-                : 'is due ' . $activity->due_date->format('M d, g:i A'))
+        $dueLocal = $activity->dueDateLocal();
+        $dueText = $dueLocal
+            ? ($activity->isPastDue()
+                ? 'was due ' . $dueLocal->format('M d, g:i A')
+                : 'is due ' . $dueLocal->format('M d, g:i A'))
             : 'has no due date yet';
 
         $actionUrl = route('student.activities.show', [
@@ -357,7 +360,7 @@ class StudentAlertService
             'class_id' => $activity->class_id,
             'class_name' => $className,
             'instructor_name' => $instructor->name,
-            'due_at' => optional($activity->due_date)->toIso8601String(),
+            'due_at' => $activity->dueDatePayload()['due_at'],
             'icon' => 'clock',
             'color' => 'warning',
             'action_url' => $actionUrl,

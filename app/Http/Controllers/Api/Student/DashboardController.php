@@ -34,13 +34,14 @@ class DashboardController extends Controller
 
         // Get all activities from enrolled classes
         $activities = Activity::whereIn('class_id', $classes->pluck('id'))
+            ->visibleToStudents()
             ->with(['classRoom', 'submissions' => function($query) use ($studentId) {
                 $query->where('user_id', $studentId);
             }])
             ->get();
 
         $classIds = $classes->pluck('id');
-        $modulesQuery = ClassModule::whereIn('class_id', $classIds);
+        $modulesQuery = ClassModule::whereIn('class_id', $classIds)->visibleToStudents();
 
         // Calculate statistics
         $stats = [
@@ -59,7 +60,7 @@ class DashboardController extends Controller
             })->count(),
             'overdue_activities' => $activities->filter(function($activity) {
                 $submission = $activity->submissions->first();
-                return !$submission && $activity->due_date && Carbon::now()->greaterThan($activity->due_date);
+                return !$submission && $activity->isPastDue();
             })->count(),
             'graded_activities' => $activities->filter(function($activity) {
                 $submission = $activity->submissions->first();
@@ -73,6 +74,7 @@ class DashboardController extends Controller
 
         // Get recent activities
         $recentActivities = Activity::whereIn('class_id', $classIds)
+            ->visibleToStudents()
             ->with(['classRoom', 'submissions' => function($query) use ($studentId) {
                 $query->where('user_id', $studentId);
             }])
@@ -81,31 +83,59 @@ class DashboardController extends Controller
             ->get();
 
         $recentModules = ClassModule::whereIn('class_id', $classIds)
+            ->visibleToStudents()
             ->with('classRoom:id,name')
             ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
             ->latest()
             ->limit(5)
             ->get()
-            ->map(fn (ClassModule $module) => [
-                'id' => $module->id,
-                'class_id' => $module->class_id,
-                'class_name' => $module->classRoom->name ?? null,
-                'title' => $module->title,
-                'viewed_by_me' => (bool) $module->viewed_by_me,
-                'created_at' => optional($module->created_at)?->toIso8601String(),
-            ]);
+            ->map(function (ClassModule $module) {
+                $attachments = collect($module->attachments ?? [])->map(function ($file) use ($module) {
+                    $downloadUrl = isset($file['id'])
+                        ? url("/api/student/modules/{$module->id}/attachments/{$file['id']}/download")
+                        : null;
+
+                    return \App\Support\FilePreview::attachmentWithAccess((array) $file, $downloadUrl);
+                })->values();
+
+                return [
+                    'id' => $module->id,
+                    'class_id' => $module->class_id,
+                    'class_name' => $module->classRoom->name ?? null,
+                    'title' => $module->title,
+                    'viewed_by_me' => (bool) $module->viewed_by_me,
+                    'attachments_count' => $attachments->count(),
+                    'attachments' => $attachments,
+                    'has_attachments' => $attachments->isNotEmpty(),
+                    'created_at' => optional($module->created_at)?->toIso8601String(),
+                ];
+            });
 
         // Get upcoming deadlines (next 7 days)
         $upcomingDeadlines = Activity::whereIn('class_id', $classIds)
+            ->visibleToStudents()
             ->whereDoesntHave('submissions', function($query) use ($studentId) {
                 $query->where('user_id', $studentId)
                       ->whereIn('status', ['submitted', 'graded']);
             })
+            ->whereNotNull('due_date')
             ->where('due_date', '>=', Carbon::now())
             ->where('due_date', '<=', Carbon::now()->addDays(7))
             ->orderBy('due_date')
             ->with('classRoom')
             ->get();
+
+        $nextDeadline = Activity::whereIn('class_id', $classIds)
+            ->visibleToStudents()
+            ->whereDoesntHave('submissions', function($query) use ($studentId) {
+                $query->where('user_id', $studentId)
+                      ->whereIn('status', ['submitted', 'graded']);
+            })
+            ->whereNotNull('due_date')
+            ->where('due_date', '>=', Carbon::now())
+            ->orderBy('due_date')
+            ->first();
+        $nextDue = $nextDeadline?->dueDatePayload();
 
         return response()->json([
             'success' => true,
@@ -122,6 +152,9 @@ class DashboardController extends Controller
                 'recent_modules' => $recentModules,
                 'recent_activities' => ActivityResource::collection($recentActivities),
                 'upcoming_deadlines' => ActivityResource::collection($upcomingDeadlines),
+                'pending_due_date' => $nextDue['due_date'] ?? null,
+                'pending_due_date_display' => $nextDue['due_date_display'] ?? null,
+                'has_pending_due_date' => (bool) ($nextDue['has_due_date'] ?? false),
                 'classes' => ClassRoomResource::collection($classes),
                 'current_time' => Carbon::now()->toDateTimeString(),
                 'timezone' => config('app.timezone'),
@@ -140,6 +173,7 @@ class DashboardController extends Controller
 
         $classes = $student->studentClasses()->get();
         $activities = Activity::whereIn('class_id', $classes->pluck('id'))
+            ->visibleToStudents()
             ->with(['submissions' => function($query) use ($studentId) {
                 $query->where('user_id', $studentId);
             }])
@@ -157,7 +191,7 @@ class DashboardController extends Controller
             })->count(),
             'overdue_activities' => $activities->filter(function($activity) {
                 $submission = $activity->submissions->first();
-                return !$submission && $activity->due_date && Carbon::now()->greaterThan($activity->due_date);
+                return !$submission && $activity->isPastDue();
             })->count(),
             'graded_activities' => $activities->filter(function($activity) {
                 $submission = $activity->submissions->first();
@@ -188,27 +222,40 @@ class DashboardController extends Controller
        $classes = $student->studentClasses()->pluck('class_rooms.id');
 
         $deadlines = Activity::whereIn('class_id', $classes)
+            ->visibleToStudents()
             ->whereDoesntHave('submissions', function($query) use ($studentId) {
                 $query->where('user_id', $studentId)
                       ->whereIn('status', ['submitted', 'graded']);
             })
+            ->whereNotNull('due_date')
             ->where('due_date', '>=', Carbon::now())
             ->orderBy('due_date')
             ->with('classRoom')
             ->get()
             ->map(function($activity) {
+                $due = $activity->dueDatePayload();
+
                 return [
                     'id' => $activity->id,
                     'title' => $activity->title,
                     'class_name' => $activity->classRoom->name,
                     'class_id' => $activity->classRoom->id,
-                    'due_date' => $activity->dueDateString(),
-                    'due_at' => $activity->dueDateLocal()?->toIso8601String(),
-                    'due_date_display' => $activity->dueDateLocal()?->format('M d, Y g:i A'),
-                    'timezone' => config('app.timezone'),
-                    'is_past_due' => $activity->isPastDue(),
-                    'due_in_days' => Carbon::now()->diffInDays($activity->due_date, false),
-                    'due_in_hours' => Carbon::now()->diffInHours($activity->due_date, false),
+                    'due_date' => $due['due_date'],
+                    'due_at' => $due['due_at'],
+                    'due_date_display' => $due['due_date_display'],
+                    'has_due_date' => $due['has_due_date'],
+                    'timezone' => $due['timezone'],
+                    'is_past_due' => $due['is_past_due'],
+                    'server_time' => $due['server_time'],
+                    'server_time_iso' => $due['server_time_iso'],
+                    'display_status' => $activity->studentOpenStatus(),
+                    'status_label' => $activity->studentOpenStatus(),
+                    'due_in_days' => $activity->dueDateLocal()
+                        ? Carbon::now(config('app.timezone', 'Asia/Manila'))->diffInDays($activity->dueDateLocal(), false)
+                        : null,
+                    'due_in_hours' => $activity->dueDateLocal()
+                        ? Carbon::now(config('app.timezone', 'Asia/Manila'))->diffInHours($activity->dueDateLocal(), false)
+                        : null,
                     'status' => 'pending',
                 ];
             });
@@ -358,7 +405,7 @@ class DashboardController extends Controller
 
         $pending = $activities->filter(function($activity) {
             $submission = $activity->submissions->first();
-            return !$submission && $activity->due_date && $activity->due_date->isFuture();
+            return !$submission && ! $activity->isPastDue();
         })->count();
 
         $draft = $activities->filter(function($activity) {
@@ -368,7 +415,7 @@ class DashboardController extends Controller
 
         $overdue = $activities->filter(function($activity) {
             $submission = $activity->submissions->first();
-            return !$submission && $activity->due_date && $activity->due_date->isPast();
+            return !$submission && $activity->isPastDue();
         })->count();
 
         $graded = $activities->filter(function($activity) {

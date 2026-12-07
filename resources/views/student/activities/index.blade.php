@@ -427,9 +427,9 @@
                                 $classIdForLinks = $selectedClass->id ?? $activity->class_id;
                                 $submission     = $activity->submissions->first();
                                 $submissionCount = $activity->submissions_count ?? $activity->submissions->count();
-                                $isPastDue      = $activity->due_date && now()->greaterThan($activity->due_date);
+                                $isPastDue      = $activity->isPastDue();
                                 $isGraded       = $submission && $submission->status === 'graded';
-                                $isLate         = $submission && (bool) ($submission->is_late ?? false);
+                                $isLate         = $submission && $submission->isLate($activity);
                                 $isSubmitted    = $submission && !$isGraded && $submission->status !== 'draft';
 
                                 if ($isGraded && $isLate)      $statusKey = 'late_graded';
@@ -541,7 +541,7 @@
                             'activity' => $activity->id
                         ]) }}"
                         class="btn-act btn-submit">
-                            <i class="bi bi-upload"></i> {{ ($submission && $submission->status === 'draft') ? 'Continue' : 'Submit' }}
+                            <i class="bi bi-upload"></i> {{ ($submission && $submission->status === 'draft') ? 'Continue' : ($isPastDue ? 'Submit Late' : 'Submit') }}
                         </a>
                         @endif
                                         </div>

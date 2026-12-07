@@ -64,6 +64,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::post('guest-mode/enter', [InstructorGuestModeController::class, 'enter'])->name('guest-mode.enter');
         Route::post('guest-mode/exit', [InstructorGuestModeController::class, 'exit'])->name('guest-mode.exit');
         Route::prefix('guest')->name('guest.')->group(function () {
+            Route::get('modules', [InstructorGuestModeController::class, 'modules'])->name('modules.index');
+            Route::get('modules/{module}', [InstructorGuestModeController::class, 'showModule'])->whereNumber('module')->name('modules.show');
+            Route::get('modules/{module}/attachments/{attachmentId}/download', [InstructorGuestModeController::class, 'downloadModuleAttachment'])->whereNumber('module')->name('modules.attachments.download');
             Route::get('events', [InstructorGuestModeController::class, 'events'])->name('events.index');
             Route::get('events/{event}', [InstructorGuestModeController::class, 'showEvent'])->name('events.show');
             Route::post('events/{event}/apply', [InstructorGuestModeController::class, 'applyPaidEvent'])->name('events.apply');
@@ -224,6 +227,7 @@ Route::prefix('student')->middleware(['auth:sanctum', 'role:cbma_student'])->gro
     // Activities
     Route::get('/activities', [StudentActivityController::class, 'index']);
     Route::get('/activities/calendar', [StudentActivityController::class, 'calendar']);
+    Route::get('/classes/{classId}/activities', [StudentActivityController::class, 'forClass']);
     Route::get('/classes/{classId}/activities/{activityId}', [StudentActivityController::class, 'show']);
     Route::get('/classes/{classId}/activities/{activityId}/submit', [StudentActivityController::class, 'createSubmission']);
     Route::post('/classes/{classId}/activities/{activityId}/submit', [StudentActivityController::class, 'storeSubmission']);
@@ -273,6 +277,7 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
     Route::prefix('working')->middleware(['auth:sanctum', 'role:working'])->group(function () {
     Route::get('modules', [MemberModuleApiController::class, 'index']);
     Route::get('modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
+    Route::get('modules/{module}/attachments/{attachmentId}/download', [MemberModuleApiController::class, 'downloadAttachment'])->whereNumber('module');
     Route::get('dashboard', [WorkingApiController::class, 'dashboard']);
     Route::get('ads', [WorkingApiController::class, 'adsIndex']);
     Route::get('ads/saved', [WorkingApiController::class, 'savedAds']);
@@ -338,6 +343,7 @@ Route::get('notifications/unread-count',       [StudentNotificationController::c
 Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->group(function () {
     Route::get('modules', [MemberModuleApiController::class, 'index']);
     Route::get('modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
+    Route::get('modules/{module}/attachments/{attachmentId}/download', [MemberModuleApiController::class, 'downloadAttachment'])->whereNumber('module');
     Route::get('events', [EventRegistrationController::class, 'eventsIndex']);
     Route::get('events/my-registrations', [EventRegistrationController::class, 'myRegistrations']);
     Route::delete('events/comments/{comment}', [EventEngagementController::class, 'destroyComment']);
@@ -391,12 +397,14 @@ Route::prefix('non-working')->middleware(['auth:sanctum', 'role:non_working'])->
 Route::prefix('member')->middleware(['auth:sanctum', 'role:guest,working,non_working,business'])->group(function () {
     Route::get('modules', [MemberModuleApiController::class, 'index']);
     Route::get('modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
+    Route::get('modules/{module}/attachments/{attachmentId}/download', [MemberModuleApiController::class, 'downloadAttachment'])->whereNumber('module');
 });
 
 // Business API — Super Admin modules for business accounts
 Route::prefix('business')->middleware(['auth:sanctum', 'role:business'])->group(function () {
     Route::get('modules', [MemberModuleApiController::class, 'index']);
     Route::get('modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
+    Route::get('modules/{module}/attachments/{attachmentId}/download', [MemberModuleApiController::class, 'downloadAttachment'])->whereNumber('module');
 });
 
 require __DIR__ . '/api_expenses.php';
@@ -859,6 +867,7 @@ Route::prefix('chat')
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/modules', [MemberModuleApiController::class, 'index']);
         Route::get('/modules/{module}', [MemberModuleApiController::class, 'show'])->whereNumber('module');
+        Route::get('/modules/{module}/attachments/{attachmentId}/download', [MemberModuleApiController::class, 'downloadAttachment'])->whereNumber('module');
         Route::get('/my-downloads', [GuestApiController::class, 'myDownloads']);
         Route::get('/my-views', [GuestApiController::class, 'myViews']);
         Route::put('/notifications/{id}/read', [GuestApiController::class, 'markNotificationRead']);

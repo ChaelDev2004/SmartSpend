@@ -30,6 +30,7 @@ public function index($classId)
             $q->where('user_id', $studentId);
         }])
         ->where('class_id', $selectedClass->id)
+        ->visibleToStudents()
         ->orderBy('due_date', 'asc')
         ->get();
 
@@ -40,7 +41,11 @@ public function show(Request $request, $classId, Activity $activity)
 {
     $studentId = auth()->id();
 
-    $activity->load(['classRoom.students', 'attachments']);
+    $activity->load(['classRoom.students']);
+
+    if (!$activity->isVisibleToStudents()) {
+        abort(404);
+    }
 
     if (!$activity->classRoom || !$activity->classRoom->hasStudent($studentId)) {
         return redirect()->route('student.activities.index')
@@ -52,9 +57,7 @@ public function show(Request $request, $classId, Activity $activity)
         ->where('user_id', $studentId)
         ->first();
 
-    $isPastDue = $activity->due_date
-        ? now()->greaterThan($activity->due_date)
-        : false;
+    $isPastDue = $activity->isPastDue();
 
     // Late work is allowed — only block when a non-draft submission already exists.
     $canSubmit = !$submission || $submission->status === 'draft';
@@ -84,6 +87,7 @@ public function show(Request $request, $classId, Activity $activity)
         // ✅ FIXED
         $activity = Activity::where('id', $activityId)
             ->where('class_id', $classId)
+            ->visibleToStudents()
             ->firstOrFail();
 
         $existingSubmission = ActivitySubmission::where('activity_id', $activityId)
@@ -110,6 +114,7 @@ public function show(Request $request, $classId, Activity $activity)
         // ✅ FIXED
         $activity = Activity::where('id', $activityId)
             ->where('class_id', $classId)
+            ->visibleToStudents()
             ->firstOrFail();
 
         $existingSubmission = ActivitySubmission::where('activity_id', $activityId)
@@ -209,6 +214,7 @@ public function show(Request $request, $classId, Activity $activity)
         // ✅ FIXED
         $activity = Activity::where('id', $activityId)
             ->where('class_id', $classId)
+            ->visibleToStudents()
             ->firstOrFail();
 
         $submission = ActivitySubmission::where('id', $submissionId)
@@ -260,7 +266,7 @@ public function createSubmission($classId, Activity $activity)
 
     $activity->load('classRoom');
 
-    if ((int) $activity->class_id !== (int) $classId) {
+    if ((int) $activity->class_id !== (int) $classId || !$activity->isVisibleToStudents()) {
         abort(404);
     }
 
@@ -279,9 +285,7 @@ public function createSubmission($classId, Activity $activity)
         ])->with('info', 'You have already submitted this activity.');
     }
 
-    $isPastDue = $activity->due_date
-        ? now()->greaterThan($activity->due_date)
-        : false;
+    $isPastDue = $activity->isPastDue();
 
     return view('student.activities.submit', [
         'activity'          => $activity,
@@ -300,7 +304,7 @@ public function storeSubmission(Request $request, $class, Activity $activity)
 
     $activity->load('classRoom.instructor');
 
-    if ((int) $activity->class_id !== (int) $class) {
+    if ((int) $activity->class_id !== (int) $class || !$activity->isVisibleToStudents()) {
         abort(404);
     }
 

@@ -108,7 +108,7 @@
                     </div>
                 </div>
 
-                @if($submission->is_late)
+                @if($submission->isLate($activity ?? $submission->activity))
                     <div class="ia-late-banner"><i class="ri-time-line"></i> Late submission — turned in after the due date</div>
                 @endif
 
@@ -116,7 +116,7 @@
                     <div>
                         <span>Status</span>
                         <span class="ia-pill {{ $statusMeta['tone'] }}">{{ $statusMeta['label'] }}</span>
-                        @if($submission->is_late)
+                        @if($submission->isLate($activity ?? $submission->activity))
                             <span class="ia-pill late" style="margin-left:6px;">Late</span>
                         @endif
                     </div>
@@ -140,7 +140,7 @@
                     <h2>Grade</h2>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
                         <span class="ia-pill {{ $statusMeta['tone'] }}">{{ $statusMeta['label'] }}</span>
-                        @if($submission->is_late)
+                        @if($submission->isLate($activity ?? $submission->activity))
                             <span class="ia-pill late">Late</span>
                         @endif
                     </div>

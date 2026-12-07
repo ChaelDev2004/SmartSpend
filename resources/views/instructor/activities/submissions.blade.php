@@ -108,7 +108,7 @@
                         @foreach($submissions as $submission)
                             @php
                                 $meta = $statusMeta[$submission->status] ?? ['label' => ucfirst($submission->status ?? 'Unknown'), 'tone' => 'amber'];
-                                $isLate = (bool) ($submission->is_late ?? false);
+                                $isLate = $submission->isLate($activity);
                             @endphp
                             <tr class="{{ $isLate ? 'ia-row-late' : '' }}">
                                 <td>
@@ -117,9 +117,13 @@
                                 </td>
                                 <td>
                                     <div class="ia-status-stack">
-                                        <span class="ia-pill {{ $meta['tone'] }}">{{ $meta['label'] }}</span>
-                                        @if($isLate)
+                                        @if($isLate && $submission->status !== 'graded')
                                             <span class="ia-pill late"><i class="ri-time-line"></i> Late</span>
+                                        @else
+                                            <span class="ia-pill {{ $meta['tone'] }}">{{ $meta['label'] }}</span>
+                                            @if($isLate)
+                                                <span class="ia-pill late"><i class="ri-time-line"></i> Late</span>
+                                            @endif
                                         @endif
                                     </div>
                                 </td>

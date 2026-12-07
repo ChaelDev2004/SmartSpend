@@ -77,7 +77,10 @@ class ClassController extends Controller
             ->with(['instructor' => function($query) {
                 $query->select('id', 'name', 'email', 'profile_image');
             }])
-            ->withCount('students', 'activities')
+            ->withCount([
+                'students',
+                'activities' => fn ($query) => $query->visibleToStudents(),
+            ])
             ->first();
 
         if (!$class) {
@@ -89,6 +92,8 @@ class ClassController extends Controller
 
         // Get upcoming activities for this class
         $upcomingActivities = $class->activities()
+            ->visibleToStudents()
+            ->whereNotNull('due_date')
             ->where('due_date', '>=', now())
             ->orderBy('due_date')
             ->limit(5)
@@ -106,9 +111,17 @@ class ClassController extends Controller
                     'due_date' => $due['due_date'],
                     'due_at' => $due['due_at'],
                     'due_date_display' => $due['due_date_display'],
+                    'has_due_date' => $due['has_due_date'],
                     'timezone' => $due['timezone'],
                     'is_past_due' => $due['is_past_due'],
+                    'server_time' => $due['server_time'],
+                    'server_time_iso' => $due['server_time_iso'],
                     'status' => $submission ? $submission->status : 'pending',
+                    'is_late' => $submission ? $submission->isLate($activity) : false,
+                    'display_status' => $submission
+                        ? $submission->statusLabel($activity)
+                        : $activity->studentOpenStatus(),
+                    'can_submit' => ! $submission || $submission->status === 'draft',
                 ];
             });
 

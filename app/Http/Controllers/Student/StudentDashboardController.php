@@ -27,6 +27,7 @@ class StudentDashboardController extends Controller
 
         // Get all activities from enrolled classes
      $activities = Activity::whereIn('class_id', $classes->pluck('id'))
+    ->visibleToStudents()
     ->with(['classRoom', 'submissions' => function($query) use ($studentId) {
         $query->where('user_id', $studentId);
     }])
@@ -51,6 +52,7 @@ class StudentDashboardController extends Controller
 
         // Get recent activities
         $recentActivities = Activity::whereIn('class_id', $classIds)
+            ->visibleToStudents()
             ->with(['classRoom', 'submissions' => function($query) use ($studentId) {
                 $query->where('user_id', $studentId);
             }])
@@ -59,14 +61,16 @@ class StudentDashboardController extends Controller
             ->get();
 
         $recentModules = ClassModule::whereIn('class_id', $classIds)
+            ->visibleToStudents()
             ->with('classRoom')
             ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
             ->latest()
             ->limit(5)
             ->get();
 
-        $stats['total_modules'] = ClassModule::whereIn('class_id', $classIds)->count();
+        $stats['total_modules'] = ClassModule::whereIn('class_id', $classIds)->visibleToStudents()->count();
         $stats['unviewed_modules'] = ClassModule::whereIn('class_id', $classIds)
+            ->visibleToStudents()
             ->whereDoesntHave('views', fn ($q) => $q->where('user_id', $studentId))
             ->count();
 

@@ -185,8 +185,8 @@
                     <div class="ims-audience">
                         @foreach([
                             'student' => ['Students', 'Enrolled class students only'],
-                            'guest' => ['Guests', 'Guest accounts in the modules feed'],
-                            'both' => ['Both', 'Students and guests'],
+                            'guest' => ['Guests', 'Guests can open this module and its files'],
+                            'both' => ['Students & Guests', 'Enrolled students and guests can open it'],
                         ] as $value => [$label, $hint])
                             <label class="ims-audience-option">
                                 <input type="radio" name="audience" value="{{ $value }}" @checked($currentAudience === $value)>

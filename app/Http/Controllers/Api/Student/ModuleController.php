@@ -7,10 +7,14 @@ use App\Models\ClassModule;
 use App\Support\FilePreview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class ModuleController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(['auth:sanctum', 'role:cbma_student']);
+    }
+
     private function success(mixed $data, string $message = 'OK', int $status = 200): JsonResponse
     {
         return response()->json([
@@ -40,7 +44,7 @@ class ModuleController extends Controller
         $studentId = $student->id;
 
         $classes = $student->classes()
-            ->withCount('modules')
+            ->withCount(['modules as modules_count' => fn ($q) => $q->visibleToStudents()])
             ->orderBy('name')
             ->get(['class_rooms.id', 'class_rooms.name', 'class_rooms.join_code']);
 
@@ -72,7 +76,7 @@ class ModuleController extends Controller
         }
 
         $modules = $query
-            ->forStudents()
+            ->visibleToStudents()
             ->withExists(['views as viewed_by_me' => fn ($q) => $q->where('user_id', $studentId)])
             ->latest()
             ->get()
@@ -112,7 +116,7 @@ class ModuleController extends Controller
             return $this->error('You are not enrolled in this class.', 403);
         }
 
-        if (! $module->isForStudents()) {
+        if (! $module->isVisibleToStudents()) {
             return $this->error('This module is not available for students.', 403);
         }
 
@@ -136,22 +140,24 @@ class ModuleController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
-        if (! $module->isForStudents()) {
+        if (! $module->isVisibleToStudents()) {
             return $this->error('This module is not available for students.', 403);
         }
 
-        $attachment = collect($module->attachments ?? [])->firstWhere('id', $attachmentId);
-        if (! $attachment || empty($attachment['path']) || ! Storage::disk('public')->exists($attachment['path'])) {
+        $attachment = FilePreview::findAttachment($module->attachments ?? [], $attachmentId);
+        if (! $attachment || empty($attachment['path'])) {
             return $this->error('Attachment not found.', 404);
         }
 
         $name = $attachment['original_name'] ?? basename($attachment['path']);
 
-        return $request->boolean('inline')
-            ? response()->file(Storage::disk('public')->path($attachment['path']), [
-                'Content-Disposition' => 'inline; filename="'.$name.'"',
-            ])
-            : Storage::disk('public')->download($attachment['path'], $name);
+        return FilePreview::respond(
+            $request,
+            (string) $attachment['path'],
+            (string) $name,
+            $attachment['mime_type'] ?? $attachment['type'] ?? null,
+            $request->boolean('inline')
+        );
     }
 
     private function formatModule(ClassModule $module, bool $withBody = false): array
@@ -161,7 +167,7 @@ class ModuleController extends Controller
                 ? url("/api/student/modules/{$module->id}/attachments/{$file['id']}/download")
                 : null;
 
-            return FilePreview::attachmentPayload((array) $file, $downloadUrl);
+            return FilePreview::attachmentWithAccess((array) $file, $downloadUrl);
         })->values();
 
         $payload = [
@@ -172,6 +178,7 @@ class ModuleController extends Controller
             'viewed_by_me' => (bool) ($module->viewed_by_me ?? false),
             'attachments_count' => $attachments->count(),
             'attachments' => $attachments,
+            'has_attachments' => $attachments->isNotEmpty(),
             'created_at' => optional($module->created_at)?->toIso8601String(),
             'updated_at' => optional($module->updated_at)?->toIso8601String(),
         ];

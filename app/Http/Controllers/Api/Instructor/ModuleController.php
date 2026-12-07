@@ -18,6 +18,11 @@ use Illuminate\Validation\Rule;
 
 class ModuleController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(['auth:sanctum', 'role:instructor,instructor_admin']);
+    }
+
     private function success(mixed $data, string $message = 'OK', int $status = 200): JsonResponse
     {
         return response()->json([
@@ -64,6 +69,7 @@ class ModuleController extends Controller
         $studentTotal = (int) ($class->students_count ?? 0);
 
         $modules = ClassModule::where('class_id', $classId)
+            ->with('guestPublication:id,class_module_id')
             ->withCount('views as unique_viewers_count')
             ->latest()
             ->get()
@@ -84,6 +90,7 @@ class ModuleController extends Controller
                 'students' => $studentTotal,
             ],
             'modules' => $modules->values(),
+            'audience_options' => ClassModule::audienceOptions(),
         ]);
     }
 
@@ -124,7 +131,7 @@ class ModuleController extends Controller
             'view_count' => 0,
         ]);
 
-        $this->syncGuestPublication($module);
+        $module->syncGuestPublication(auth()->id());
 
         $shouldNotify = ! $isDraft && ($validated['notify'] ?? true);
         $notified = 0;
@@ -138,7 +145,7 @@ class ModuleController extends Controller
                     'A new module "'.$module->title.'" has been posted in '.$class->name.'. Open Modules to view it.'
                 );
             }
-            if ($module->isForGuests()) {
+            if ($module->isVisibleToGuests()) {
                 $this->notifyGuests(
                     $module,
                     'new_module',
@@ -149,10 +156,11 @@ class ModuleController extends Controller
         }
 
         return $this->success([
-            'module' => $this->formatModule($module->fresh()->loadCount('views as unique_viewers_count')),
+            'module' => $this->formatModule($module->fresh(['guestPublication'])->loadCount('views as unique_viewers_count')),
             'is_draft' => $isDraft,
             'notified_students' => $notified,
             'audience' => $module->normalizedAudience(),
+            'audience_options' => ClassModule::audienceOptions(),
             'next' => [
                 'show' => url('/api/instructor/modules/'.$module->id),
                 'update' => url('/api/instructor/modules/'.$module->id),
@@ -168,7 +176,7 @@ class ModuleController extends Controller
     public function show(int $id): JsonResponse
     {
         $module = $this->findOwnedModule($id);
-        $module->load(['classRoom.students' => fn ($q) => $q->orderBy('users.name')]);
+        $module->load(['classRoom.students' => fn ($q) => $q->orderBy('users.name'), 'guestPublication:id,class_module_id']);
         $module->loadCount('views as unique_viewers_count');
         $module->load(['views' => fn ($q) => $q->with('user:id,name,email')->latest('last_viewed_at')]);
 
@@ -202,6 +210,7 @@ class ModuleController extends Controller
                 'last_viewed_at' => optional($view->last_viewed_at)?->toIso8601String(),
             ])->values(),
             'unviewed_students' => $unviewedStudents,
+            'audience_options' => ClassModule::audienceOptions(),
         ]);
     }
 
@@ -217,6 +226,8 @@ class ModuleController extends Controller
             'description' => 'nullable|string|max:5000',
             'audience' => ['required', Rule::in(ClassModule::audiences())],
             'attachment_file' => 'nullable|file|max:20480',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'nullable|file|max:20480',
             'instruction_images' => 'nullable|array',
             'instruction_images.*' => 'nullable|image|max:5120',
             'attachments_to_remove' => 'nullable|array',
@@ -228,41 +239,44 @@ class ModuleController extends Controller
         $module->audience = $validated['audience'];
         $attachments = $module->attachments ?? [];
 
+        $uploads = [];
+        if ($request->hasFile('attachments')) {
+            foreach ($request->file('attachments') as $file) {
+                if ($file) {
+                    $uploads[] = $file;
+                }
+            }
+        }
         if ($request->hasFile('attachment_file')) {
-            $file = $request->file('attachment_file');
-            $filename = 'module_'.time().'_'.Str::random(10).'.'.$file->getClientOriginalExtension();
-            $filePath = $file->storeAs('module_attachments/files', $filename, 'public');
+            $uploads[] = $request->file('attachment_file');
+        }
+        if ($request->hasFile('instruction_images')) {
+            foreach ($request->file('instruction_images') as $image) {
+                if ($image) {
+                    $uploads[] = $image;
+                }
+            }
+        }
+
+        foreach ($uploads as $file) {
+            $mime = (string) $file->getClientMimeType();
+            $isImage = str_starts_with($mime, 'image/');
+            $folder = $isImage ? 'module_attachments/images' : 'module_attachments/files';
+            $prefix = $isImage ? 'module_img_' : 'module_';
+            $filename = $prefix.time().'_'.Str::random(10).'.'.$file->getClientOriginalExtension();
+            $filePath = $file->storeAs($folder, $filename, 'public');
 
             $attachments[] = [
                 'id' => (string) Str::uuid(),
                 'original_name' => $file->getClientOriginalName(),
                 'path' => $filePath,
-                'type' => $file->getClientMimeType(),
-                'mime_type' => $file->getClientMimeType(),
+                'type' => $mime,
+                'mime_type' => $mime,
                 'file_type' => strtolower($file->getClientOriginalExtension()),
                 'size' => round($file->getSize() / 1024, 2),
                 'uploaded_at' => now()->toISOString(),
-                'category' => FilePreview::kind($file->getClientOriginalName(), $file->getClientMimeType()),
+                'category' => $isImage ? 'image' : FilePreview::kind($file->getClientOriginalName(), $mime),
             ];
-        }
-
-        if ($request->hasFile('instruction_images')) {
-            foreach ($request->file('instruction_images') as $image) {
-                $imageName = 'module_img_'.time().'_'.Str::random(10).'.'.$image->getClientOriginalExtension();
-                $imagePath = $image->storeAs('module_attachments/images', $imageName, 'public');
-
-                $attachments[] = [
-                    'id' => (string) Str::uuid(),
-                    'original_name' => $image->getClientOriginalName(),
-                    'path' => $imagePath,
-                    'type' => $image->getClientMimeType(),
-                    'mime_type' => $image->getClientMimeType(),
-                    'file_type' => strtolower($image->getClientOriginalExtension()),
-                    'size' => round($image->getSize() / 1024, 2),
-                    'uploaded_at' => now()->toISOString(),
-                    'category' => 'image',
-                ];
-            }
         }
 
         if ($request->filled('attachments_to_remove')) {
@@ -280,7 +294,7 @@ class ModuleController extends Controller
         $module->attachments = $attachments;
         $module->save();
 
-        $this->syncGuestPublication($module);
+        $module->syncGuestPublication(auth()->id());
 
         if ($module->isForStudents()) {
             $this->notifyStudents(
@@ -290,7 +304,7 @@ class ModuleController extends Controller
                 'The module "'.$module->title.'" was updated in '.$module->classRoom->name
             );
         }
-        if ($module->isForGuests()) {
+        if ($module->isVisibleToGuests()) {
             $this->notifyGuests(
                 $module,
                 'module_updated',
@@ -300,7 +314,8 @@ class ModuleController extends Controller
         }
 
         return $this->success([
-            'module' => $this->formatModule($module->fresh()->loadCount('views as unique_viewers_count')),
+            'module' => $this->formatModule($module->fresh(['guestPublication'])->loadCount('views as unique_viewers_count')),
+            'audience_options' => ClassModule::audienceOptions(),
         ], 'Module updated successfully.');
     }
 
@@ -330,18 +345,20 @@ class ModuleController extends Controller
     public function downloadAttachment(Request $request, int $id, string $attachmentId): mixed
     {
         $module = $this->findOwnedModule($id);
-        $attachment = collect($module->attachments ?? [])->firstWhere('id', $attachmentId);
-        if (! $attachment || empty($attachment['path']) || ! Storage::disk('public')->exists($attachment['path'])) {
+        $attachment = FilePreview::findAttachment($module->attachments ?? [], $attachmentId);
+        if (! $attachment || empty($attachment['path'])) {
             return $this->error('Attachment not found.', 404);
         }
 
         $name = $attachment['original_name'] ?? basename($attachment['path']);
 
-        return $request->boolean('inline')
-            ? response()->file(Storage::disk('public')->path($attachment['path']), [
-                'Content-Disposition' => 'inline; filename="'.$name.'"',
-            ])
-            : Storage::disk('public')->download($attachment['path'], $name);
+        return FilePreview::respond(
+            $request,
+            (string) $attachment['path'],
+            (string) $name,
+            $attachment['mime_type'] ?? $attachment['type'] ?? null,
+            $request->boolean('inline')
+        );
     }
 
     private function formatModule(ClassModule $module, ?int $studentTotal = null, bool $withAttachments = true): array
@@ -357,6 +374,11 @@ class ModuleController extends Controller
             'audience_label' => $module->audienceLabel(),
             'for_students' => $module->isForStudents(),
             'for_guests' => $module->isForGuests(),
+            'guest_can_see' => $module->isVisibleToGuests(),
+            'student_can_see' => $module->isVisibleToStudents(),
+            'guest_feed_id' => $module->relationLoaded('guestPublication')
+                ? $module->guestPublication?->id
+                : $module->guestPublication()->value('id'),
             'view_count' => (int) ($module->view_count ?? 0),
             'unique_viewers' => $unique,
             'unviewed_count' => max(0, $students - $unique),
@@ -372,45 +394,12 @@ class ModuleController extends Controller
                     ? url("/api/instructor/modules/{$module->id}/attachments/{$file['id']}/download")
                     : null;
 
-                return FilePreview::attachmentPayload((array) $file, $downloadUrl);
+                return FilePreview::attachmentWithAccess((array) $file, $downloadUrl);
             })->values();
+            $payload['has_attachments'] = count($payload['attachments']) > 0;
         }
 
         return $payload;
-    }
-
-    private function syncGuestPublication(ClassModule $module): void
-    {
-        if (! $module->isForGuests()) {
-            MemberModule::where('class_module_id', $module->id)->delete();
-
-            return;
-        }
-
-        $type = 'text';
-        $filePath = null;
-        $fileType = null;
-        $first = collect($module->attachments ?? [])->first();
-        if ($first && ! empty($first['path'])) {
-            $type = (($first['category'] ?? '') === 'image') ? 'image' : 'file';
-            $filePath = $first['path'];
-            $fileType = pathinfo((string) $first['path'], PATHINFO_EXTENSION) ?: null;
-        }
-
-        MemberModule::updateOrCreate(
-            ['class_module_id' => $module->id],
-            [
-                'title' => $module->title,
-                'description' => $module->description,
-                'type' => $type,
-                'file_path' => $filePath,
-                'file_type' => $fileType,
-                'video_url' => null,
-                'viewable_by' => ['guest'],
-                'is_published' => true,
-                'created_by' => auth()->id() ?? optional($module->classRoom)->instructor_id,
-            ]
-        );
     }
 
     private function notifyGuests(ClassModule $module, string $type, string $title, string $body): void
