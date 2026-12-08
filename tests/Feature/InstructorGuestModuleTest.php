@@ -315,9 +315,20 @@ class InstructorGuestModuleTest extends TestCase
         $this->get($url)->assertOk();
         $this->getJson("/api/member/modules/{$feedId}/attachments/nope/download")->assertNotFound();
 
-        // Instructor guest modules are for guests only, not other member roles.
-        Sanctum::actingAs($this->makeUser('working'));
-        $this->getJson($url)->assertNotFound();
+        // Working / non-working accounts use the guest dashboard, so — like an
+        // instructor in guest mode — they see guest modules and are labelled Guest.
+        foreach (['working', 'non_working'] as $role) {
+            Sanctum::actingAs($this->makeUser($role));
+            $this->get($url)->assertOk();
+            $this->getJson("/api/member/modules/{$feedId}")->assertOk();
+            $feed = $this->getJson('/api/member/modules')->assertOk();
+            $this->assertSame([$feedId], array_column($feed->json('data.modules'), 'id'));
+            $feed->assertJsonPath('data.module_role', 'guest')
+                ->assertJsonPath('data.module_label', 'Guest');
+        }
+
+        // Business accounts are not guests.
+        Sanctum::actingAs($this->makeUser('business'));
         $this->getJson("/api/member/modules/{$feedId}")->assertNotFound();
         $this->assertSame([], $this->getJson('/api/member/modules')->json('data.modules'));
 

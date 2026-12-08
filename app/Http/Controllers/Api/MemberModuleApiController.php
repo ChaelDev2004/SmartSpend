@@ -22,8 +22,9 @@ class MemberModuleApiController extends Controller
     {
         $user = Auth::user();
         $moduleRole = $this->moduleRole($user);
+        $viewerRoles = $this->viewerRoles($user);
 
-        $query = $this->visibleQuery($moduleRole)
+        $query = $this->visibleQuery($viewerRoles)
             ->with(['creator', 'classModule'])
             ->latest();
 
@@ -65,8 +66,9 @@ class MemberModuleApiController extends Controller
     {
         $user = Auth::user();
         $moduleRole = $this->moduleRole($user);
+        $viewerRoles = $this->viewerRoles($user);
 
-        if (! $this->canView($module, $moduleRole)) {
+        if (! $this->canView($module, $viewerRoles)) {
             return response()->json([
                 'success' => false,
                 'message' => 'This module is not available for your role.',
@@ -76,7 +78,7 @@ class MemberModuleApiController extends Controller
         $module->loadMissing(['creator', 'classModule']);
         $module->increment('view_count');
 
-        $related = $this->visibleQuery($moduleRole)
+        $related = $this->visibleQuery($viewerRoles)
             ->with(['creator', 'classModule'])
             ->where('id', '!=', $module->id)
             ->when($module->type, fn ($q) => $q->where('type', $module->type))
@@ -101,9 +103,8 @@ class MemberModuleApiController extends Controller
     public function downloadAttachment(Request $request, MemberModule $module, string $attachmentId): mixed
     {
         $user = Auth::user();
-        $moduleRole = $this->moduleRole($user);
 
-        if (! $this->canView($module, $moduleRole)) {
+        if (! $this->canView($module, $this->viewerRoles($user))) {
             return response()->json([
                 'success' => false,
                 'message' => 'This module is not available for your role.',
@@ -147,22 +148,63 @@ class MemberModuleApiController extends Controller
         ], 404);
     }
 
-    private function visibleQuery(string $moduleRole)
+    /**
+     * Roles that see the guest dashboard. Like an instructor in guest mode,
+     * they read the guest feed (incl. instructor guest modules) and are
+     * labelled "Guest" — never "Working Student".
+     */
+    private const GUEST_DASHBOARD_ROLES = ['guest', 'working', 'non_working'];
+
+    /**
+     * @param  array<int, string>  $roles
+     */
+    private function visibleQuery(array $roles)
     {
-        return MemberModule::query()->visibleForRole($moduleRole);
+        return MemberModule::query()->where(function ($q) use ($roles) {
+            foreach ($roles as $role) {
+                $q->orWhere(fn ($sub) => $sub->visibleForRole($role));
+            }
+        });
     }
 
-    private function canView(MemberModule $module, string $moduleRole): bool
+    /**
+     * @param  array<int, string>  $roles
+     */
+    private function canView(MemberModule $module, array $roles): bool
     {
-        return $module->isVisibleForRole($moduleRole);
-    }
-
-    private function moduleRole(?User $user): string
-    {
-        if ($user) {
-            return $user->effectiveMemberRole();
+        foreach ($roles as $role) {
+            if ($module->isVisibleForRole($role)) {
+                return true;
+            }
         }
 
-        return 'guest';
+        return false;
+    }
+
+    /**
+     * Role reported to the app (module_role / module_label).
+     */
+    private function moduleRole(?User $user): string
+    {
+        $role = $user ? $user->effectiveMemberRole() : 'guest';
+
+        return in_array($role, self::GUEST_DASHBOARD_ROLES, true) ? 'guest' : $role;
+    }
+
+    /**
+     * Roles whose modules this user may read: guest-dashboard users get the
+     * guest feed plus anything Super Admin targeted at their own role.
+     *
+     * @return array<int, string>
+     */
+    private function viewerRoles(?User $user): array
+    {
+        $role = $user ? $user->effectiveMemberRole() : 'guest';
+
+        if (in_array($role, self::GUEST_DASHBOARD_ROLES, true)) {
+            return array_values(array_unique(['guest', $role]));
+        }
+
+        return [$role];
     }
 }
