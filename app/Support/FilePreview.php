@@ -110,7 +110,10 @@ class FilePreview
             'kind' => $kind,
             'label' => $meta['label'],
             'category' => $file['category'] ?? $kind,
+            // Stored uploads keep `size` in KB; expose explicit units too.
             'size' => $file['size'] ?? null,
+            'size_kb' => is_numeric($file['size'] ?? null) ? (float) $file['size'] : null,
+            'size_bytes' => is_numeric($file['size'] ?? null) ? (int) round(((float) $file['size']) * 1024) : null,
         ];
 
         if ($downloadUrl !== null) {

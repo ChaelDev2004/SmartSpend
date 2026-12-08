@@ -50,9 +50,163 @@ class ModuleController extends Controller
     private function findOwnedModule(int $moduleId): ClassModule
     {
         $module = ClassModule::with('classRoom')->findOrFail($moduleId);
-        abort_if(! $module->classRoom || ! $this->ownsClass($module->classRoom), 403);
+        abort_if(! $module->isOwnedBy(auth()->id()), 403);
 
         return $module;
+    }
+
+    /**
+     * Upload rules shared by create (class + guest) and update.
+     *
+     * @return array<string, mixed>
+     */
+    private function uploadRules(): array
+    {
+        return [
+            'attachment_file' => 'nullable|file|max:20480',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'nullable|file|max:20480',
+            'instruction_images' => 'nullable|array',
+            'instruction_images.*' => 'nullable|image|max:5120',
+        ];
+    }
+
+    /**
+     * Store uploaded attachments / instruction images and append them.
+     *
+     * @param  array<int, array<string, mixed>>  $attachments
+     * @return array<int, array<string, mixed>>
+     */
+    private function appendUploads(Request $request, array $attachments): array
+    {
+        $uploads = [];
+        if ($request->hasFile('attachments')) {
+            foreach ($request->file('attachments') as $file) {
+                if ($file) {
+                    $uploads[] = $file;
+                }
+            }
+        }
+        if ($request->hasFile('attachment_file')) {
+            $uploads[] = $request->file('attachment_file');
+        }
+        if ($request->hasFile('instruction_images')) {
+            foreach ($request->file('instruction_images') as $image) {
+                if ($image) {
+                    $uploads[] = $image;
+                }
+            }
+        }
+
+        foreach ($uploads as $file) {
+            $mime = (string) $file->getClientMimeType();
+            $isImage = str_starts_with($mime, 'image/');
+            $folder = $isImage ? 'module_attachments/images' : 'module_attachments/files';
+            $prefix = $isImage ? 'module_img_' : 'module_';
+            $filename = $prefix.time().'_'.Str::random(10).'.'.$file->getClientOriginalExtension();
+            $filePath = $file->storeAs($folder, $filename, 'public');
+
+            $attachments[] = [
+                'id' => (string) Str::uuid(),
+                'original_name' => $file->getClientOriginalName(),
+                'path' => $filePath,
+                'type' => $mime,
+                'mime_type' => $mime,
+                'file_type' => strtolower($file->getClientOriginalExtension()),
+                'size' => round($file->getSize() / 1024, 2),
+                'uploaded_at' => now()->toISOString(),
+                'category' => $isImage ? 'image' : FilePreview::kind($file->getClientOriginalName(), $mime),
+            ];
+        }
+
+        return $attachments;
+    }
+
+    /**
+     * Shared create for class modules and class-less guest modules.
+     * Drafts (no title) are hidden and never notify anyone.
+     */
+    private function createModule(Request $request, ?ClassRoom $class, string $audience): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => 'nullable|string|max:255',
+            'description' => 'nullable|string|max:5000',
+            'draft' => 'sometimes|boolean',
+            'notify' => 'sometimes|boolean',
+        ] + $this->uploadRules());
+
+        $title = trim((string) ($validated['title'] ?? ''));
+        $isDraft = ($validated['draft'] ?? false) || $title === '';
+        if ($title === '') {
+            $title = ClassModule::DRAFT_TITLE;
+        }
+
+        $module = new ClassModule([
+            'title' => $title,
+            'description' => $validated['description'] ?? null,
+            'audience' => $audience,
+            'class_id' => $class?->id,
+            'instructor_id' => auth()->id(),
+            'view_count' => 0,
+        ]);
+        $module->attachments = $this->appendUploads($request, []);
+        $module->save();
+
+        $module->syncGuestPublication(auth()->id());
+
+        $shouldNotify = ! $isDraft && ($validated['notify'] ?? true);
+        $notified = 0;
+
+        if ($shouldNotify) {
+            if ($class && $module->isForStudents()) {
+                $notified = $this->notifyStudents(
+                    $module,
+                    'new_module',
+                    'New Module: '.$module->title,
+                    'A new module "'.$module->title.'" has been posted in '.$class->name.'. Open Modules to view it.'
+                );
+            }
+            if ($module->isVisibleToGuests()) {
+                $this->notifyGuests(
+                    $module,
+                    'new_module',
+                    'New Module: '.$module->title,
+                    'A new guest module "'.$module->title.'" is available.'
+                );
+            }
+        }
+
+        $fresh = $module->fresh(['guestPublication', 'classRoom'])->loadCount('views as unique_viewers_count');
+
+        return $this->success([
+            'module' => $this->formatModule($fresh),
+            'is_draft' => $isDraft,
+            'notified_students' => $notified,
+            'audience' => $module->normalizedAudience(),
+            'guest_feed_id' => $fresh->guestPublication?->id,
+            'audience_options' => $class
+                ? ClassModule::audienceOptions()
+                : $this->guestOnlyAudienceOptions(),
+            'next' => [
+                'show' => url('/api/instructor/modules/'.$module->id),
+                'update' => url('/api/instructor/modules/'.$module->id),
+            ],
+        ], $isDraft
+            ? 'Draft module created. Update title, description, files, and visibility on the detail endpoint.'
+            : 'Module created for '.$module->audienceLabel().'.', 201);
+    }
+
+    /**
+     * Class-less modules can only target guests (there are no students).
+     *
+     * @return array<int, array{value: string, label: string, hint: string}>
+     */
+    private function guestOnlyAudienceOptions(): array
+    {
+        return array_values(array_filter(
+            ClassModule::audienceOptions(),
+            fn (array $option) => $option['value'] === ClassModule::AUDIENCE_GUEST
+        ));
     }
 
     /**
@@ -109,65 +263,59 @@ class ModuleController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
-        $validated = $request->validate([
-            'title' => 'nullable|string|max:255',
-            'description' => 'nullable|string|max:5000',
+        $request->validate([
             'audience' => ['nullable', Rule::in(ClassModule::audiences())],
-            'draft' => 'sometimes|boolean',
-            'notify' => 'sometimes|boolean',
         ]);
 
-        $title = trim((string) ($validated['title'] ?? ''));
-        $isDraft = ($validated['draft'] ?? false) || $title === '';
-        if ($title === '') {
-            $title = 'Untitled Module';
-        }
+        return $this->createModule(
+            $request,
+            $class,
+            $request->input('audience') ?: ClassModule::AUDIENCE_STUDENT
+        );
+    }
 
-        $module = ClassModule::create([
-            'title' => $title,
-            'description' => $validated['description'] ?? null,
-            'audience' => $validated['audience'] ?? ClassModule::AUDIENCE_STUDENT,
-            'class_id' => $class->id,
-            'view_count' => 0,
-        ]);
-
-        $module->syncGuestPublication(auth()->id());
-
-        $shouldNotify = ! $isDraft && ($validated['notify'] ?? true);
-        $notified = 0;
-
-        if ($shouldNotify) {
-            if ($module->isForStudents()) {
-                $notified = $this->notifyStudents(
-                    $module,
-                    'new_module',
-                    'New Module: '.$module->title,
-                    'A new module "'.$module->title.'" has been posted in '.$class->name.'. Open Modules to view it.'
-                );
-            }
-            if ($module->isVisibleToGuests()) {
-                $this->notifyGuests(
-                    $module,
-                    'new_module',
-                    'New Module: '.$module->title,
-                    'A new guest module "'.$module->title.'" is available.'
-                );
-            }
-        }
+    /**
+     * GET /api/instructor/guest-modules
+     *
+     * The instructor's class-less guest modules (drafts included).
+     */
+    public function guestIndex(): JsonResponse
+    {
+        $modules = ClassModule::classless()
+            ->where('instructor_id', auth()->id())
+            ->with('guestPublication:id,class_module_id')
+            ->withCount('views as unique_viewers_count')
+            ->latest()
+            ->get()
+            ->map(fn (ClassModule $module) => $this->formatModule($module));
 
         return $this->success([
-            'module' => $this->formatModule($module->fresh(['guestPublication'])->loadCount('views as unique_viewers_count')),
-            'is_draft' => $isDraft,
-            'notified_students' => $notified,
-            'audience' => $module->normalizedAudience(),
-            'audience_options' => ClassModule::audienceOptions(),
-            'next' => [
-                'show' => url('/api/instructor/modules/'.$module->id),
-                'update' => url('/api/instructor/modules/'.$module->id),
+            'metrics' => [
+                'modules' => $modules->count(),
+                'published' => $modules->where('guest_can_see', true)->count(),
+                'total_views' => (int) $modules->sum('view_count'),
             ],
-        ], $isDraft
-            ? 'Draft module created. Update title, description, files, and visibility on the detail endpoint.'
-            : 'Module created for '.$module->audienceLabel().'.', 201);
+            'modules' => $modules->values(),
+            'audience_options' => $this->guestOnlyAudienceOptions(),
+        ]);
+    }
+
+    /**
+     * POST /api/instructor/guest-modules
+     *
+     * Creates a guest module with no class. Audience is always "guest";
+     * once titled it is published to the guest modules feed (MemberModule)
+     * and guests are notified. Accepts multipart attachments[] and
+     * instruction_images[] in the same request.
+     */
+    public function storeGuest(Request $request): JsonResponse
+    {
+        $request->validate([
+            'audience' => ['nullable', Rule::in([ClassModule::AUDIENCE_GUEST])],
+            'class_id' => 'prohibited',
+        ]);
+
+        return $this->createModule($request, null, ClassModule::AUDIENCE_GUEST);
     }
 
     /**
@@ -180,10 +328,11 @@ class ModuleController extends Controller
         $module->loadCount('views as unique_viewers_count');
         $module->load(['views' => fn ($q) => $q->with('user:id,name,email')->latest('last_viewed_at')]);
 
-        $studentTotal = $module->classRoom->students->count();
+        $roster = $module->classRoom ? $module->classRoom->students : collect();
+        $studentTotal = $roster->count();
         $uniqueViewers = (int) ($module->unique_viewers_count ?? $module->views->count());
         $viewedIds = $module->views->pluck('user_id')->all();
-        $unviewedStudents = $module->classRoom->students
+        $unviewedStudents = $roster
             ->reject(fn ($student) => in_array((int) $student->id, $viewedIds, true))
             ->values()
             ->map(fn ($student) => [
@@ -210,7 +359,9 @@ class ModuleController extends Controller
                 'last_viewed_at' => optional($view->last_viewed_at)?->toIso8601String(),
             ])->values(),
             'unviewed_students' => $unviewedStudents,
-            'audience_options' => ClassModule::audienceOptions(),
+            'audience_options' => $module->hasClass()
+                ? ClassModule::audienceOptions()
+                : $this->guestOnlyAudienceOptions(),
         ]);
     }
 
@@ -225,59 +376,25 @@ class ModuleController extends Controller
             'title' => 'required|string|max:255',
             'description' => 'nullable|string|max:5000',
             'audience' => ['required', Rule::in(ClassModule::audiences())],
-            'attachment_file' => 'nullable|file|max:20480',
-            'attachments' => 'nullable|array',
-            'attachments.*' => 'nullable|file|max:20480',
-            'instruction_images' => 'nullable|array',
-            'instruction_images.*' => 'nullable|image|max:5120',
             'attachments_to_remove' => 'nullable|array',
             'attachments_to_remove.*' => 'string',
-        ]);
+        ] + $this->uploadRules());
+
+        if (! $module->hasClass() && $validated['audience'] !== ClassModule::AUDIENCE_GUEST) {
+            return $this->error(
+                'This guest module has no class, so it can only be visible to guests.',
+                422,
+                ['audience' => ['A module without a class can only use the guest audience.']]
+            );
+        }
 
         $module->title = $validated['title'];
         $module->description = $validated['description'] ?? null;
         $module->audience = $validated['audience'];
-        $attachments = $module->attachments ?? [];
-
-        $uploads = [];
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                if ($file) {
-                    $uploads[] = $file;
-                }
-            }
+        if (! $module->instructor_id) {
+            $module->instructor_id = auth()->id();
         }
-        if ($request->hasFile('attachment_file')) {
-            $uploads[] = $request->file('attachment_file');
-        }
-        if ($request->hasFile('instruction_images')) {
-            foreach ($request->file('instruction_images') as $image) {
-                if ($image) {
-                    $uploads[] = $image;
-                }
-            }
-        }
-
-        foreach ($uploads as $file) {
-            $mime = (string) $file->getClientMimeType();
-            $isImage = str_starts_with($mime, 'image/');
-            $folder = $isImage ? 'module_attachments/images' : 'module_attachments/files';
-            $prefix = $isImage ? 'module_img_' : 'module_';
-            $filename = $prefix.time().'_'.Str::random(10).'.'.$file->getClientOriginalExtension();
-            $filePath = $file->storeAs($folder, $filename, 'public');
-
-            $attachments[] = [
-                'id' => (string) Str::uuid(),
-                'original_name' => $file->getClientOriginalName(),
-                'path' => $filePath,
-                'type' => $mime,
-                'mime_type' => $mime,
-                'file_type' => strtolower($file->getClientOriginalExtension()),
-                'size' => round($file->getSize() / 1024, 2),
-                'uploaded_at' => now()->toISOString(),
-                'category' => $isImage ? 'image' : FilePreview::kind($file->getClientOriginalName(), $mime),
-            ];
-        }
+        $attachments = $this->appendUploads($request, $module->attachments ?? []);
 
         if ($request->filled('attachments_to_remove')) {
             $removeIds = $request->input('attachments_to_remove', []);
@@ -296,12 +413,12 @@ class ModuleController extends Controller
 
         $module->syncGuestPublication(auth()->id());
 
-        if ($module->isForStudents()) {
+        if ($module->hasClass() && $module->isVisibleToStudents()) {
             $this->notifyStudents(
                 $module,
                 'module_updated',
                 'Module Updated: '.$module->title,
-                'The module "'.$module->title.'" was updated in '.$module->classRoom->name
+                'The module "'.$module->title.'" was updated in '.($module->classRoom->name ?? 'your class')
             );
         }
         if ($module->isVisibleToGuests()) {
@@ -314,8 +431,10 @@ class ModuleController extends Controller
         }
 
         return $this->success([
-            'module' => $this->formatModule($module->fresh(['guestPublication'])->loadCount('views as unique_viewers_count')),
-            'audience_options' => ClassModule::audienceOptions(),
+            'module' => $this->formatModule($module->fresh(['guestPublication', 'classRoom'])->loadCount('views as unique_viewers_count')),
+            'audience_options' => $module->hasClass()
+                ? ClassModule::audienceOptions()
+                : $this->guestOnlyAudienceOptions(),
         ], 'Module updated successfully.');
     }
 
@@ -368,6 +487,9 @@ class ModuleController extends Controller
         $payload = [
             'id' => $module->id,
             'class_id' => $module->class_id,
+            'class_name' => $module->relationLoaded('classRoom') ? $module->classRoom?->name : null,
+            'has_class' => $module->hasClass(),
+            'is_draft' => ! $module->isReadyForViewers(),
             'title' => $module->title,
             'description' => $module->description,
             'audience' => $module->normalizedAudience(),
@@ -410,7 +532,10 @@ class ModuleController extends Controller
                 'message' => $body,
                 'icon' => 'book-open',
                 'color' => 'info',
+                // Guests open modules by their feed id, not the class module id.
                 'module_id' => $module->id,
+                'class_module_id' => $module->id,
+                'guest_feed_id' => $module->guestPublication()->value('id'),
                 'module_title' => $module->title,
                 'class_id' => $module->class_id,
                 'audience' => $module->normalizedAudience(),

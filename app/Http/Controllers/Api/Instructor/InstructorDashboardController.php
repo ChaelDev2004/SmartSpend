@@ -63,8 +63,15 @@ class InstructorDashboardController extends Controller
         $activityIds = Activity::whereIn('class_id', $classIds)->pluck('id');
 
         $studentsCount = $classes->sum('students_count');
-        $modulesCount = ClassModule::whereIn('class_id', $classIds)->count();
-        $modulesViewCount = (int) ClassModule::whereIn('class_id', $classIds)->sum('view_count');
+        // Class modules, plus the instructor's class-less guest modules when unfiltered.
+        $modulesQuery = fn () => ClassModule::where(function ($q) use ($classIds, $filterClassId) {
+            $q->whereIn('class_id', $classIds);
+            if (! $filterClassId) {
+                $q->orWhere(fn ($guest) => $guest->whereNull('class_id')->where('instructor_id', auth()->id()));
+            }
+        });
+        $modulesCount = $modulesQuery()->count();
+        $modulesViewCount = (int) $modulesQuery()->sum('view_count');
         $pendingTasks = ActivitySubmission::whereIn('activity_id', $activityIds)
             ->whereIn('status', ['submitted', 'reviewing'])
             ->count();

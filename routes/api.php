@@ -132,6 +132,9 @@ Route::middleware(['auth:sanctum'])->group(function () {
 // ─── Class-scoped modules ─────────────────────────────────────────────────────
 Route::get('classes/{classId}/modules', [InstructorModuleApiController::class, 'index'])->name('modules.index');
 Route::post('classes/{classId}/modules', [InstructorModuleApiController::class, 'store'])->name('modules.store');
+// Guest modules: no class, audience is always "guest" (published to the member modules feed)
+Route::get('guest-modules', [InstructorModuleApiController::class, 'guestIndex'])->name('guest-modules.index');
+Route::post('guest-modules', [InstructorModuleApiController::class, 'storeGuest'])->name('guest-modules.store');
 Route::get('modules/{id}', [InstructorModuleApiController::class, 'show'])->name('modules.show');
 Route::put('modules/{id}', [InstructorModuleApiController::class, 'update'])->name('modules.update');
 Route::delete('modules/{id}', [InstructorModuleApiController::class, 'destroy'])->name('modules.destroy');

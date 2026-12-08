@@ -21,6 +21,7 @@ class ClassModule extends Model
         'description',
         'audience',
         'class_id',
+        'instructor_id',
         'attachments',
         'view_count',
     ];
@@ -73,6 +74,52 @@ class ClassModule extends Model
     public function classRoom(): BelongsTo
     {
         return $this->belongsTo(ClassRoom::class, 'class_id');
+    }
+
+    protected static function booted(): void
+    {
+        // A deleted module must never linger in the guest feed.
+        static::deleting(function (ClassModule $module) {
+            MemberModule::where('class_module_id', $module->id)->delete();
+        });
+    }
+
+    public function instructor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'instructor_id');
+    }
+
+    /**
+     * Guest modules can be authored without a class (class_id = null).
+     */
+    public function hasClass(): bool
+    {
+        return $this->class_id !== null;
+    }
+
+    /**
+     * Author of the module: the stored instructor, else the class owner.
+     */
+    public function ownerId(): ?int
+    {
+        if ($this->instructor_id) {
+            return (int) $this->instructor_id;
+        }
+
+        $this->loadMissing('classRoom');
+        $owner = optional($this->classRoom)->instructor_id;
+
+        return $owner ? (int) $owner : null;
+    }
+
+    public function isOwnedBy(?int $userId): bool
+    {
+        return $userId !== null && $this->ownerId() === (int) $userId;
+    }
+
+    public function scopeClassless(Builder $query): Builder
+    {
+        return $query->whereNull('class_id');
     }
 
     public function views(): HasMany
@@ -198,7 +245,7 @@ class ClassModule extends Model
                 'video_url' => null,
                 'viewable_by' => ['guest'],
                 'is_published' => true,
-                'created_by' => $createdBy ?? auth()->id() ?? optional($this->classRoom)->instructor_id,
+                'created_by' => $createdBy ?? auth()->id() ?? $this->ownerId(),
             ]
         );
     }

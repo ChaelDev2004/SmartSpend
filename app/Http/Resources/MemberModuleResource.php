@@ -20,6 +20,8 @@ class MemberModuleResource extends JsonResource
 
         return [
             'id' => $this->id,
+            // The id guest routes take: /api/member/modules/{guest_feed_id}.
+            'guest_feed_id' => $this->id,
             'class_module_id' => $this->class_module_id,
             'from_instructor' => (bool) $this->class_module_id,
             'title' => $this->title,

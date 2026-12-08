@@ -42,6 +42,15 @@ class ClassRoom extends Model
         static::addGlobalScope('not_archived', function (Builder $builder) {
             $builder->whereNull($builder->getModel()->getTable() . '.archived_at');
         });
+
+        // class_modules cascade at the DB level without model events, so drop
+        // their guest feed publications here or they would outlive the class.
+        static::deleting(function (ClassRoom $class) {
+            MemberModule::whereIn(
+                'class_module_id',
+                ClassModule::where('class_id', $class->id)->select('id')
+            )->delete();
+        });
     }
 
     public function scopeWithArchived(Builder $query): Builder
