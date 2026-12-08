@@ -49,7 +49,7 @@ class ActivityController extends Controller
             $activity = Activity::findOrFail($activity);
         }
 
-        return $activity->classRoom->instructor_id === auth()->id();
+        return $activity->ownerInstructorId() === auth()->id();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -148,7 +148,7 @@ class ActivityController extends Controller
             return $this->error('Unauthorized access.', 403);
         }
 
-        $totalStudents   = $activity->classRoom->students->count();
+        $totalStudents   = ($activity->classRoomIncludingArchived?->students?->count() ?? 0);
         $submissionCount = $activity->submissions->count();
         $submissionRate  = $totalStudents > 0
             ? round(($submissionCount / $totalStudents) * 100)
@@ -303,7 +303,7 @@ class ActivityController extends Controller
             ->get();
 
         $submittedIds    = $submissions->pluck('user_id')->filter()->values()->toArray();
-        $allStudents     = $activity->classRoom->students ?? collect();
+        $allStudents     = $activity->classRoomIncludingArchived?->students ?? collect();
         $pendingStudents = $allStudents
             ->filter(fn($s) => !in_array($s->id, $submittedIds))
             ->values();
@@ -382,7 +382,7 @@ class ActivityController extends Controller
     {
         $submission = ActivitySubmission::with('activity.classRoom')->findOrFail($submissionId);
 
-        if ($submission->activity->classRoom->instructor_id !== auth()->id()) {
+        if ($submission->activity->ownerInstructorId() !== auth()->id()) {
             return $this->error('Unauthorized access.', 403);
         }
 
@@ -499,7 +499,7 @@ class ActivityController extends Controller
     {
         $submission = ActivitySubmission::with('activity.classRoom')->findOrFail($submissionId);
 
-        if ($submission->activity->classRoom->instructor_id !== auth()->id()) {
+        if ($submission->activity->ownerInstructorId() !== auth()->id()) {
             return $this->error('Unauthorized access.', 403);
         }
 
@@ -586,7 +586,7 @@ class ActivityController extends Controller
     {
         $submission = ActivitySubmission::with('activity.classRoom')->findOrFail($submissionId);
 
-        if ($submission->activity->classRoom->instructor_id !== auth()->id()) {
+        if ($submission->activity->ownerInstructorId() !== auth()->id()) {
             return $this->error('Unauthorized access.', 403);
         }
 

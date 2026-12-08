@@ -25,6 +25,9 @@ class Kernel extends ConsoleKernel
         // Permanently remove users that stayed in archive past configured days
         $schedule->command('users:purge-archived')->dailyAt('02:00');
 
+        // Open semesters once their start date arrives
+        $schedule->command('academic:activate-semesters')->dailyAt('00:05');
+
         // Move classes to archive when semester end date has passed (still restorable)
         $schedule->command('classes:archive-ended-semesters')->dailyAt('00:15');
     }

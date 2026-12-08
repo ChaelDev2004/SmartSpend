@@ -211,7 +211,7 @@ class StudentActivityController extends Controller
         }
 
         // Verify enrollment
-        if (!$activity->classRoom->students->contains('id', $studentId)) {
+        if (!$activity->classRoom || !$activity->classRoom->students->contains('id', $studentId)) {
             return response()->json([
                 'success' => false,
                 'message' => 'You are not enrolled in this class'
@@ -274,7 +274,7 @@ class StudentActivityController extends Controller
         }
 
         // Verify enrollment
-        if (!$activity->classRoom->students->contains('id', $studentId)) {
+        if (!$activity->classRoom || !$activity->classRoom->students->contains('id', $studentId)) {
             return response()->json([
                 'success' => false,
                 'message' => 'You are not enrolled in this class'
@@ -438,7 +438,7 @@ class StudentActivityController extends Controller
     /**
      * Download activity attachment
      */
-    public function downloadActivityAttachment($activityId, $attachmentId): JsonResponse
+    public function downloadActivityAttachment(Request $request, $activityId, $attachmentId)
     {
         $studentId = Auth::id();
 
@@ -449,6 +449,14 @@ class StudentActivityController extends Controller
                 'success' => false,
                 'message' => 'Activity not found'
             ], 404);
+        }
+
+        // Archived classes are hidden from students (ClassRoom global scope).
+        if (!$activity->classRoom) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This class is no longer available.'
+            ], 403);
         }
 
         // Verify enrollment
@@ -463,50 +471,31 @@ class StudentActivityController extends Controller
             ], 403);
         }
 
-        if (!$activity->attachments) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No attachments found'
-            ], 404);
-        }
+        $attachment = \App\Support\FilePreview::findAttachment($activity->attachments ?? [], $attachmentId);
 
-        $attachment = collect($activity->attachments)->firstWhere('id', $attachmentId);
-
-        if (!$attachment) {
+        if (!$attachment || empty($attachment['path'])) {
             return response()->json([
                 'success' => false,
                 'message' => 'Attachment not found'
             ], 404);
         }
 
-        $path = Storage::disk('public')->path($attachment['path']);
-
-        if (!file_exists($path)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'File not found'
-            ], 404);
-        }
-
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'url' => url(\App\Support\FilePreview::storageUrl($attachment['path'])),
-                'original_name' => $attachment['original_name'],
-                'type' => $attachment['type'],
-                'size' => $attachment['size'],
-            ]
-        ]);
+        return $this->attachmentResponse(
+            $request,
+            $attachment,
+            url("/api/student/activities/{$activity->id}/attachments/".rawurlencode((string) $attachmentId).'/download')
+        );
     }
 
     /**
-     * Download submission attachment
+     * Download submission attachment.
+     * {attachmentId} = attachment id, or "file" for the main submitted file.
      */
-    public function downloadSubmissionAttachment($submissionId, $attachmentId = null): JsonResponse
+    public function downloadSubmissionAttachment(Request $request, $submissionId, $attachmentId = null)
     {
         $studentId = Auth::id();
 
-        $submission = ActivitySubmission::with('activity.classRoom')->find($submissionId);
+        $submission = ActivitySubmission::find($submissionId);
 
         if (!$submission) {
             return response()->json([
@@ -516,52 +505,79 @@ class StudentActivityController extends Controller
         }
 
         // Verify ownership
-        if ($submission->user_id !== $studentId) {
+        if ((int) $submission->user_id !== (int) $studentId) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized'
             ], 403);
         }
 
-        if ($attachmentId) {
-            if (!$submission->attachments) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No attachments found'
-                ], 404);
-            }
+        $selfUrl = url("/api/student/submissions/{$submission->id}/attachments/".rawurlencode((string) ($attachmentId ?? 'file')).'/download');
 
-            $attachment = collect($submission->attachments)->firstWhere('id', $attachmentId);
+        if ($attachmentId !== null && !in_array((string) $attachmentId, ['file', 'main'], true)) {
+            $attachment = \App\Support\FilePreview::findAttachment($submission->attachments ?? [], $attachmentId);
 
-            if (!$attachment) {
+            if (!$attachment || empty($attachment['path'])) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Attachment not found'
                 ], 404);
             }
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'url' => asset('storage/' . $attachment['path']),
-                    'original_name' => $attachment['original_name'],
-                ]
-            ]);
+            return $this->attachmentResponse($request, $attachment, $selfUrl);
         }
 
-        if (!$submission->file_path) {
+        $path = $submission->file_path ?: $submission->image_path;
+        if (!$path) {
             return response()->json([
                 'success' => false,
                 'message' => 'No file found'
             ], 404);
         }
 
+        return $this->attachmentResponse($request, [
+            'id' => 'file',
+            'original_name' => $submission->original_filename ?: basename((string) $path),
+            'path' => $path,
+            'type' => $submission->file_type,
+        ], $selfUrl);
+    }
+
+    /**
+     * JSON file info by default; the file itself with ?inline=1 (view) or ?download=1 (save).
+     *
+     * @param  array<string, mixed>  $attachment
+     */
+    private function attachmentResponse(Request $request, array $attachment, string $selfUrl)
+    {
+        $path = (string) ($attachment['path'] ?? '');
+        $name = (string) ($attachment['original_name'] ?? basename($path) ?: 'file');
+        $type = $attachment['mime_type'] ?? $attachment['type'] ?? null;
+
+        if (\App\Support\FilePreview::resolvePublicPath($path) === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'File not found'
+            ], 404);
+        }
+
+        if ($request->boolean('inline') || $request->boolean('download')) {
+            return \App\Support\FilePreview::respond($request, $path, $name, $type, $request->boolean('inline'));
+        }
+
+        $payload = \App\Support\FilePreview::attachmentWithAccess($attachment, $selfUrl.'?download=1');
+        $payload['view_url'] = $selfUrl.'?inline=1';
+        $payload['preview_url'] = $payload['view_url'];
+
         return response()->json([
             'success' => true,
-            'data' => [
-                'url' => asset('storage/' . $submission->file_path),
-                'original_name' => $submission->original_filename ?? 'submission_' . $submission->id,
-            ]
+            'data' => array_merge($payload, [
+                // Kept for existing clients.
+                'url' => $payload['file_url'],
+                'original_name' => $name,
+                'type' => $payload['mime_type'] ?? $type,
+                'size' => $attachment['size'] ?? null,
+            ]),
         ]);
     }
 

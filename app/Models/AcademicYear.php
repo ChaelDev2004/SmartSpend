@@ -45,4 +45,39 @@ class AcademicYear extends Model
     {
         return $this->name;
     }
+
+    /**
+     * Title generated from the year span, e.g. "2026-2027".
+     */
+    public static function titleFor(int $startYear, int $endYear): string
+    {
+        return $startYear.'-'.$endYear;
+    }
+
+    /**
+     * [start, end] years parsed from a "2026-2027" style title, or nulls.
+     *
+     * @return array{0: int|null, 1: int|null}
+     */
+    public function yearSpan(): array
+    {
+        if (preg_match('/^\s*(\d{4})\s*[-–]\s*(\d{4})\s*$/u', (string) $this->name, $m)) {
+            return [(int) $m[1], (int) $m[2]];
+        }
+
+        return [$this->starts_on?->year, $this->ends_on?->year];
+    }
+
+    /**
+     * Year dates follow its semesters: earliest semester start → latest semester end.
+     */
+    public function syncDatesFromSemesters(): void
+    {
+        $semesters = $this->semesters()->get(['starts_on', 'ends_on']);
+
+        $this->forceFill([
+            'starts_on' => $semesters->pluck('starts_on')->filter()->min(),
+            'ends_on' => $semesters->pluck('ends_on')->filter()->max(),
+        ])->save();
+    }
 }

@@ -35,9 +35,9 @@
         </div>
     @endif
     <header class="guest-header sticky top-0 z-20 border-b backdrop-blur">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 md:py-0 md:h-14 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-1">
             <a href="{{ route('guest.dashboard') }}" class="guest-brand font-extrabold tracking-tight shrink-0">SmartSpend Guest</a>
-            <nav class="flex items-center gap-1 text-sm font-semibold overflow-x-auto">
+            <nav class="order-last md:order-none w-full md:w-auto min-w-0 flex items-center gap-1 text-sm font-semibold overflow-x-auto -mx-1 px-1 md:mx-0 md:px-0">
                 <a href="{{ route('guest.dashboard') }}"
                    class="px-3 py-1.5 rounded-lg whitespace-nowrap {{ request()->routeIs('guest.dashboard') ? 'is-active' : '' }}">Home</a>
                 <a href="{{ route('guest.contents.index') }}"

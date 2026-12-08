@@ -18,11 +18,17 @@
 .ay-field input, .ay-field select { width:100%; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--panel); font:inherit; }
 .ay-year { border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; background:var(--panel); }
 .ay-year-head { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:flex-start; }
-.ay-badge { display:inline-flex; border-radius:999px; padding:4px 10px; font-size:.72rem; font-weight:800; background:rgba(14,124,107,.12); color:var(--accent); }
+.ay-badge { display:inline-flex; align-items:center; white-space:nowrap; flex-shrink:0; line-height:1.2; border-radius:999px; padding:4px 10px; font-size:.72rem; font-weight:800; background:rgba(14,124,107,.12); color:var(--accent); }
 .ay-badge.past { background:rgba(184,98,10,.12); color:var(--warn); }
-.ay-sem { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:10px 0; border-top:1px dashed #cfe0db; font-size:.9rem; }
+.ay-badge.waiting { background:rgba(100,116,139,.12); color:#475569; gap:5px; }
+.ay-sem { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 0; border-top:1px dashed #cfe0db; font-size:.9rem; }
 .ay-sem:first-of-type { border-top:0; margin-top:8px; }
 .ay-muted { color:var(--muted); font-size:.84rem; }
+.ay-year-pick { display:grid; grid-template-columns:1fr auto 1fr; align-items:end; gap:10px; }
+.ay-year-dash { padding-bottom:22px; font-weight:800; color:var(--muted); }
+.ay-title-preview { display:flex; align-items:center; gap:10px; border:1px dashed var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+.ay-title-preview strong { font-size:1.05rem; letter-spacing:-.01em; }
+.ay-taken { margin-left:auto; font-size:.72rem; font-weight:800; color:#b42318; background:#fdecea; border-radius:999px; padding:3px 9px; }
 </style>
 
 @php $defaultAvatar = \App\Models\User::defaultAvatarUrl(); @endphp
@@ -51,20 +57,46 @@
     <div class="ay-grid">
         <section class="ay-card">
             <h2>Create academic year</h2>
-            <form method="POST" action="{{ route('superadmin.academic.years.store') }}">
+            @php
+                $thisYear = (int) now()->year;
+                $taken = $years->pluck('name')->all();
+                $suggestedStart = $thisYear;
+                while (in_array(\App\Models\AcademicYear::titleFor($suggestedStart, $suggestedStart + 1), $taken, true) && $suggestedStart < $thisYear + 10) {
+                    $suggestedStart++;
+                }
+                $startValue = (int) old('start_year', $suggestedStart);
+                $endValue = (int) old('end_year', $startValue + 1);
+                $yearOptions = range($thisYear - 2, $thisYear + 10);
+            @endphp
+            <form method="POST" action="{{ route('superadmin.academic.years.store') }}" id="ayCreateForm">
                 @csrf
-                <div class="ay-field">
-                    <label for="name">Academic year name</label>
-                    <input id="name" name="name" required maxlength="100" placeholder="e.g. 2025-2026" value="{{ old('name') }}">
+                <div class="ay-year-pick">
+                    <div class="ay-field">
+                        <label for="start_year">Start year</label>
+                        <select id="start_year" name="start_year" required>
+                            @foreach($yearOptions as $y)
+                                <option value="{{ $y }}" @selected($y === $startValue)>{{ $y }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <span class="ay-year-dash" aria-hidden="true">–</span>
+                    <div class="ay-field">
+                        <label for="end_year">End year</label>
+                        <select id="end_year" name="end_year" required>
+                            @foreach(range($thisYear - 1, $thisYear + 12) as $y)
+                                <option value="{{ $y }}" @selected($y === $endValue)>{{ $y }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
-                <div class="ay-field">
-                    <label for="starts_on">Starts on</label>
-                    <input id="starts_on" type="date" name="starts_on" value="{{ old('starts_on') }}">
+                <div class="ay-title-preview">
+                    <span class="ay-muted">Title</span>
+                    <strong id="ayTitlePreview">{{ \App\Models\AcademicYear::titleFor($startValue, $endValue) }}</strong>
+                    <span class="ay-taken" id="ayTakenNote" hidden>Already exists</span>
                 </div>
-                <div class="ay-field">
-                    <label for="ends_on">Ends on</label>
-                    <input id="ends_on" type="date" name="ends_on" value="{{ old('ends_on') }}">
-                </div>
+                <p class="ay-muted" style="margin:0 0 12px;font-size:.8rem;">
+                    The title is set automatically. A 1st Semester (Aug 1 – Dec 31) and 2nd Semester (Jan 1 – May 31) are created with it; each stays closed until its start date, then opens on its own. You can edit the dates afterwards.
+                </p>
                 <label class="ay-muted" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
                     <input type="checkbox" name="is_active" value="1" checked> Active / available for instructors
                 </label>
@@ -80,12 +112,23 @@
                         <div>
                             <strong style="font-size:1.05rem;">{{ $year->name }}</strong>
                             <div class="ay-muted">
-                                {{ $year->starts_on?->format('M j, Y') ?? '—' }} → {{ $year->ends_on?->format('M j, Y') ?? '—' }}
+                                @if($year->starts_on || $year->ends_on)
+                                    {{ $year->starts_on?->format('M j, Y') ?? '—' }} → {{ $year->ends_on?->format('M j, Y') ?? '—' }}
+                                @else
+                                    Dates follow its semesters
+                                @endif
                             </div>
                         </div>
-                        <span class="ay-badge {{ $year->isPast() ? 'past' : '' }}">
-                            {{ $year->isPast() ? 'Past' : ($year->is_active ? 'Active' : 'Inactive') }}
-                        </span>
+                        @php $yearToday = now()->toDateString(); @endphp
+                        @if($year->isPast())
+                            <span class="ay-badge past">Past</span>
+                        @elseif($year->starts_on && $year->starts_on->toDateString() > $yearToday)
+                            <span class="ay-badge waiting" title="Becomes active on {{ $year->starts_on->format('M j, Y') }}"><i class="fas fa-clock"></i> Starts {{ $year->starts_on->format('M j, Y') }}</span>
+                        @elseif($year->starts_on)
+                            <span class="ay-badge">Active</span>
+                        @else
+                            <span class="ay-badge waiting">No dates yet</span>
+                        @endif
                     </div>
 
                     @forelse($year->semesters as $sem)
@@ -95,7 +138,11 @@
                                 @if($sem->code)<span class="ay-muted"> · {{ $sem->code }}</span>@endif
                                 <div class="ay-muted">{{ $sem->starts_on?->format('M j, Y') ?? '—' }} → {{ $sem->ends_on?->format('M j, Y') ?? '—' }}</div>
                             </div>
-                            <span class="ay-badge {{ $sem->isPast() ? 'past' : '' }}">{{ $sem->isPast() ? 'Past' : ($sem->is_active ? 'Open' : 'Closed') }}</span>
+                            @if($sem->starts_on && $sem->starts_on->toDateString() > now()->toDateString())
+                                <span class="ay-badge waiting" title="Opens automatically on {{ $sem->starts_on->format('M j, Y') }}"><i class="fas fa-clock"></i> Opens {{ $sem->starts_on->format('M j, Y') }}</span>
+                            @else
+                                <span class="ay-badge {{ $sem->isPast() ? 'past' : '' }}">{{ $sem->isPast() ? 'Past' : ($sem->is_active ? 'Open' : 'Closed') }}</span>
+                            @endif
                         </div>
                     @empty
                         <p class="ay-muted" style="margin-top:10px;">No semesters yet.</p>
@@ -128,4 +175,29 @@
         </section>
     </div>
 </div>
+
+<script>
+(function () {
+    var start = document.getElementById('start_year');
+    var end = document.getElementById('end_year');
+    var preview = document.getElementById('ayTitlePreview');
+    var takenNote = document.getElementById('ayTakenNote');
+    if (!start || !end || !preview) return;
+
+    var taken = @json($years->pluck('name')->values());
+
+    function refresh() {
+        var title = start.value + '-' + end.value;
+        preview.textContent = title;
+        takenNote.hidden = taken.indexOf(title) === -1;
+    }
+
+    start.addEventListener('change', function () {
+        end.value = String(parseInt(start.value, 10) + 1);
+        refresh();
+    });
+    end.addEventListener('change', refresh);
+    refresh();
+})();
+</script>
 </x-layouts.app>

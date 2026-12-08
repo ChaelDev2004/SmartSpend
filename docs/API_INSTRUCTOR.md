@@ -183,6 +183,9 @@ Example option label:
 | POST | `/submissions/{id}/grade` | Save score |
 | POST | `/activities/{id}/notify` | Remind missing students |
 | GET | `/dashboard/export?format=csv\|json` | Export all classes |
+| GET | `/activities/{id}/submissions/{submissionId}/download?inline=1` | View a student's submitted file (works for archived classes too) |
+
+Opening activity and submission files (instructor + student): [`docs/API_ACTIVITY_FILES.md`](API_ACTIVITY_FILES.md).
 
 ---
 

@@ -38,6 +38,15 @@ class AppServiceProvider extends ServiceProvider
             // Table may not exist yet during migrate.
         }
 
+        // Fallback when the scheduler isn't running: open started semesters on the first request of the day.
+        if (! $this->app->runningInConsole()) {
+            try {
+                \App\Models\AcademicSemester::activateDueOncePerDay();
+            } catch (\Throwable $e) {
+                // Column may not exist yet before migrate.
+            }
+        }
+
         // Instructor layout data
         View::composer('layouts.instructor', function ($view) {
             static $firstClass;

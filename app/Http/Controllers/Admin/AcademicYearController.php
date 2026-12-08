@@ -26,7 +26,7 @@ class AcademicYearController extends Controller
                     $inner->whereNull('ends_on')
                         ->orWhereDate('ends_on', '>=', now()->toDateString());
                 }))
-            ->orderByDesc('starts_on')
+            ->orderByDesc('name')
             ->orderByDesc('id')
             ->get();
 
@@ -35,41 +35,122 @@ class AcademicYearController extends Controller
 
     public function storeYear(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:100|unique:academic_years,name',
-            'starts_on' => 'nullable|date',
-            'ends_on' => 'nullable|date|after_or_equal:starts_on',
-            'is_active' => 'nullable|boolean',
-        ]);
+        [$startYear, $endYear] = $this->validatedYearSpan($request);
+        $title = AcademicYear::titleFor($startYear, $endYear);
 
-        AcademicYear::create([
-            'name' => $validated['name'],
-            'starts_on' => $validated['starts_on'] ?? null,
-            'ends_on' => $validated['ends_on'] ?? null,
-            'is_active' => $request->boolean('is_active', true),
-            'created_by' => Auth::id(),
-        ]);
+        DB::transaction(function () use ($request, $title, $startYear) {
+            $year = AcademicYear::create([
+                'name' => $title,
+                // Dates come from the semesters.
+                'starts_on' => null,
+                'ends_on' => null,
+                'is_active' => $request->boolean('is_active', true),
+                'created_by' => Auth::id(),
+            ]);
 
-        return back()->with('success', 'Academic year created.');
+            foreach ($this->defaultSemesters($startYear) as $semester) {
+                $year->semesters()->create($semester + AcademicSemester::statusForDates(
+                    $semester['starts_on'],
+                    $semester['ends_on']
+                ));
+            }
+
+            $year->syncDatesFromSemesters();
+        });
+
+        return back()->with('success', 'Academic year '.$title.' created with 1st and 2nd semesters. Each semester opens on its start date.');
+    }
+
+    /**
+     * Semesters created with every new academic year. Dates can be edited afterwards.
+     *
+     * @return array<int, array{name: string, code: string, starts_on: string, ends_on: string}>
+     */
+    private function defaultSemesters(int $startYear): array
+    {
+        $next = $startYear + 1;
+
+        return [
+            [
+                'name' => '1st Semester',
+                'code' => '1st',
+                'starts_on' => "{$startYear}-08-01",
+                'ends_on' => "{$startYear}-12-31",
+            ],
+            [
+                'name' => '2nd Semester',
+                'code' => '2nd',
+                'starts_on' => "{$next}-01-01",
+                'ends_on' => "{$next}-05-31",
+            ],
+        ];
+    }
+
+    /**
+     * Status follows the dates entered: open only from the start date through the end date.
+     * Without a start date, fall back to the admin's choice.
+     *
+     * @return array{is_active: bool, auto_activate: bool}
+     */
+    private function semesterStatus(Request $request, ?string $startsOn, ?string $endsOn, bool $default): array
+    {
+        if ($startsOn) {
+            return AcademicSemester::statusForDates($startsOn, $endsOn);
+        }
+
+        return ['is_active' => $request->boolean('is_active', $default), 'auto_activate' => false];
     }
 
     public function updateYear(Request $request, AcademicYear $academicYear)
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('academic_years', 'name')->ignore($academicYear->id)],
-            'starts_on' => 'nullable|date',
-            'ends_on' => 'nullable|date|after_or_equal:starts_on',
-            'is_active' => 'nullable|boolean',
-        ]);
+        [$startYear, $endYear] = $this->validatedYearSpan($request, $academicYear);
+        $title = AcademicYear::titleFor($startYear, $endYear);
 
         $academicYear->update([
-            'name' => $validated['name'],
-            'starts_on' => $validated['starts_on'] ?? null,
-            'ends_on' => $validated['ends_on'] ?? null,
+            'name' => $title,
             'is_active' => $request->boolean('is_active', $academicYear->is_active),
         ]);
 
-        return back()->with('success', 'Academic year updated.');
+        return back()->with('success', 'Academic year '.$title.' updated.');
+    }
+
+    /**
+     * Start/end year from the form; the year title is generated from them.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function validatedYearSpan(Request $request, ?AcademicYear $ignore = null): array
+    {
+        $validated = $request->validate([
+            'start_year' => 'required|integer|min:2000|max:2100',
+            'end_year' => 'required|integer|gt:start_year|max:2101',
+            'is_active' => 'nullable|boolean',
+        ], [
+            'end_year.gt' => 'End year must be after the start year.',
+        ]);
+
+        $startYear = (int) $validated['start_year'];
+        $endYear = (int) $validated['end_year'];
+
+        if ($endYear - $startYear > 2) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'end_year' => 'An academic year can span at most 2 years.',
+            ]);
+        }
+
+        $title = AcademicYear::titleFor($startYear, $endYear);
+        $exists = AcademicYear::query()
+            ->where('name', $title)
+            ->when($ignore, fn ($q) => $q->whereKeyNot($ignore->getKey()))
+            ->exists();
+
+        if ($exists) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'start_year' => 'Academic year '.$title.' already exists.',
+            ]);
+        }
+
+        return [$startYear, $endYear];
     }
 
     public function storeSemester(Request $request, AcademicYear $academicYear)
@@ -87,8 +168,9 @@ class AcademicYearController extends Controller
             'code' => $validated['code'] ?? null,
             'starts_on' => $validated['starts_on'] ?? null,
             'ends_on' => $validated['ends_on'] ?? null,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        ] + $this->semesterStatus($request, $validated['starts_on'] ?? null, $validated['ends_on'] ?? null, true));
+
+        $academicYear->syncDatesFromSemesters();
 
         return back()->with('success', 'Semester added to '.$academicYear->name.'.');
     }
@@ -108,10 +190,11 @@ class AcademicYearController extends Controller
             'code' => $validated['code'] ?? null,
             'starts_on' => $validated['starts_on'] ?? null,
             'ends_on' => $validated['ends_on'] ?? null,
-            'is_active' => $request->boolean('is_active', $academicSemester->is_active),
-        ]);
+        ] + $this->semesterStatus($request, $validated['starts_on'] ?? null, $validated['ends_on'] ?? null, $academicSemester->is_active));
 
-        $archived = app(\App\Services\ClassSemesterArchiveService::class)
+        $academicSemester->academicYear?->syncDatesFromSemesters();
+
+        $archived =app(\App\Services\ClassSemesterArchiveService::class)
             ->syncAndArchiveForSemester($academicSemester->fresh());
 
         $message = 'Semester updated.';
@@ -200,7 +283,7 @@ class AcademicYearController extends Controller
     {
         $years = AcademicYear::query()
             ->with(['semesters' => fn ($q) => $q->orderBy('starts_on')->orderBy('id')])
-            ->orderByDesc('starts_on')
+            ->orderByDesc('name')
             ->orderByDesc('id')
             ->get();
 

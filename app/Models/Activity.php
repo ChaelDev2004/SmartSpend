@@ -230,6 +230,26 @@ class Activity extends Model
         return $this->belongsTo(ClassRoom::class, 'class_id');
     }
 
+    /**
+     * The activity's class even when it has been archived. `classRoom` hides
+     * archived classes (ClassRoom global scope), which would otherwise leave
+     * the owning instructor unable to open past submissions.
+     */
+    public function classRoomIncludingArchived()
+    {
+        return $this->belongsTo(ClassRoom::class, 'class_id')->withoutGlobalScope('not_archived');
+    }
+
+    /**
+     * Instructor that owns this activity's class (archived classes included).
+     */
+    public function ownerInstructorId(): ?int
+    {
+        $instructorId = $this->classRoomIncludingArchived?->instructor_id;
+
+        return $instructorId !== null ? (int) $instructorId : null;
+    }
+
     public function submissions()
     {
         return $this->hasMany(ActivitySubmission::class, 'activity_id');

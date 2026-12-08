@@ -880,8 +880,75 @@ class GuestController extends Controller
         }
 
         $modules = $query->paginate(12)->withQueryString();
+        $modules->getCollection()->each(fn (MemberModule $module) => $module->setAttribute('card', $this->moduleCard($module)));
 
         return view('guest.modules.index', compact('modules'));
+    }
+
+    /**
+     * Normalised attachment list for a guest-visible module.
+     */
+    private function moduleAttachments(MemberModule $module): \Illuminate\Support\Collection
+    {
+        $attachments = collect($module->classModule?->attachments ?? [])
+            ->map(fn ($file, $index) => is_array($file) ? $file + ['id' => $index] : null)
+            ->filter(fn ($file) => $file && ! empty($file['path']))
+            ->values();
+
+        if ($attachments->isEmpty() && $module->file_path) {
+            $attachments = collect([[
+                'id' => 'file',
+                'original_name' => basename((string) $module->file_path),
+                'path' => $module->file_path,
+                'type' => $module->file_type,
+            ]]);
+        }
+
+        return $attachments;
+    }
+
+    /**
+     * Thumbnail, file summary and poster details for a module card.
+     */
+    private function moduleCard(MemberModule $module): array
+    {
+        $files = $this->moduleAttachments($module)->map(function ($file) use ($module) {
+            $name = (string) ($file['original_name'] ?? basename((string) $file['path']));
+            $kind = FilePreview::kind($name, (string) ($file['mime_type'] ?? $file['type'] ?? ''));
+
+            return [
+                'name' => $name,
+                'kind' => $kind,
+                'ext' => strtoupper((string) (FilePreview::extensionFrom($name, (string) $file['path']) ?: $kind)),
+                'url' => route('guest.modules.download-attachment', [$module, $file['id']]).'?inline=1',
+            ];
+        });
+
+        $image = $files->firstWhere('kind', 'image');
+        $video = FilePreview::videoEmbed($module->video_url);
+        $youtubeId = ($video['provider'] ?? null) === 'youtube' ? basename((string) $video['src']) : null;
+        $primary = $files->first();
+
+        $thumb = match (true) {
+            (bool) $image => ['type' => 'image', 'src' => $image['url']],
+            (bool) $youtubeId => ['type' => 'image', 'src' => "https://i.ytimg.com/vi/{$youtubeId}/hqdefault.jpg", 'video' => true],
+            (bool) $primary => ['type' => 'file', 'kind' => $primary['kind'], 'ext' => $primary['ext'], 'name' => $primary['name']],
+            default => ['type' => 'empty'],
+        };
+
+        $creator = $module->creator;
+
+        return [
+            'thumb' => $thumb,
+            'file_count' => $files->count(),
+            'kinds' => $files->pluck('kind')->unique()->values()->all(),
+            'is_mine' => $creator && Auth::id() === $creator->id,
+            'poster' => [
+                'name' => $creator?->name ?? 'Instructor',
+                'avatar' => $creator?->hasCustomAvatar() ? $creator->avatar_url : null,
+                'initials' => $creator?->initials ?? 'I',
+            ],
+        ];
     }
 
     public function showModule(MemberModule $module)
@@ -895,17 +962,10 @@ class GuestController extends Controller
         $module->loadMissing(['creator', 'classModule']);
         $module->increment('view_count');
 
-        $attachments = collect($module->classModule?->attachments ?? []);
-        if ($attachments->isEmpty() && $module->file_path) {
-            $attachments = collect([[
-                'id' => 'file',
-                'original_name' => basename((string) $module->file_path),
-                'path' => $module->file_path,
-                'type' => $module->file_type,
-            ]]);
-        }
+        $attachments = $this->moduleAttachments($module);
+        $card = $this->moduleCard($module);
 
-        return view('guest.modules.show', compact('module', 'attachments'));
+        return view('guest.modules.show', compact('module', 'attachments', 'card'));
     }
 
     public function downloadModuleAttachment(Request $request, MemberModule $module, string $attachmentId)

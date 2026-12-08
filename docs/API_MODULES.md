@@ -39,10 +39,15 @@ Instructor
         │     GET /api/student/modules/{id}/attachments/{fileId}/download
         │
         └── audience guest | both
-              Guests (guest-mode instructors too)
+              Guest accounts
               GET /api/guest/modules
               GET /api/guest/modules/{memberModuleId}
               GET /api/guest/modules/{memberModuleId}/attachments/{fileId}/download
+
+              Instructors in guest mode (see "Guest modules feed" below)
+              GET /api/instructor/guest/modules
+              GET /api/instructor/guest/modules/{memberModuleId}
+              GET /api/instructor/guest/modules/{memberModuleId}/attachments/{fileId}/download
 ```
 
 Untitled drafts (`Untitled Module`) stay hidden from students and guests until the instructor saves a real title.
@@ -101,6 +106,123 @@ Authorization: Bearer {guest_token}
 Omit `inline=1` to download the original filename.
 
 `file_url` can also be loaded directly for in-app preview. The download routes still check class enrollment / guest audience before sending the file.
+
+---
+
+## Guest modules feed (guests and instructors in guest mode)
+
+Two callers use the same feed and get the same response shape. Only the base path differs.
+
+| Caller | Base path | Requirement |
+|---|---|---|
+| Guest account | `/api/guest` | Bearer token of a `guest` user |
+| Instructor browsing as guest | `/api/instructor/guest` | Instructor token **after** `POST /api/instructor/guest-mode/enter` |
+
+An instructor calling `/api/instructor/guest/...` without entering guest mode gets:
+
+```json
+{ "success": false, "message": "Enter guest mode first. POST /api/instructor/guest-mode/enter" }
+```
+(HTTP 403). Leave with `POST /api/instructor/guest-mode/exit`; check with `GET /api/instructor/guest-mode`.
+
+Every `download_url` / `view_url` in a response points back to the base path that served it, so the app can follow them as-is.
+
+### 1. List modules
+
+```http
+GET {base}/modules?search=budget&type=all&per_page=20&page=1
+Authorization: Bearer {token}
+```
+
+| Query | Default | Notes |
+|---|---|---|
+| `search` | — | Matches title or description |
+| `type` | `all` | `file` · `video` · `image` · … |
+| `per_page` | `20` | 1–50 |
+| `page` | `1` | |
+
+```json
+{
+  "success": true,
+  "data": {
+    "module_role": "guest",
+    "module_label": "Guest",
+    "modules": [
+      {
+        "id": 2,
+        "class_module_id": 9,
+        "from_instructor": true,
+        "title": "HAHAHA",
+        "description": "hahahaha",
+        "thumbnail": { "type": "file", "kind": "word", "extension": "DOCX", "file_name": "TOS.docx" },
+        "attachments_count": 1,
+        "attachments": [
+          {
+            "id": "a1f34d94-3d00-44d9-b362-61a4d6c6e6fe",
+            "original_name": "TOS.docx",
+            "kind": "word",
+            "label": "Word",
+            "can_preview": false,
+            "file_url": "https://host/media/module_attachments/files/...docx",
+            "view_url": "https://host/api/instructor/guest/modules/2/attachments/a1f3.../download?inline=1",
+            "download_url": "https://host/api/instructor/guest/modules/2/attachments/a1f3.../download"
+          }
+        ],
+        "creator": { "id": 5, "name": "Instructor Dev", "initials": "ID", "avatar_url": null },
+        "is_mine": true,
+        "posted_by_label": "Posted by you",
+        "view_count": 2,
+        "created_at": "2026-12-07T15:36:27.000000Z",
+        "created_at_diff": "22 hours ago"
+      }
+    ]
+  },
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 2 }
+}
+```
+
+### Building a module card
+
+| Card part | Field | How to render |
+|---|---|---|
+| Thumbnail | `thumbnail.type = "image"` | Show `thumbnail.url`. If `thumbnail.is_video` is `true`, overlay a play icon |
+| | `thumbnail.type = "file"` | Draw a file tile from `thumbnail.kind` + `thumbnail.extension` (e.g. blue **DOCX**) and `thumbnail.file_name` |
+| | `thumbnail.type = "none"` | Plain placeholder (module has no files) |
+| File count | `attachments_count` | Small badge on the thumbnail |
+| Poster photo | `creator.avatar_url` | If `null`, show `creator.initials` in a circle |
+| Poster line | `posted_by_label` | `"Posted by you"` when `is_mine` is `true`, otherwise the poster's name |
+| Meta | `created_at_diff`, `view_count` | e.g. `22 hours ago · 2 views` |
+
+Thumbnail priority: first image attachment → YouTube still from `video_url` → file tile → none.
+
+`is_mine` is `true` when the signed-in user created the module, so an instructor in guest mode sees **Posted by you** on their own modules. Guest accounts always get `false`.
+
+### 2. Open one module
+
+```http
+GET {base}/modules/{id}
+```
+
+Counts a view. Returns `data.module` (same fields as a list item) and `data.related` (up to 4 other modules of the same type). Returns `404` if the module is not visible to guests.
+
+### 3. View or download a file
+
+```http
+GET {base}/modules/{id}/attachments/{attachmentId}/download?inline=1   ← preview in the viewer
+GET {base}/modules/{id}/attachments/{attachmentId}/download            ← save with original name
+```
+
+Use the `view_url` / `download_url` from the payload instead of building these yourself. `attachmentId` is the attachment `id` (a UUID for instructor modules, `file` for Super Admin single-file modules). The response carries the real `Content-Type` (e.g. `image/png`, `application/pdf`).
+
+For the file viewer:
+
+| `kind` | Show with |
+|---|---|
+| `image` | Image view of `file_url` |
+| `pdf` | PDF viewer / web view of `view_url` |
+| `video` / `audio` | Media player on `file_url` |
+| `text` | Web view of `view_url` |
+| `word` · `sheet` · `slides` · `archive` · `other` (`can_preview: false`) | File tile + **Download** button (`download_url`) |
 
 ---
 

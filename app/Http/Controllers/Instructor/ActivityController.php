@@ -115,7 +115,7 @@ class ActivityController extends Controller
             ->findOrFail($id);
 
         // Verify instructor owns this activity's class
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403, 'Unauthorized access.');
         }
 
@@ -123,7 +123,7 @@ class ActivityController extends Controller
         $classes = ClassRoom::where('instructor_id', auth()->id())->get();
 
         // Get submission statistics
-        $totalStudents = $activity->classRoom->students->count();
+        $totalStudents = ($activity->classRoomIncludingArchived?->students?->count() ?? 0);
         $submissionCount = $activity->submissions->count();
         $submissionRate = $totalStudents > 0 ? round(($submissionCount / $totalStudents) * 100) : 0;
 
@@ -160,7 +160,7 @@ class ActivityController extends Controller
         $activity = Activity::findOrFail($id);
 
         // Verify instructor owns this activity's class
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403, 'Unauthorized access.');
         }
 
@@ -264,7 +264,7 @@ class ActivityController extends Controller
     {
         $activity = Activity::with('classRoom')->findOrFail($id);
 
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403, 'Unauthorized access.');
         }
 
@@ -291,7 +291,7 @@ class ActivityController extends Controller
         $activity = Activity::findOrFail($activityId);
 
         // Verify instructor owns this activity's class
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403, 'Unauthorized access.');
         }
 
@@ -316,7 +316,7 @@ class ActivityController extends Controller
         $activity = Activity::findOrFail($activityId);
 
         // Verify instructor owns this activity's class
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403, 'Unauthorized access.');
         }
 
@@ -350,7 +350,7 @@ class ActivityController extends Controller
     {
         $activity = Activity::with(['classRoom', 'classRoom.students'])->findOrFail($activityId);
 
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403, 'Unauthorized access.');
         }
 
@@ -360,7 +360,7 @@ class ActivityController extends Controller
             ->get();
 
         $submittedStudentIds = $submissions->pluck('user_id')->toArray();
-        $allStudents = $activity->classRoom->students ?? collect();
+        $allStudents = $activity->classRoomIncludingArchived?->students ?? collect();
         $pendingStudents = $allStudents->filter(function($student) use ($submittedStudentIds) {
             return !in_array($student->id, $submittedStudentIds);
         });
@@ -397,7 +397,7 @@ class ActivityController extends Controller
         $activity = Activity::with(['classRoom'])->findOrFail($activityId);
 
         // Verify instructor owns this activity's class
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403, 'Unauthorized access.');
         }
 
@@ -425,7 +425,7 @@ class ActivityController extends Controller
     {
         $submission = ActivitySubmission::with(['activity.classRoom', 'user'])->findOrFail($submissionId);
 
-        if ($submission->activity->classRoom->instructor_id !== auth()->id()) {
+        if ($submission->activity->ownerInstructorId() !== auth()->id()) {
             abort(403);
         }
 
@@ -460,7 +460,7 @@ class ActivityController extends Controller
         $submission = ActivitySubmission::with('user')->findOrFail($submissionId);
 
         // Verify instructor owns this activity's class
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403);
         }
 
@@ -481,7 +481,7 @@ class ActivityController extends Controller
     {
         $activity = Activity::with(['classRoom'])->findOrFail($activityId);
 
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403);
         }
 
@@ -577,7 +577,7 @@ class ActivityController extends Controller
     {
         $submission = ActivitySubmission::with('activity.classRoom')->findOrFail($submissionId);
 
-        if ($submission->activity->classRoom->instructor_id !== auth()->id()) {
+        if ($submission->activity->ownerInstructorId() !== auth()->id()) {
             abort(403);
         }
 
@@ -825,7 +825,7 @@ class ActivityController extends Controller
     {
         $activity = Activity::with('classRoom')->findOrFail($activityId);
 
-        if ($activity->classRoom->instructor_id !== auth()->id()) {
+        if ($activity->ownerInstructorId() !== auth()->id()) {
             abort(403);
         }
 

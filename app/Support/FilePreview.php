@@ -378,12 +378,16 @@ class FilePreview
 
     public static function mime(string $pathOrName, ?string $hint = null): string
     {
-        $hint = strtolower((string) $hint);
-        if ($hint && $hint !== 'application/octet-stream') {
+        $hint = strtolower(trim((string) $hint));
+        if (str_contains($hint, '/') && $hint !== 'application/octet-stream') {
             return $hint;
         }
 
         $ext = strtolower(pathinfo($pathOrName, PATHINFO_EXTENSION));
+        if ($ext === '' && preg_match('/^[a-z0-9]+$/', $hint)) {
+            // A bare extension such as "png" was stored as the file type.
+            $ext = $hint;
+        }
         $map = [
             'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png',
             'gif' => 'image/gif', 'webp' => 'image/webp', 'svg' => 'image/svg+xml',
