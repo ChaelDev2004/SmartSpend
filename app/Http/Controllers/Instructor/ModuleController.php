@@ -8,6 +8,7 @@ use App\Models\ClassRoom;
 use App\Models\MemberModule;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Support\FilePreview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -260,20 +261,25 @@ class ModuleController extends Controller
         $module->loadMissing('classRoom');
         abort_if((int) optional($module->classRoom)->instructor_id !== (int) auth()->id(), 403);
 
-        $attachment = collect($module->attachments ?? [])->firstWhere('id', $attachmentId);
+        $attachment = FilePreview::findAttachment($module->attachments ?? [], $attachmentId);
         abort_if(! $attachment || empty($attachment['path']), 404);
 
-        $path = $attachment['path'];
-        abort_if(! Storage::disk('public')->exists($path), 404);
+        $name = (string) ($attachment['original_name'] ?? basename((string) $attachment['path']));
 
-        $inline = request()->boolean('inline');
-        $name = $attachment['original_name'] ?? basename($path);
+        // The record exists but the file is gone from the server (e.g. storage wiped on redeploy).
+        if (FilePreview::resolvePublicPath((string) $attachment['path']) === null) {
+            return redirect()
+                ->route('instructor.modules.show', $module)
+                ->with('error', '"'.$name.'" is no longer on the server. Remove it and upload the file again.');
+        }
 
-        return $inline
-            ? response()->file(Storage::disk('public')->path($path), [
-                'Content-Disposition' => 'inline; filename="'.$name.'"',
-            ])
-            : Storage::disk('public')->download($path, $name);
+        return FilePreview::respond(
+            request(),
+            (string) $attachment['path'],
+            $name,
+            $attachment['mime_type'] ?? $attachment['type'] ?? null,
+            request()->boolean('inline')
+        );
     }
 
     private function notifyGuests(ClassModule $module, string $type, string $title, string $body): void

@@ -904,7 +904,10 @@ class GuestController extends Controller
             ]]);
         }
 
-        return $attachments;
+        // Flag files whose record exists but whose upload is gone from the server.
+        return $attachments->map(fn ($file) => $file + [
+            'missing' => FilePreview::resolvePublicPath((string) $file['path']) === null,
+        ]);
     }
 
     /**
@@ -912,7 +915,7 @@ class GuestController extends Controller
      */
     private function moduleCard(MemberModule $module): array
     {
-        $files = $this->moduleAttachments($module)->map(function ($file) use ($module) {
+        $files = $this->moduleAttachments($module)->reject(fn ($file) => $file['missing'])->map(function ($file) use ($module) {
             $name = (string) ($file['original_name'] ?? basename((string) $file['path']));
             $kind = FilePreview::kind($name, (string) ($file['mime_type'] ?? $file['type'] ?? ''));
 

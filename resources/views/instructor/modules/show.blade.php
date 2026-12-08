@@ -16,8 +16,10 @@
     $currentAudience = old('audience', $module->normalizedAudience());
     $attachmentCount = count($module->attachments ?? []);
 @endphp
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
 .ims { font-family:Manrope,system-ui,sans-serif; color:var(--ink); max-width:1040px; margin:0 auto; }
 .ims-kicker { font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin-bottom:8px; }
 .ims-head { display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:18px; align-items:flex-end; }
@@ -76,6 +78,8 @@
 .ims-file .meta { color:var(--muted); font-size:.74rem; margin-top:2px; }
 .ims-file-actions { display:flex; gap:10px; align-items:center; flex-shrink:0; }
 .ims-file-actions a { color:var(--accent); font-weight:800; font-size:.8rem; text-decoration:none; }
+.ims-file.is-missing { border-color:rgba(225,29,72,.35); background:rgba(225,29,72,.05); }
+.ims-missing { display:inline-flex; align-items:center; gap:5px; font-size:.74rem; font-weight:800; color:#e11d48; white-space:nowrap; }
 .ims-remove { display:inline-flex; gap:6px; align-items:center; font-size:.78rem; font-weight:700; color:#e11d48; cursor:pointer; }
 .ims-remove input { accent-color:#e11d48; }
 .ims-savebar { position:sticky; bottom:12px; z-index:5; margin-top:16px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 14px; border-radius:16px; background:rgba(15,23,42,.92); color:#fff; backdrop-filter:blur(8px); box-shadow:0 12px 30px rgba(15,23,42,.25); }
@@ -106,6 +110,9 @@
 
     @if(session('success'))
         <div class="ims-flash"><i class="fas fa-check-circle"></i> {{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="ims-flash ims-flash-err"><i class="fas fa-exclamation-circle"></i> {{ session('error') }}</div>
     @endif
     @if($errors->any())
         <div class="ims-flash ims-flash-err"><i class="fas fa-exclamation-circle"></i> {{ $errors->first() }}</div>
@@ -149,8 +156,9 @@
                                         $category = $file['category'] ?? 'file';
                                         $isImage = $category === 'image' || str_starts_with((string) ($file['type'] ?? ''), 'image/');
                                         $sizeKb = $file['size'] ?? null;
+                                        $isMissing = empty($file['path']) || \App\Support\FilePreview::resolvePublicPath((string) $file['path']) === null;
                                     @endphp
-                                    <div class="ims-file">
+                                    <div class="ims-file {{ $isMissing ? 'is-missing' : '' }}">
                                         <div class="ims-file-main">
                                             <div class="ims-file-ico {{ $isImage ? 'image' : '' }}">
                                                 <i class="fas {{ $isImage ? 'fa-image' : 'fa-file-alt' }}"></i>
@@ -166,7 +174,13 @@
                                             </div>
                                         </div>
                                         <div class="ims-file-actions">
-                                            <a href="{{ route('instructor.modules.download.attachment', [$module, $file['id']]) }}?inline=1" target="_blank" rel="noopener">View</a>
+                                            @if($isMissing)
+                                                <span class="ims-missing" title="This file is no longer on the server. Tick Remove, save, then upload it again.">
+                                                    <i class="fas fa-exclamation-triangle"></i> File missing — re-upload
+                                                </span>
+                                            @else
+                                                <a href="{{ route('instructor.modules.download.attachment', [$module, $file['id']]) }}?inline=1" target="_blank" rel="noopener">View</a>
+                                            @endif
                                             <label class="ims-remove">
                                                 <input type="checkbox" name="attachments_to_remove[]" value="{{ $file['id'] }}"> Remove
                                             </label>

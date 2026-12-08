@@ -39,7 +39,7 @@ foreach ($facultyGroups as $key => $group) {
 @endphp
 
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@600&display=swap');
+    @import "https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@600&display=swap";
 
     :root {
         --bg:            #f4f3ef;

@@ -29,6 +29,17 @@ class AuthController extends Controller
     'is_active' => true,
 ]);
 
+        // Email the account confirmation (same template as admin-created accounts).
+        // The user chose their own password, so it is not repeated in the email.
+        $emailSent = false;
+        try {
+            \Illuminate\Support\Facades\Mail::to($user->email)
+                ->send(new \App\Mail\SendUserCredentials($user, null));
+            $emailSent = true;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Registration email failed for user '.$user->id.': '.$e->getMessage());
+        }
+
         // Create token manually to ensure it works
         $token = $this->createPersonalToken($user);
 
@@ -48,7 +59,8 @@ class AuthController extends Controller
                 ],
                 'token' => $token,
                 'token_type' => 'Bearer'
-            ]
+            ],
+            'email_sent' => $emailSent,
         ], 201);
     }
 

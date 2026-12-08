@@ -42,7 +42,7 @@
 
     @if($attachments->isNotEmpty())
         @php
-            $previewFiles = $attachments->map(function ($file, $index) use ($module) {
+            $previewFiles = $attachments->reject(fn ($file) => !empty($file['missing']))->map(function ($file, $index) use ($module) {
                 $url = route('guest.modules.download-attachment', [$module, $file['id'] ?? $index], false);
 
                 return \App\Support\FilePreview::item([
@@ -54,9 +54,11 @@
             })->values()->all();
         @endphp
 
-        <div class="mt-8">
-            <x-content-viewer :files="$previewFiles" heading="File viewer" layout="stage" />
-        </div>
+        @if(count($previewFiles))
+            <div class="mt-8">
+                <x-content-viewer :files="$previewFiles" heading="File viewer" layout="stage" />
+            </div>
+        @endif
 
         <h2 class="mt-8 mb-3 text-sm font-extrabold uppercase tracking-wider text-gray-500">Attachments</h2>
         <div class="space-y-3">
@@ -72,10 +74,14 @@
                         <p class="text-xs text-gray-500">{{ $label }}</p>
                     </div>
                     <div class="flex shrink-0 gap-3 text-sm font-bold">
-                        <a class="text-emerald-700 hover:text-emerald-800" target="_blank" rel="noopener"
-                           href="{{ route('guest.modules.download-attachment', [$module, $file['id']]) }}?inline=1">View</a>
-                        <a class="text-emerald-700 hover:text-emerald-800"
-                           href="{{ route('guest.modules.download-attachment', [$module, $file['id']]) }}">Download</a>
+                        @if(!empty($file['missing']))
+                            <span class="text-xs font-bold text-rose-600">Unavailable</span>
+                        @else
+                            <a class="text-emerald-700 hover:text-emerald-800" target="_blank" rel="noopener"
+                               href="{{ route('guest.modules.download-attachment', [$module, $file['id']]) }}?inline=1">View</a>
+                            <a class="text-emerald-700 hover:text-emerald-800"
+                               href="{{ route('guest.modules.download-attachment', [$module, $file['id']]) }}">Download</a>
+                        @endif
                     </div>
                 </div>
             @endforeach
