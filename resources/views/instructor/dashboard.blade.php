@@ -691,7 +691,7 @@
                         <td>
                             @if($row['due_date'])
                                 <span class="due-chip {{ $row['is_overdue'] ? 'overdue' : '' }}">
-                                    {{ $row['is_overdue'] ? 'Overdue · ' : '' }}{{ $row['due_date']->format('M d, g:i A') }}
+                                    {{ $row['is_overdue'] ? 'Overdue · ' : '' }}{{ \Illuminate\Support\Carbon::parse($row['due_date'], config('app.timezone'))->format('M d, g:i A') }}
                                 </span>
                             @else
                                 <span class="due-chip">No due date</span>
