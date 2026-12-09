@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Instructor;
 use App\Http\Controllers\Controller;
 use App\Models\ActivitySubmission;
 use App\Models\ClassRoom;
+use App\Services\ClassGradebookService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -13,7 +14,7 @@ class GradesController extends Controller
     /**
      * One page: all graded (and submitted) work for students in the instructor's classes.
      */
-    public function index(Request $request)
+    public function index(Request $request, ClassGradebookService $gradebooks)
     {
         $instructorId = Auth::id();
 
@@ -93,6 +94,34 @@ class GradesController extends Controller
             'avg_score' => round((float) $avgPct, 1),
         ];
 
-        return view('instructor.grades.index', compact('submissions', 'classes', 'stats'));
+        // Class record (ID No., Name, Activity 1..N, Average) for one class:
+        // the filtered class, or the first class when none is picked.
+        $recordClass = null;
+        $gradebook = null;
+        $recordClassId = $selectedClassId ?: $classes->first()?->id;
+        if ($recordClassId) {
+            $recordClass = ClassRoom::where('id', $recordClassId)
+                ->where('instructor_id', $instructorId)
+                ->with([
+                    'students' => fn ($q) => $q->orderBy('users.name'),
+                    'activities',
+                ])
+                ->first();
+
+            if ($recordClass) {
+                $gradebook = $gradebooks->build($recordClass);
+
+                if ($search !== '') {
+                    $needle = mb_strtolower($search);
+                    $gradebook['rows'] = array_values(array_filter(
+                        $gradebook['rows'],
+                        fn ($row) => str_contains(mb_strtolower((string) $row['student']->name), $needle)
+                            || str_contains(mb_strtolower((string) ($row['student']->student_id ?? '')), $needle)
+                    ));
+                }
+            }
+        }
+
+        return view('instructor.grades.index', compact('submissions', 'classes', 'stats', 'recordClass', 'gradebook'));
     }
 }

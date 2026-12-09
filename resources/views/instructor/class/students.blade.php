@@ -239,6 +239,38 @@ button.cs-kpi { width: 100%; text-align: left; font: inherit; }
 .cs-grade-missing { color: var(--danger); font-weight: 700; }
 .cs-grade-muted { color: var(--muted); font-size: .8rem; }
 .cs-grade-low { color: var(--danger); }
+.cs-tabs {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 16px; padding: 6px; margin-bottom: 16px;
+    box-shadow: 0 8px 22px rgba(15,23,42,.04);
+}
+.cs-tab {
+    flex: 1 1 0; min-width: 140px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-weight: 800; font-size: .88rem;
+    padding: 10px 14px; border-radius: 12px; cursor: pointer;
+    transition: background .15s, color .15s;
+}
+.cs-tab:hover { color: var(--ink); background: var(--surface-2); }
+.cs-tab.is-active { background: var(--accent); color: #fff; }
+.cs-tab-count {
+    font-size: .7rem; padding: 2px 7px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+}
+.cs-tab.is-active .cs-tab-count { background: rgba(255,255,255,.22); color: #fff; }
+.cs-tab-pane { display: none; }
+.cs-tab-pane.is-active { display: block; animation: csRise .2s ease both; }
+.cs-grade-table td.is-name { font-weight: 700; white-space: nowrap; }
+.cs-grade-table th:nth-child(-n+2), .cs-grade-table td:nth-child(-n+2) { position: sticky; background: var(--surface); z-index: 1; }
+.cs-grade-table th:nth-child(-n+2) { background: var(--surface-2); }
+.cs-grade-table th:first-child, .cs-grade-table td:first-child { left: 0; min-width: 110px; }
+.cs-grade-table th:nth-child(2), .cs-grade-table td:nth-child(2) { left: 110px; box-shadow: 1px 0 0 var(--line); }
+@media (max-width: 560px) {
+    .cs-tab { min-width: 0; padding: 9px 8px; font-size: .8rem; }
+    .cs-tab i { display: none; }
+}
 .cs-empty { text-align: center; padding: 42px 16px; color: var(--muted); }
 .cs-empty i { font-size: 1.8rem; color: var(--accent); margin-bottom: 10px; display: block; }
 
@@ -463,15 +495,15 @@ a.cs-item:hover {
     @endif
 
     <div class="cs-kpis">
-        <button type="button" class="cs-kpi" onclick="document.getElementById('rosterPanel').scrollIntoView({behavior:'smooth'})">
+        <button type="button" class="cs-kpi" onclick="csShowTab('students')">
             <strong>{{ $studentCount }}</strong>
             <span>Students</span>
         </button>
-        <button type="button" class="cs-kpi" onclick="document.getElementById('modulesPanel').scrollIntoView({behavior:'smooth'})">
+        <button type="button" class="cs-kpi" onclick="csShowTab('overview')">
             <strong>{{ $modulesCount }}</strong>
             <span>Modules</span>
         </button>
-        <button type="button" class="cs-kpi" onclick="document.getElementById('activitiesPanel').scrollIntoView({behavior:'smooth'})">
+        <button type="button" class="cs-kpi" onclick="csShowTab('record')">
             <strong>{{ $activitiesCount }}</strong>
             <span>Activities</span>
         </button>
@@ -481,7 +513,20 @@ a.cs-item:hover {
         </div>
     </div>
 
-    <div class="cs-content-grid">
+    <nav class="cs-tabs" role="tablist" aria-label="Class sections">
+        <button type="button" class="cs-tab is-active" role="tab" data-tab="overview" aria-selected="true" onclick="csShowTab('overview')">
+            <i class="fas fa-layer-group"></i> Overview
+        </button>
+        <button type="button" class="cs-tab" role="tab" data-tab="record" aria-selected="false" onclick="csShowTab('record')">
+            <i class="fas fa-table"></i> Class record
+        </button>
+        <button type="button" class="cs-tab" role="tab" data-tab="students" aria-selected="false" onclick="csShowTab('students')">
+            <i class="fas fa-user-graduate"></i> Students <span class="cs-tab-count">{{ $studentCount }}</span>
+        </button>
+    </nav>
+
+    <div class="cs-tab-pane is-active" data-pane="overview" role="tabpanel">
+    <div class="cs-content-grid" style="margin-bottom:0;">
         <section class="cs-panel" id="modulesPanel">
             <div class="cs-panel-head">
                 <h2>Modules</h2>
@@ -646,8 +691,10 @@ a.cs-item:hover {
             </div>
         </section>
     </div>
+    </div>
 
-    <section class="cs-panel" id="gradebookPanel" style="margin-bottom:20px;">
+    <div class="cs-tab-pane" data-pane="record" role="tabpanel">
+    <section class="cs-panel" id="gradebookPanel">
         <div class="cs-panel-head">
             <h2>Class record</h2>
             <span class="cs-chip"><strong>{{ $gradebook['activities']->count() }}</strong> activities</span>
@@ -674,7 +721,7 @@ a.cs-item:hover {
                             @foreach($gradebook['rows'] as $row)
                                 <tr>
                                     <td class="is-idno">{{ $row['student']->student_id ?: '—' }}</td>
-                                    <td style="font-weight:700;">{{ $row['student']->name }}</td>
+                                    <td class="is-name">{{ $row['student']->name }}</td>
                                     @foreach($row['cells'] as $cell)
                                         <td class="is-num">
                                             @switch($cell['state'])
@@ -716,6 +763,9 @@ a.cs-item:hover {
         </div>
     </section>
 
+    </div>
+
+    <div class="cs-tab-pane" data-pane="students" role="tabpanel">
     <section class="cs-panel" id="rosterPanel">
         <div class="cs-panel-head">
             <h2>Student roster</h2>
@@ -804,6 +854,7 @@ a.cs-item:hover {
             @endif
         </div>
     </section>
+    </div>
 </div>
 
 @unless($readOnly)
@@ -935,6 +986,23 @@ a.cs-item:hover {
 @endunless
 
 <script>
+function csShowTab(name) {
+    var tabs = document.querySelectorAll('.cs-tab');
+    var panes = document.querySelectorAll('.cs-tab-pane');
+    if (!document.querySelector('.cs-tab-pane[data-pane="' + name + '"]')) name = 'overview';
+    tabs.forEach(function (t) {
+        var on = t.dataset.tab === name;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    panes.forEach(function (p) { p.classList.toggle('is-active', p.dataset.pane === name); });
+    if (history.replaceState) history.replaceState(null, '', '#' + name);
+}
+document.addEventListener('DOMContentLoaded', function () {
+    var hash = (location.hash || '').replace('#', '');
+    if (hash) csShowTab(hash);
+});
+
 function openCsModal(id) {
     const modal = document.getElementById(id);
     if (!modal) return;
