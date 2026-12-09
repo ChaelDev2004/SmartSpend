@@ -454,6 +454,8 @@ Route::middleware(['auth', 'role:instructor_admin'])
     ->group(function () {
         Route::get('/grades', [GradesController::class, 'index'])
             ->name('instructor.grades.index');
+        Route::get('/grades/export', [GradesController::class, 'export'])
+            ->name('instructor.grades.export');
 
         Route::get('/instructorQr', [InstructorDashboardController::class, 'qrCode'])
             ->name('instructor.qr');

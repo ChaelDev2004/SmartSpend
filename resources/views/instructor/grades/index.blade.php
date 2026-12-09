@@ -158,6 +158,13 @@
             <h1>Student grades</h1>
             <p>See every submitted and graded activity for students in your classes on one page.</p>
         </div>
+        @if($classes->isNotEmpty())
+            <a class="ig-btn" id="gradesExportBtn"
+               href="{{ route('instructor.grades.export', array_filter(['class_id' => $selectedClassId, 'status' => request('status'), 'search' => request('search')])) }}"
+               title="Download this class's grades (with the current filters) as a CSV file for Excel">
+                <i class="fas fa-file-export"></i> Export
+            </a>
+        @endif
     </div>
 
     <div class="ig-kpis">
