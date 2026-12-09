@@ -232,6 +232,13 @@ button.cs-kpi { width: 100%; text-align: left; font: inherit; }
     overflow: hidden; flex-shrink: 0;
 }
 .cs-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.cs-grade-table th.is-num, .cs-grade-table td.is-num { text-align: center; white-space: nowrap; }
+.cs-grade-table th.is-avg, .cs-grade-table td.is-avg { background: var(--accent-soft); font-weight: 800; }
+.cs-grade-table th .cs-act-sub { display: block; font-size: .62rem; letter-spacing: 0; text-transform: none; font-weight: 500; max-width: 140px; overflow: hidden; text-overflow: ellipsis; margin: 2px auto 0; }
+.cs-grade-table td.is-idno { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+.cs-grade-missing { color: var(--danger); font-weight: 700; }
+.cs-grade-muted { color: var(--muted); font-size: .8rem; }
+.cs-grade-low { color: var(--danger); }
 .cs-empty { text-align: center; padding: 42px 16px; color: var(--muted); }
 .cs-empty i { font-size: 1.8rem; color: var(--accent); margin-bottom: 10px; display: block; }
 
@@ -639,6 +646,75 @@ a.cs-item:hover {
             </div>
         </section>
     </div>
+
+    <section class="cs-panel" id="gradebookPanel" style="margin-bottom:20px;">
+        <div class="cs-panel-head">
+            <h2>Class record</h2>
+            <span class="cs-chip"><strong>{{ $gradebook['activities']->count() }}</strong> activities</span>
+        </div>
+
+        <div class="cs-panel-body" style="padding:0;">
+            @if(count($gradebook['rows']))
+                <div class="cs-table-wrap">
+                    <table class="cs-table cs-grade-table">
+                        <thead>
+                            <tr>
+                                <th>ID No.</th>
+                                <th>Name</th>
+                                @foreach($gradebook['activities'] as $i => $activity)
+                                    <th class="is-num" title="{{ $activity->title }} ({{ $activity->maxPoints() }} pts)">
+                                        Activity {{ $i + 1 }}
+                                        <span class="cs-act-sub">{{ $activity->title }} · {{ $activity->maxPoints() }} pts</span>
+                                    </th>
+                                @endforeach
+                                <th class="is-num is-avg">Average</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($gradebook['rows'] as $row)
+                                <tr>
+                                    <td class="is-idno">{{ $row['student']->student_id ?: '—' }}</td>
+                                    <td style="font-weight:700;">{{ $row['student']->name }}</td>
+                                    @foreach($row['cells'] as $cell)
+                                        <td class="is-num">
+                                            @switch($cell['state'])
+                                                @case('graded')
+                                                    {{ rtrim(rtrim(number_format($cell['score'], 2), '0'), '.') }}<span class="cs-grade-muted">/{{ $cell['max'] }}</span>
+                                                    @break
+                                                @case('missing')
+                                                    <span class="cs-grade-missing" title="No submission (past due)">0</span><span class="cs-grade-muted">/{{ $cell['max'] }}</span>
+                                                    @break
+                                                @case('ungraded')
+                                                    <span class="cs-grade-muted" title="Submitted, not graded yet">Ungraded</span>
+                                                    @break
+                                                @default
+                                                    <span class="cs-grade-muted" title="Not yet due">—</span>
+                                            @endswitch
+                                        </td>
+                                    @endforeach
+                                    <td class="is-num is-avg">
+                                        @if($row['average'] === null)
+                                            <span class="cs-grade-muted">—</span>
+                                        @else
+                                            <span class="{{ $row['average'] < 75 ? 'cs-grade-low' : '' }}">{{ number_format($row['average'], 2) }}%</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <div class="cs-grade-muted" style="padding:10px 14px;">
+                    Average is the mean of graded scores as a percentage. Missing work past its due date counts as 0; ungraded or not-yet-due work is left out.
+                </div>
+            @else
+                <div class="cs-empty" style="padding:28px 12px;">
+                    <i class="fas fa-table"></i>
+                    No students enrolled yet.
+                </div>
+            @endif
+        </div>
+    </section>
 
     <section class="cs-panel" id="rosterPanel">
         <div class="cs-panel-head">
