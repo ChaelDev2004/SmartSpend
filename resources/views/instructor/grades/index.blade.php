@@ -5,8 +5,7 @@
 
 @section('content')
 @php
-    $hasActiveFilters = request()->filled('class_id')
-        || request()->filled('status')
+    $hasActiveFilters = request()->filled('status')
         || request()->filled('search');
 @endphp
 
@@ -109,35 +108,40 @@
 
 .ig-pager { padding: 14px 16px; border-top: 1px solid var(--line); }
 
-.ig-record { margin-bottom: 18px; }
-.ig-record-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--soft);
+.ig-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 18px; align-items: start; }
+.ig-main { min-width: 0; }
+.ig-classes { position: sticky; top: 16px; padding: 8px; }
+.ig-classes-title {
+    font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); padding: 8px 10px 6px;
 }
-.ig-record-head h2 { margin: 0; font-size: 1rem; font-weight: 800; }
-.ig-record-head p { margin: 2px 0 0; font-size: .78rem; color: var(--muted); }
-.ig-chip {
-    display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
-    padding: 5px 11px; font-size: .75rem; font-weight: 700;
-    background: rgba(14,124,107,.1); color: var(--accent);
+.ig-classes-list { display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - 140px); overflow-y: auto; }
+.ig-class-link {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-radius: 12px; text-decoration: none; color: var(--ink);
+    transition: background .15s, color .15s;
 }
-.ig-grade-table { min-width: 0; }
-.ig-grade-table th.is-num, .ig-grade-table td.is-num { text-align: center; white-space: nowrap; }
-.ig-grade-table th.is-avg, .ig-grade-table td.is-avg { background: rgba(14,124,107,.08); font-weight: 800; }
-.ig-grade-table th .ig-act-sub {
-    display: block; font-size: .62rem; letter-spacing: 0; text-transform: none; font-weight: 500;
-    max-width: 140px; overflow: hidden; text-overflow: ellipsis; margin: 2px auto 0;
+.ig-class-link:hover { background: var(--surface-2); color: var(--ink); }
+.ig-class-link.is-active { background: var(--accent); color: #fff; }
+.ig-class-link strong { display: block; font-size: .88rem; font-weight: 800; line-height: 1.25; }
+.ig-class-link small { display: block; font-size: .72rem; color: var(--muted); font-weight: 600; }
+.ig-class-link.is-active small { color: rgba(255,255,255,.8); }
+.ig-class-badge {
+    flex-shrink: 0; font-size: .68rem; font-weight: 800; border-radius: 999px; padding: 2px 8px;
+    background: rgba(217,119,6,.14); color: var(--warn);
 }
-.ig-grade-table td.is-idno { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
-.ig-grade-table td.is-name { font-weight: 700; white-space: nowrap; }
-.ig-grade-table th:nth-child(-n+2), .ig-grade-table td:nth-child(-n+2) { position: sticky; background: var(--surface); z-index: 1; }
-.ig-grade-table th:nth-child(-n+2) { background: var(--surface-2); }
-.ig-grade-table th:first-child, .ig-grade-table td:first-child { left: 0; min-width: 110px; }
-.ig-grade-table th:nth-child(2), .ig-grade-table td:nth-child(2) { left: 110px; box-shadow: 1px 0 0 var(--line); }
-.ig-grade-missing { color: var(--danger); font-weight: 700; }
-.ig-grade-muted { color: var(--muted); font-size: .8rem; }
-.ig-grade-low { color: var(--danger); }
-.ig-record-note { padding: 10px 16px; font-size: .78rem; color: var(--muted); }
+.ig-class-link.is-active .ig-class-badge { background: rgba(255,255,255,.22); color: #fff; }
+@media (max-width: 900px) {
+    .ig-layout { grid-template-columns: 1fr; }
+    .ig-classes { position: static; }
+    .ig-classes-list { flex-direction: row; overflow-x: auto; max-height: none; }
+    .ig-class-link { flex: 0 0 auto; }
+}
+.ig-table td.is-idno { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+.ig-table th.is-avg, .ig-table td.is-avg { text-align: center; white-space: nowrap; }
+.ig-table td.is-avg { font-weight: 800; }
+.ig-avg-low { color: var(--danger); }
+.ig-muted { color: var(--muted); }
 
 @media (max-width: 900px) {
     .ig-kpis { grid-template-columns: repeat(2, 1fr); }
@@ -175,94 +179,40 @@
         </div>
     </div>
 
-    @if($recordClass && $gradebook)
-        <div class="ig-card ig-record" id="classRecord">
-            <div class="ig-record-head">
-                <div>
-                    <h2>Class record · {{ $recordClass->name }}</h2>
-                    <p>
-                        @if(! request()->filled('class_id') && $classes->count() > 1)
-                            Showing your first class. Pick a class in the filter below to switch.
-                        @else
-                            Scores for every student and activity in this class.
-                        @endif
-                    </p>
-                </div>
-                <span class="ig-chip"><strong>{{ $gradebook['activities']->count() }}</strong> activities</span>
+    @if($classes->isEmpty())
+        <div class="ig-card">
+            <div class="ig-empty">
+                <strong>No classes yet</strong>
+                <span>Create a class to start tracking grades.</span>
             </div>
-
-            @if(count($gradebook['rows']))
-                <div class="ig-table-wrap">
-                    <table class="ig-table ig-grade-table">
-                        <thead>
-                            <tr>
-                                <th>ID No.</th>
-                                <th>Name</th>
-                                @foreach($gradebook['activities'] as $i => $activity)
-                                    <th class="is-num" title="{{ $activity->title }} ({{ $activity->maxPoints() }} pts)">
-                                        Activity {{ $i + 1 }}
-                                        <span class="ig-act-sub">{{ $activity->title }} · {{ $activity->maxPoints() }} pts</span>
-                                    </th>
-                                @endforeach
-                                <th class="is-num is-avg">Average</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($gradebook['rows'] as $row)
-                                <tr>
-                                    <td class="is-idno">{{ $row['student']->student_id ?: '—' }}</td>
-                                    <td class="is-name">{{ $row['student']->name }}</td>
-                                    @foreach($row['cells'] as $cell)
-                                        <td class="is-num">
-                                            @switch($cell['state'])
-                                                @case('graded')
-                                                    {{ rtrim(rtrim(number_format($cell['score'], 2), '0'), '.') }}<span class="ig-grade-muted">/{{ $cell['max'] }}</span>
-                                                    @break
-                                                @case('missing')
-                                                    <span class="ig-grade-missing" title="No submission (past due)">0</span><span class="ig-grade-muted">/{{ $cell['max'] }}</span>
-                                                    @break
-                                                @case('ungraded')
-                                                    <span class="ig-grade-muted" title="Submitted, not graded yet">Ungraded</span>
-                                                    @break
-                                                @default
-                                                    <span class="ig-grade-muted" title="Not yet due">—</span>
-                                            @endswitch
-                                        </td>
-                                    @endforeach
-                                    <td class="is-num is-avg">
-                                        @if($row['average'] === null)
-                                            <span class="ig-grade-muted">—</span>
-                                        @else
-                                            <span class="{{ $row['average'] < 75 ? 'ig-grade-low' : '' }}">{{ number_format($row['average'], 2) }}%</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                <div class="ig-record-note">
-                    Average is the mean of graded scores as a percentage. Missing work past its due date counts as 0; ungraded or not-yet-due work is left out.
-                </div>
-            @else
-                <div class="ig-empty">
-                    <strong>{{ request()->filled('search') ? 'No matching students' : 'No students enrolled yet' }}</strong>
-                </div>
-            @endif
         </div>
-    @endif
+    @else
+    <div class="ig-layout">
+        <aside class="ig-card ig-classes" aria-label="Your classes">
+            <div class="ig-classes-title">Classes</div>
+            <nav class="ig-classes-list">
+                @foreach($classes as $c)
+                    @php $pending = (int) ($pendingByClass[$c->id] ?? 0); @endphp
+                    <a href="{{ route('instructor.grades.index', array_filter(['class_id' => $c->id, 'status' => request('status'), 'search' => request('search')])) }}"
+                       class="ig-class-link {{ (int) $selectedClassId === (int) $c->id ? 'is-active' : '' }}"
+                       @if((int) $selectedClassId === (int) $c->id) aria-current="page" @endif>
+                        <span>
+                            <strong>{{ $c->name }}</strong>
+                            <small>{{ $c->course_code ? $c->course_code . ' · ' : '' }}{{ $c->students_count }} {{ \Illuminate\Support\Str::plural('student', $c->students_count) }}</small>
+                        </span>
+                        @if($pending > 0)
+                            <span class="ig-class-badge" title="{{ $pending }} awaiting grade">{{ $pending }}</span>
+                        @endif
+                    </a>
+                @endforeach
+            </nav>
+        </aside>
 
+        <div class="ig-main">
     <div class="ig-card">
         <form method="GET" action="{{ route('instructor.grades.index') }}" class="ig-filters" id="gradesFilterForm">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search student or activity…" id="gradesSearch">
-            <select name="class_id" id="gradesClassFilter">
-                <option value="">All classes</option>
-                @foreach($classes as $class)
-                    <option value="{{ $class->id }}" @selected((string) request('class_id') === (string) $class->id)>
-                        {{ $class->name }}
-                    </option>
-                @endforeach
-            </select>
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search ID no., student or activity…" id="gradesSearch">
+            <input type="hidden" name="class_id" id="gradesClassFilter" value="{{ $selectedClassId }}">
             <select name="status" id="gradesStatusFilter">
                 <option value="">All statuses</option>
                 <option value="graded" @selected(request('status') === 'graded')>Graded</option>
@@ -271,7 +221,7 @@
             </select>
             <button type="submit" class="ig-btn"><i class="fas fa-filter"></i> Filter</button>
             @if($hasActiveFilters)
-                <a href="{{ route('instructor.grades.index') }}" class="ig-btn is-ghost">Clear</a>
+                <a href="{{ route('instructor.grades.index', ['class_id' => $selectedClassId]) }}" class="ig-btn is-ghost">Clear</a>
             @endif
         </form>
 
@@ -280,12 +230,14 @@
                 <table class="ig-table">
                     <thead>
                         <tr>
+                            <th>ID No.</th>
                             <th>Student</th>
                             <th>Class</th>
                             <th>Activity</th>
                             <th>Score</th>
                             <th>Status</th>
                             <th>Date</th>
+                            <th class="is-avg" title="Student's average in this class">Average</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -300,6 +252,7 @@
                                 $initials = strtoupper(substr($student->name ?? 'U', 0, 1));
                             @endphp
                             <tr>
+                                <td class="is-idno">{{ $student?->student_id ?: '—' }}</td>
                                 <td>
                                     <div class="ig-student">
                                         <div class="ig-avatar">
@@ -333,6 +286,14 @@
                                 <td>
                                     {{ optional($submission->graded_at ?? $submission->submitted_at)->format('M d, Y') ?? '—' }}
                                 </td>
+                                <td class="is-avg">
+                                    @php $avg = $student ? ($averages[$student->id] ?? null) : null; @endphp
+                                    @if($avg === null)
+                                        <span class="ig-muted">—</span>
+                                    @else
+                                        <span class="{{ $avg < 75 ? 'ig-avg-low' : '' }}">{{ number_format($avg, 2) }}%</span>
+                                    @endif
+                                </td>
                                 <td>
                                     @if($activity)
                                         @if($isGraded)
@@ -361,6 +322,9 @@
             </div>
         @endif
     </div>
+        </div>
+    </div>
+    @endif
 </div>
 
 <script>

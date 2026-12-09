@@ -19,14 +19,25 @@ class GradesController extends Controller
         $instructorId = Auth::id();
 
         $classes = ClassRoom::where('instructor_id', $instructorId)
+            ->withCount('students')
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'course_code']);
+
+        // Ungraded work per class, for the badge in the class list.
+        $pendingByClass = ActivitySubmission::query()
+            ->join('activities', 'activities.id', '=', 'activity_submissions.activity_id')
+            ->whereIn('activities.class_id', $classes->pluck('id'))
+            ->whereIn('activity_submissions.status', ['submitted', 'reviewing'])
+            ->selectRaw('activities.class_id, COUNT(*) as total')
+            ->groupBy('activities.class_id')
+            ->pluck('total', 'activities.class_id');
 
         $classIds = $classes->pluck('id');
 
         $selectedClassId = $request->filled('class_id') ? (int) $request->input('class_id') : null;
-        if ($selectedClassId && ! $classIds->contains($selectedClassId)) {
-            $selectedClassId = null;
+        if (! $selectedClassId || ! $classIds->contains($selectedClassId)) {
+            // The class list on the left always has one class picked: default to the first.
+            $selectedClassId = $classIds->first();
         }
 
         $selectedStatus = $request->input('status');
@@ -39,7 +50,7 @@ class GradesController extends Controller
 
         $query = ActivitySubmission::query()
             ->with([
-                'user:id,name,email,profile_image',
+                'user:id,name,email,profile_image,student_id',
                 'activity:id,title,points,class_id',
                 'activity.classRoom:id,name',
             ])
@@ -55,7 +66,8 @@ class GradesController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->whereHas('user', function ($uq) use ($search) {
                     $uq->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('student_id', 'like', "%{$search}%");
                 })->orWhereHas('activity', function ($aq) use ($search) {
                     $aq->where('title', 'like', "%{$search}%");
                 });
@@ -94,34 +106,22 @@ class GradesController extends Controller
             'avg_score' => round((float) $avgPct, 1),
         ];
 
-        // Class record (ID No., Name, Activity 1..N, Average) for one class:
-        // the filtered class, or the first class when none is picked.
-        $recordClass = null;
-        $gradebook = null;
-        $recordClassId = $selectedClassId ?: $classes->first()?->id;
-        if ($recordClassId) {
-            $recordClass = ClassRoom::where('id', $recordClassId)
+        // Each student's average in the selected class (same rules as the
+        // class page's Class record), shown in the Average column.
+        $averages = [];
+        if ($selectedClassId) {
+            $class = ClassRoom::where('id', $selectedClassId)
                 ->where('instructor_id', $instructorId)
-                ->with([
-                    'students' => fn ($q) => $q->orderBy('users.name'),
-                    'activities',
-                ])
+                ->with(['students', 'activities'])
                 ->first();
 
-            if ($recordClass) {
-                $gradebook = $gradebooks->build($recordClass);
-
-                if ($search !== '') {
-                    $needle = mb_strtolower($search);
-                    $gradebook['rows'] = array_values(array_filter(
-                        $gradebook['rows'],
-                        fn ($row) => str_contains(mb_strtolower((string) $row['student']->name), $needle)
-                            || str_contains(mb_strtolower((string) ($row['student']->student_id ?? '')), $needle)
-                    ));
+            if ($class) {
+                foreach ($gradebooks->build($class)['rows'] as $row) {
+                    $averages[$row['student']->id] = $row['average'];
                 }
             }
         }
 
-        return view('instructor.grades.index', compact('submissions', 'classes', 'stats', 'recordClass', 'gradebook'));
+        return view('instructor.grades.index', compact('submissions', 'classes', 'stats', 'averages', 'selectedClassId', 'pendingByClass'));
     }
 }
